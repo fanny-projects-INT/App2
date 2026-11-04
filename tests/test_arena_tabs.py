@@ -11,7 +11,7 @@ class ArenaTabsTests(unittest.TestCase):
                                  and n.name == 'render_openfield_view'))
         fixtures = '''
 import streamlit as st
-from dashboard.ui_states import dashboard_tabs
+from dashboard.ui import dashboard_tabs
 from types import SimpleNamespace
 _arena_metrics=SimpleNamespace(collect_metrics=lambda inventory, legacy: (legacy, []))
 import pandas as pd

@@ -21,19 +21,19 @@ import streamlit as st
 import streamlit.components.v1 as components
 from matplotlib.colors import LinearSegmentedColormap, to_hex, to_rgba
 from PIL import Image
-from dashboard import arena_metrics as _arena_metrics
+from dashboard import arena as _arena_metrics
 if getattr(_arena_metrics, "ARENA_METRICS_VERSION", 0) < 2:
     import importlib
     _arena_metrics = importlib.reload(_arena_metrics)
 
-from dashboard import probe_profile as _probe_profile
+from dashboard.plots import probe as _probe_profile
 if getattr(_probe_profile, "PROBE_PROFILE_VERSION", 0) < 4:
     import importlib
     _probe_profile = importlib.reload(_probe_profile)
 prepare_profile = _probe_profile.prepare_profile
 build_profile_figure = _probe_profile.build_profile_figure
 PROFILE_METRICS = _probe_profile.PROFILE_METRICS
-from dashboard import histology_resampling as _histology_resampling
+from dashboard import histology as _histology_resampling
 if getattr(_histology_resampling, "HISTOLOGY_RESAMPLING_VERSION", 0) < 3:
     import importlib
     _histology_resampling = importlib.reload(_histology_resampling)
@@ -62,32 +62,35 @@ try:
 except ImportError:
     imageio_ffmpeg = None
 
-from dashboard import ui_states as _ui_states
+from dashboard import ui as _ui_states
 if getattr(_ui_states, "UI_STATES_VERSION", 0) < 1:
     import importlib
     importlib.reload(_ui_states)
-from dashboard import alyx_info as _alyx_info
-# A running Streamlit server can retain this module across source updates.
-# Reload only when the newly required entry point is absent.
-if not hasattr(_alyx_info, "prefetch_recent_info") or getattr(_alyx_info, "INFO_UI_VERSION", 0) < 17:
+from dashboard import alyx as _alyx_info
+# In local development, always reload this view after a watched save.  Streamlit
+# otherwise keeps imported modules in memory when only a dashboard submodule changes.
+if os.getenv("APP_LOCAL_DEV") == "1" or not hasattr(_alyx_info, "prefetch_recent_info") or getattr(_alyx_info, "INFO_UI_VERSION", 0) < 29:
     import importlib
     _alyx_info = importlib.reload(_alyx_info)
 render_info_view = _alyx_info.render_info_view
 prefetch_recent_info = _alyx_info.prefetch_recent_info
-from dashboard.ui_states import dashboard_tabs, render_no_data, data_prefetcher
-from dashboard import behavior_overview as _behavior_overview
-if getattr(_behavior_overview, "OVERVIEW_UI_VERSION", 0) < 19:
+load_lab_session_timeline = _alyx_info.load_lab_session_timeline
+from dashboard.ui import dashboard_tabs, render_no_data, data_prefetcher
+from dashboard.agent_view import render_agent_view
+from dashboard.auth import require_authentication
+from dashboard import behavior as _behavior_overview
+if getattr(_behavior_overview, "OVERVIEW_UI_VERSION", 0) < 23:
     import importlib
     _behavior_overview = importlib.reload(_behavior_overview)
 render_behavior_overview = _behavior_overview.render_behavior_overview
 render_behavior_progression_preview = _behavior_overview.render_progression_preview
 render_behavior_session_info = _behavior_overview.render_session_info
 
-from dashboard import app_functions as _app_functions
+from dashboard.plots import behavior as _app_functions
 if not hasattr(_app_functions, "MIN_TASK_CORRECT_BOUTS"):
     import importlib
     _app_functions = importlib.reload(_app_functions)
-from dashboard.app_functions import (
+from dashboard.plots.behavior import (
     MIN_TASK_CORRECT_BOUTS,
     PROTOCOL_LABELS,
     build_session_plot_bout_timeline,
@@ -117,6 +120,8 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
+require_authentication()
+
 DEFAULT_BEHAVIOR_DB = Path(r"F:\full_db_all_rigs.feather")
 DEFAULT_EPHYS_ROOT = Path(r"F:\coregistration_db")
 DEFAULT_OPENFIELD_ROOT = Path(r"F:\Behavior")
@@ -137,14 +142,13 @@ ATLAS_DIR = Path(os.getenv("APP_ATLAS_DIR", str(DEFAULT_ATLAS_DIR)))
 # Allen CCF coordinates of Bregma, ordered ML, AP, DV, in micrometres.
 ALLEN_BREGMA_MLAPDV_UM = np.array([5739.0, 5400.0, 332.0])
 PROBE_TARGETS = {"probe00": "ALM", "probe01": "STR"}
-VIEW_OPTIONS = ["Home", "Overview", "Electrophysiology", "Openfield", "Info", "Chatbot"]
+VIEW_OPTIONS = ["Home", "Overview", "Electrophysiology", "Openfield", "Agent"]
 VIEW_LABELS = {
-    "Home": "Mice",
-    "Overview": "Behavior",
+    "Home": "Home",
+    "Overview": "Mouse data",
     "Openfield": "Arena tests",
     "Electrophysiology": "Ephys",
-    "Info": "Info",
-    "Chatbot": "Chat",
+    "Agent": "Agent",
 }
 DEFAULT_VIEW = os.getenv("APP_DEFAULT_VIEW", "Home")
 NAVIGATION_STATE_KEY = "app_active_view"
@@ -159,13 +163,24 @@ WHITE = "#FFFFFF"
 
 
 def inject_css():
+    # Shared Mouse data/Home styles must be present for the entire app rerun.
+    # Streamlit may otherwise retire a page-local <style> before its old DOM.
+    st.html(_behavior_overview.STYLES)
     st.html(
         f"""
         <style>
         [data-testid="stSpinner"], [data-testid="stSpinner"] > div,
         [data-testid="stStatusWidget"], [data-testid="stStatusWidget"] > div {{
-            background: transparent !important;
-            box-shadow: none !important;
+            display: none !important;
+        }}
+        /* Never expose Streamlit's half-reconciled previous page. Its local
+           style blocks may already be gone, which otherwise produces the
+           unformatted "parasite" content visible during navigation. */
+        div[class*="st-key-page_"][data-stale="true"],
+        div[class*="st-key-page_"] [data-stale="true"],
+        [data-stale="true"]:has(div[class*="st-key-page_"]) {{
+            visibility: hidden !important;
+            pointer-events: none !important;
         }}
         /* Hide frames left by the former UI until an existing browser tab reloads. */
         .dashboard-retained-frame {{ display:none !important; }}
@@ -506,6 +521,33 @@ def inject_css():
             width: 100% !important;
             text-align: center !important;
         }}
+        .st-key-mouse_selector_header {{
+            width: 95px;
+            position: fixed !important;
+            top: 14px;
+            right: 28px;
+            z-index: 1000;
+            margin: 0;
+        }}
+        .st-key-mouse_selector_header [data-testid="stSelectbox"],
+        .st-key-mouse_selector_header [data-testid="stSelectbox"] > div,
+        .st-key-mouse_selector_header [data-baseweb="select"],
+        .st-key-mouse_selector_header [data-baseweb="select"] > div {{
+            min-height: 38px !important;
+            height: 38px !important;
+        }}
+        .st-key-mouse_selector_header [data-baseweb="select"] > div {{
+            border: 0 !important;
+            border-bottom: 2px solid #F04F47 !important;
+            border-radius: 0 !important;
+            background: transparent !important;
+            box-shadow: none !important;
+            font-size: .88rem !important;
+            font-weight: 600 !important;
+        }}
+        .st-key-mouse_selector_header [data-baseweb="select"] * {{
+            color: #F04F47 !important;
+        }}
         .st-key-behavior_session_navigation {{
             background: #FFFFFF;
             border: 1px solid {CARD_BORDER};
@@ -636,6 +678,21 @@ def inject_css():
         }}
         .st-key-chatbot_shell [data-testid="stChatMessage"]:has([data-testid="chatAvatarIcon-assistant"]) {{
             width:94%; margin-right:auto;
+        }}
+        /* Root-level Agent chat input: remove Streamlit's full-width white backing band. */
+        [data-testid="stBottomBlockContainer"],
+        [data-testid="stBottomBlockContainer"] > div,
+        .stBottomBlockContainer,
+        .stChatInputContainer {{
+            background:{PAGE_BG} !important;
+            background-color:{PAGE_BG} !important;
+            box-shadow:none !important;
+            border-top:0 !important;
+        }}
+        [data-testid="stBottomBlockContainer"]::before,
+        [data-testid="stBottomBlockContainer"]::after {{
+            background:{PAGE_BG} !important;
+            box-shadow:none !important;
         }}
         .st-key-chatbot_controls [data-testid="stHorizontalBlock"] {{ align-items:center; }}
         .st-key-chatbot_controls [data-testid="stChatInput"] {{
@@ -1095,7 +1152,7 @@ def inject_css():
         header[data-testid="stHeader"] button[data-testid="stExpandSidebarButton"] {{ pointer-events:auto !important; }}
         [data-testid="stMain"]:has(~ section[data-testid="stSidebar"][aria-expanded="false"]) .block-container {{ padding-left:42px !important; }}
         .block-container {{ padding-top: 0 !important; width: min(96%, 1600px); }}
-        .st-key-page_home {{ padding-top: 16px; }}
+        div[class*="st-key-page_"] {{ padding-top: 16px; }}
         [data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"] {{ gap:8px !important; }}
         .sidebar-title::after {{ display: none !important; }}
         section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] {{ padding-left:0 !important; padding-right:0 !important; }}
@@ -1171,6 +1228,147 @@ def inject_css():
         .uniform-summary-item {{ text-align:center; padding:6px 12px; min-width:0; }}
         .uniform-summary-item strong {{ display:block; color:{NAVY}; font-size:1.16rem; overflow-wrap:anywhere; }}
         .uniform-summary-item span {{ display:block; color:{MUTED}; font-size:.68rem; margin-top:5px; text-transform:uppercase; }}
+        .home-global-dashboard {{
+            display:grid;
+            grid-template-columns:repeat(6,minmax(0,1fr));
+            min-height:82px;
+            align-items:center;
+            margin-bottom:18px;
+            border-radius:13px;
+            background:rgba(255,255,255,.62);
+        }}
+        .home-global-metric {{
+            min-width:0;
+            padding:8px 12px;
+            text-align:center;
+            border-left:1px solid rgba(115,137,157,.16);
+        }}
+        .home-global-metric:first-child {{ border-left:0; }}
+        .home-global-metric strong {{
+            display:block; color:{NAVY}; font-size:1.24rem; font-weight:650;
+        }}
+        .home-global-metric span {{
+            display:block; margin-top:5px; color:{MUTED}; font-size:.67rem;
+            font-weight:600; letter-spacing:.025em; text-transform:uppercase;
+        }}
+        div[class*="st-key-home_mouse_row_"] {{
+            min-height:54px;
+            padding:6px 10px !important;
+            border-bottom:1px solid #DCE4EA !important;
+            border-radius:0 !important;
+            background:transparent !important;
+        }}
+        div[class*="st-key-home_mouse_row_"]:hover {{ background:rgba(255,255,255,.68) !important; }}
+        div[class*="st-key-home_mouse_row_"] [data-testid="stHorizontalBlock"] {{
+            align-items:center !important;
+        }}
+        div[class*="st-key-home_mouse_row_"] .stButton > button {{
+            min-height:30px !important; height:30px !important; padding:0 8px !important;
+            border-radius:8px !important; font-size:.72rem !important;
+            background:transparent !important; border:1px solid #D4DEE7 !important;
+            color:#52677D !important;
+        }}
+        div[class*="st-key-home_mouse_row_"] .stButton > button:hover {{
+            border-color:#F04F47 !important; color:#F04F47 !important;
+        }}
+        .home-row-mouse {{ color:{NAVY}; font-size:.91rem; font-weight:680; line-height:1.2; }}
+        .home-row-identity {{ display:flex; align-items:baseline; gap:16px; white-space:nowrap; }}
+        .home-row-date {{ color:{MUTED}; font-size:.72rem; margin:0; }}
+        .home-row-stat {{ color:#34465A; font-size:.78rem; white-space:nowrap; }}
+        .home-row-stat b {{ color:{NAVY}; font-weight:680; margin-right:4px; }}
+        .home-row-stats {{
+            display:flex; align-items:center; justify-content:space-around;
+            gap:28px; width:100%; min-width:0;
+        }}
+        .home-row-stats span {{ color:#66788B; font-size:.75rem; white-space:nowrap; }}
+        .home-row-stats b {{ color:#34465A; font-size:.82rem; font-weight:680; margin-right:4px; }}
+        .st-key-home_mouse_scroll {{
+            border:0 !important; border-radius:0 !important; background:transparent !important;
+        }}
+        .home-mice-heading {{
+            display:flex; align-items:center; gap:7px; margin:2px 5px 5px;
+            color:{NAVY}; font-size:.86rem; font-weight:680;
+        }}
+        .home-mice-heading span {{ color:{MUTED}; font-size:.72rem; font-weight:560; }}
+        .home-global-timeline-title {{
+            margin:2px 0 0; color:{NAVY}; font-size:.82rem; font-weight:680;
+        }}
+        .home-global-timeline-legend {{
+            display:flex; gap:18px; margin:5px 0 -5px; color:{MUTED}; font-size:.68rem;
+        }}
+        .home-global-timeline-legend span::before {{
+            content:""; display:inline-block; width:7px; height:7px; margin-right:6px;
+            border-radius:50%; background:var(--legend-color);
+        }}
+        div[class*="st-key-page_"] .behavior-overview-label {{ font-size:.63rem !important; }}
+        div[class*="st-key-page_"] .behavior-overview-value {{ font-size:1.08rem !important; }}
+        div[class*="st-key-page_"] .behavior-overview-card {{ padding:12px 16px !important; }}
+        /* These cards are also present in Home. Their layout must live in the
+           persistent app stylesheet so a retiring Home page cannot briefly
+           appear as unstyled text during a full Streamlit rerun. */
+        .behavior-overview-grid {{
+            display:flex; flex-wrap:wrap; align-items:flex-start;
+            gap:10px; margin:6px 0 24px;
+        }}
+        .behavior-overview-card {{
+            flex:0 0 auto; max-width:100%; padding:12px 16px;
+            border:1px solid #E3E9EE; border-radius:10px;
+            background:#FFFFFF; box-sizing:border-box;
+        }}
+        .behavior-overview-label {{
+            font-size:.63rem; font-weight:600; letter-spacing:.04em;
+            color:#748091; margin-bottom:5px;
+        }}
+        .behavior-overview-value {{
+            font-size:1.08rem; font-weight:600; line-height:1.25;
+            color:#223248; overflow-wrap:anywhere;
+        }}
+        .home-activity-scroll {{ overflow-x:auto; padding:8px 0 13px; }}
+        .home-activity-grid {{
+            display:grid; grid-template-columns:64px repeat(30,minmax(30px,1fr));
+            min-width:930px; align-items:center; border-radius:8px; overflow:hidden;
+            background:rgba(255,255,255,.34);
+        }}
+        .home-activity-corner, .home-activity-day {{ min-height:34px; }}
+        .home-activity-day {{
+            display:flex; align-items:center; justify-content:center; gap:4px;
+            color:#8290A0; font-size:.61rem;
+        }}
+        .home-activity-day b {{ color:#536477; font-size:.68rem; font-weight:650; }}
+        .home-activity-label {{
+            height:34px; display:flex; align-items:center; gap:7px;
+            padding-left:8px; color:#536477; font-size:.68rem; font-weight:650;
+            border-top:1px solid rgba(115,137,157,.10);
+        }}
+        .home-activity-label i {{ width:7px; height:7px; border-radius:50%; background:var(--activity-color); }}
+        .home-activity-cell {{
+            height:34px; display:grid; place-items:center;
+            border-top:1px solid rgba(115,137,157,.10);
+        }}
+        .home-activity-week-even {{ background:#EDF2F7; }}
+        .home-activity-week-odd {{ background:rgba(255,255,255,.72); }}
+        .home-activity-week-start {{ border-left:1px solid #BECAD7; }}
+        .home-activity-today {{
+            position:relative;
+            background:#FBE6E3 !important;
+            box-shadow:inset 2px 0 #F04F47,inset -2px 0 #F04F47;
+        }}
+        .home-activity-day.home-activity-today {{ color:#F04F47; font-weight:700; }}
+        .home-activity-day.home-activity-today b {{ color:#F04F47; }}
+        .home-activity-count {{
+            min-width:20px; height:20px; padding:0 4px; display:grid; place-items:center;
+            border-radius:6px; color:white; background:var(--activity-color);
+            font-size:.64rem; font-weight:700; cursor:default;
+        }}
+        div[class*="st-key-home_mouse_row_"] .stButton > button {{
+            min-width:28px !important; width:28px !important;
+            border:0 !important; border-radius:0 !important; padding:0 !important;
+            background:transparent !important; font-size:1rem !important;
+        }}
+        @media(max-width:1000px) {{
+            .home-global-dashboard {{ grid-template-columns:repeat(3,minmax(0,1fr)); }}
+            .home-global-metric:nth-child(4) {{ border-left:0; }}
+        }}
         @media(max-width:700px) {{
             .home-summary-band,.behavior-mouse-band {{ height:auto; min-height:78px; grid-template-columns:repeat(2,minmax(0,1fr)) !important; }}
             div[data-testid="stTabs"] [role="tablist"] {{ gap:20px !important; }}
@@ -1777,34 +1975,6 @@ def build_behavior_replay_payload(row, mouse, date):
     return payload
 
 
-def _attach_ephys_to_replay_legacy(payload, regional_activity, alignment):
-    payload = dict(payload)
-    payload["alignment"] = {
-        "available": bool(alignment),
-        "qcPass": bool(alignment.get("qc_pass", False)) if alignment else False,
-        "residualMs": round(
-            1000 * float(alignment.get("residual_median_abs_s", np.nan)), 3
-        ) if alignment and np.isfinite(float(alignment.get("residual_median_abs_s", np.nan))) else None,
-    }
-    payload["regionActivity"] = None
-    if not regional_activity:
-        return payload
-
-    absolute_time = np.asarray(regional_activity.get("time_s", []), dtype=float)
-    relative_time = absolute_time - float(payload.get("timeOrigin", 0.0))
-    keep = np.isfinite(relative_time) & (relative_time >= 0) & (relative_time <= payload["duration"])
-    if not np.any(keep):
-        return payload
-    payload["regionActivity"] = {
-        "time": np.round(relative_time[keep], 3).tolist(),
-        "regions": {
-            region: np.round(np.asarray(values, dtype=float)[keep], 3).tolist()
-            for region, values in regional_activity.get("regions", {}).items()
-        },
-        "unitCounts": regional_activity.get("unit_counts", {}),
-        "probe": regional_activity.get("probe", ""),
-    }
-    return payload
 
 
 def attach_ephys_to_replay(payload, probe_activity_items):
@@ -2523,45 +2693,6 @@ def figure_to_png(figure, plot_name):
     return output.getvalue()
 
 
-@st.cache_data(show_spinner=False, max_entries=256)
-def _build_behavior_plot_legacy(path: str, signature, mouse_id: str, plot_name: str, session_key=None):
-    plot_style_version = "behavior-panel-v1"
-    del plot_style_version
-    dataframe = load_behavior_database(path, signature)
-    mouse_df = dataframe[dataframe["Mouse_ID"] == mouse_id].copy()
-    session_cmap = LinearSegmentedColormap.from_list("session_cmap", ["#2563EB", "#EF4444"])
-
-    if plot_name == "protocol_strip":
-        figure = plot_protocol_strip(mouse_df, mouse_id)
-    elif plot_name == "bout_count_rewards":
-        figure = plot_bout_count_rewards(mouse_df, mouse_id)
-    elif plot_name == "stacked_lick_counts":
-        figure = plot_stacked_lick_counts(mouse_df, mouse_id)
-    elif plot_name == "histogram_kde_failures":
-        figure = plot_histogram_kde_failures(mouse_df, mouse_id)
-    elif plot_name == "kde_failures_by_session":
-        figure = plot_kde_failures_by_session(mouse_df, mouse_id, session_cmap)
-    elif plot_name == "regression":
-        figure = plot_regression_rewards_failures_and_slope(mouse_df, mouse_id, session_cmap)
-    else:
-        date_iso, version = session_key
-        session_rows = mouse_df[
-            (mouse_df["Date"].dt.strftime("%Y-%m-%d") == date_iso)
-            & (mouse_df["Version"].astype(str) == str(version))
-        ]
-        if session_rows.empty:
-            return None
-        row = session_rows.iloc[0]
-        if plot_name == "session_timeline":
-            figure = build_session_plot_bout_timeline(row, title="Bout timeline")
-        elif plot_name == "session_rewards_failures":
-            figure = build_session_plot_rewards_vs_failures(row, mouse_id, date_iso)
-        elif plot_name == "session_failure_distribution":
-            figure = build_session_plot_failure_distribution(row)
-        else:
-            raise ValueError(f"Unknown plot: {plot_name}")
-
-    return figure_to_png(figure, plot_name)
 
 
 BEHAVIOR_PLOT_COLORS = {
@@ -4082,9 +4213,9 @@ def build_probe_figure(
     )
 
     region_styles = {
-        "MOs": {"color": "#B3A06F", "opacity": 0.07},
-        "STR": {"color": "#B3A06F", "opacity": 0.05},
-        "CP": {"color": "#C3A85F", "opacity": 0.08},
+        "M2": {"color": "#F2C94C", "opacity": 0.07},
+        "STR": {"color": "#2F80ED", "opacity": 0.05},
+        "OFC": {"color": "#27AE60", "opacity": 0.08},
     }
     for region, mesh in (region_meshes or {}).items():
         region_vertices, region_faces = mesh
@@ -4503,306 +4634,6 @@ def build_probe_profile_figure_v2(channels, units):
     return styled
 
 
-def _build_probe_anatomy_figure_legacy(channels, units):
-    channel_view = channels.dropna(subset=["depth_um"]).copy()
-    if channel_view.empty:
-        return None
-    channel_view["brain_region"] = channel_view["brain_region"].fillna("Unknown").astype(str)
-    channel_view = (
-        channel_view.sort_values("depth_um")
-        .groupby("depth_um", as_index=False)
-        .agg(brain_region=("brain_region", lambda values: values.mode().iat[0]))
-    )
-    channel_view["segment"] = channel_view["brain_region"].ne(
-        channel_view["brain_region"].shift()
-    ).cumsum()
-    spacing = float(channel_view["depth_um"].diff().median())
-    if not np.isfinite(spacing) or spacing <= 0:
-        spacing = 20.0
-    segments = (
-        channel_view.groupby(["segment", "brain_region"], as_index=False)
-        .agg(depth_min=("depth_um", "min"), depth_max=("depth_um", "max"))
-    )
-    segments["depth_min"] -= spacing / 2
-    segments["depth_max"] += spacing / 2
-
-    good_units = units[
-        (units["bombcell_label"] == "good") & units["depth_um"].notna()
-    ]
-    good_counts = good_units["brain_region"].value_counts()
-    depth_min = float(segments["depth_min"].min())
-    depth_max = float(segments["depth_max"].max())
-    density_edges = np.linspace(depth_min, depth_max, 121)
-    density_counts, _ = np.histogram(good_units["depth_um"], bins=density_edges)
-    bin_width_mm = np.diff(density_edges).mean() / 1000
-    smoothed_density = gaussian_filter1d(density_counts.astype(float), sigma=1.15) / bin_width_mm
-    density_centers = (density_edges[:-1] + density_edges[1:]) / 2
-    good_rates = pd.to_numeric(good_units["firing_rate"], errors="coerce").to_numpy(dtype=float)
-    good_depths = good_units["depth_um"].to_numpy(dtype=float)
-    rate_sums, _ = np.histogram(good_depths, bins=density_edges, weights=np.nan_to_num(good_rates))
-    rate_counts, _ = np.histogram(good_depths[np.isfinite(good_rates)], bins=density_edges)
-    binned_rates = np.divide(
-        rate_sums, rate_counts, out=np.full_like(rate_sums, np.nan), where=rate_counts > 0
-    )
-    if np.isfinite(binned_rates).any():
-        smooth_rate_sums = gaussian_filter1d(rate_sums, sigma=1.0)
-        smooth_rate_counts = gaussian_filter1d(rate_counts.astype(float), sigma=1.0)
-        smoothed_rates = np.divide(
-            smooth_rate_sums,
-            smooth_rate_counts,
-            out=np.zeros_like(smooth_rate_sums),
-            where=smooth_rate_counts > 0.08,
-        )
-    else:
-        smoothed_rates = np.zeros_like(density_centers)
-    good_amplitudes = pd.to_numeric(good_units["amplitude_median"], errors="coerce").to_numpy(dtype=float)
-    amplitude_sums, _ = np.histogram(
-        good_depths, bins=density_edges, weights=np.nan_to_num(np.abs(good_amplitudes))
-    )
-    amplitude_counts, _ = np.histogram(
-        good_depths[np.isfinite(good_amplitudes)], bins=density_edges
-    )
-    smooth_amplitude_sums = gaussian_filter1d(amplitude_sums, sigma=1.0)
-    smooth_amplitude_counts = gaussian_filter1d(amplitude_counts.astype(float), sigma=1.0)
-    smoothed_amplitudes = np.divide(
-        smooth_amplitude_sums,
-        smooth_amplitude_counts,
-        out=np.zeros_like(smooth_amplitude_sums),
-        where=smooth_amplitude_counts > 0.08,
-    )
-
-    figure = make_subplots(
-        rows=4,
-        cols=1,
-        shared_xaxes=True,
-        row_heights=[0.34, 0.20, 0.20, 0.26],
-        vertical_spacing=0.06,
-    )
-    figure.add_trace(
-        go.Scatter(
-            x=density_centers,
-            y=smoothed_density,
-            mode="lines",
-            line={"color": "#76518F", "width": 3, "shape": "spline"},
-            fill="tozeroy",
-            fillcolor="rgba(118,81,143,0.15)",
-            hovertemplate="%{x:.0f} µm from tip<br>%{y:.1f} good units/mm<extra></extra>",
-            showlegend=False,
-        ),
-        row=1,
-        col=1,
-    )
-    figure.add_trace(
-        go.Scatter(
-            x=density_centers,
-            y=smoothed_rates,
-            mode="lines",
-            line={"color": "#4B91B5", "width": 2.5, "shape": "spline"},
-            fill="tozeroy",
-            fillcolor="rgba(75,145,181,0.12)",
-            hovertemplate="%{x:.0f} µm from tip<br>%{y:.2f} Hz / good unit<extra></extra>",
-            showlegend=False,
-        ),
-        row=2,
-        col=1,
-    )
-    figure.add_trace(
-        go.Scatter(
-            x=density_centers,
-            y=smoothed_amplitudes,
-            mode="lines",
-            line={"color": "#C48752", "width": 2.5, "shape": "spline"},
-            fill="tozeroy",
-            fillcolor="rgba(196,135,82,0.12)",
-            hovertemplate="%{x:.0f} µm from tip<br>%{y:.2f} median amplitude (µV)<extra></extra>",
-            showlegend=False,
-        ),
-        row=3,
-        col=1,
-    )
-    palette = ["#8EA8B8", "#A79ABC", "#85AA9D", "#B7A276", "#A98B86", "#8798B2"]
-    for segment in segments.itertuples(index=False):
-        region = segment.brain_region
-        count = int(good_counts.get(region, 0))
-        color = palette[sum(map(ord, region)) % len(palette)]
-        midpoint = (segment.depth_min + segment.depth_max) / 2
-        figure.add_trace(
-            go.Scatter(
-                x=[segment.depth_min, segment.depth_max],
-                y=[0, 0],
-                mode="lines",
-                line={"color": color, "width": 34},
-                hoverinfo="skip",
-                showlegend=False,
-            ),
-            row=4,
-            col=1,
-        )
-        if segment.depth_max - segment.depth_min >= 150:
-            figure.add_trace(
-                go.Scatter(
-                    x=[midpoint],
-                    y=[0],
-                    mode="text",
-                    text=[f"<b>{region}</b>"],
-                    textfont={"size": 10, "color": "#172033"},
-                    customdata=[[region, count]],
-                    hovertemplate=(
-                        "<b>%{customdata[0]}</b><br>%{customdata[1]} good units"
-                        "<br>%{x:.0f} µm from tip<extra></extra>"
-                    ),
-                    showlegend=False,
-                ),
-                row=4,
-                col=1,
-            )
-
-    figure.update_yaxes(title=None, rangemode="tozero", row=1, col=1)
-    figure.update_yaxes(title=None, rangemode="tozero", row=2, col=1)
-    figure.update_yaxes(title="Amplitude (µV)", rangemode="tozero", row=3, col=1)
-    figure.update_yaxes(visible=False, range=[-0.5, 0.5], fixedrange=True, row=4, col=1)
-    figure.update_yaxes(title=None, rangemode="tozero", row=3, col=1)
-    shared_depth_range = [depth_max + spacing, max(0, depth_min - spacing)]
-    for row in (1, 2, 3):
-        figure.update_xaxes(range=shared_depth_range, matches="x4", showgrid=False, row=row, col=1)
-    for row, label in ((1, "Good units/mm"), (2, "Firing rate (Hz)"), (3, "Amplitude (µV)")):
-        domain = getattr(figure.layout, f"yaxis{'' if row == 1 else row}").domain
-        figure.add_annotation(
-            x=-0.105, y=(domain[0] + domain[1]) / 2, xref="paper", yref="paper",
-            text=label, textangle=-90, showarrow=False,
-            font={"size": 11, "color": "#4B5563"},
-        )
-    figure.update_xaxes(
-        title="Distance from tip (µm) · tip = 0",
-        range=[depth_max + spacing, max(0, depth_min - spacing)],
-        showgrid=False,
-        row=4,
-        col=1,
-    )
-    styled = style_detail_figure(figure, height=590)
-    styled.update_layout(margin={"l": 88, "r": 28, "t": 20, "b": 48})
-    return styled
-
-
-def _build_probe_anatomy_figure_profile_legacy(channels, units):
-    """Vertical probe profile, with the probe tip at the bottom."""
-    channel_view = channels.dropna(subset=["depth_um"]).copy()
-    if channel_view.empty:
-        return None
-    channel_view["brain_region"] = channel_view["brain_region"].fillna("Unknown").astype(str)
-    channel_view = (
-        channel_view.sort_values("depth_um")
-        .groupby("depth_um", as_index=False)
-        .agg(brain_region=("brain_region", lambda values: values.mode().iat[0]))
-    )
-    channel_view["segment"] = channel_view["brain_region"].ne(
-        channel_view["brain_region"].shift()
-    ).cumsum()
-    spacing = float(channel_view["depth_um"].diff().median())
-    if not np.isfinite(spacing) or spacing <= 0:
-        spacing = 20.0
-    segments = (
-        channel_view.groupby(["segment", "brain_region"], as_index=False)
-        .agg(depth_min=("depth_um", "min"), depth_max=("depth_um", "max"))
-    )
-    segments["depth_min"] -= spacing / 2
-    segments["depth_max"] += spacing / 2
-
-    good_units = units[(units["bombcell_label"] == "good") & units["depth_um"].notna()].copy()
-    good_counts = good_units["brain_region"].astype(str).value_counts()
-    depth_min = float(segments["depth_min"].min())
-    depth_max = float(segments["depth_max"].max())
-    edges = np.linspace(depth_min, depth_max, 121)
-    centers = (edges[:-1] + edges[1:]) / 2
-    depths = good_units["depth_um"].to_numpy(dtype=float)
-    density_counts, _ = np.histogram(depths, bins=edges)
-    density = gaussian_filter1d(density_counts.astype(float), sigma=1.15) / (np.diff(edges).mean() / 1000)
-
-    def smoothed_good_unit_metric(column):
-        values = pd.to_numeric(good_units[column], errors="coerce").to_numpy(dtype=float)
-        finite = np.isfinite(values)
-        sums, _ = np.histogram(depths[finite], bins=edges, weights=np.abs(values[finite]))
-        counts, _ = np.histogram(depths[finite], bins=edges)
-        smooth_sums = gaussian_filter1d(sums.astype(float), sigma=1.0)
-        smooth_counts = gaussian_filter1d(counts.astype(float), sigma=1.0)
-        result = np.divide(
-            smooth_sums, smooth_counts, out=np.zeros_like(smooth_sums), where=smooth_counts > 0.08
-        )
-        result[counts == 0] = 0
-        return result
-
-    rates = smoothed_good_unit_metric("firing_rate")
-    amplitudes = smoothed_good_unit_metric("amplitude_median")
-    figure = make_subplots(
-        rows=1, cols=4, shared_yaxes=True,
-        column_widths=[0.22, 0.26, 0.26, 0.26], horizontal_spacing=0.075,
-    )
-    palette = ["#8EA8B8", "#A79ABC", "#85AA9D", "#B7A276", "#A98B86", "#8798B2"]
-    for segment in segments.itertuples(index=False):
-        region = str(segment.brain_region)
-        count = int(good_counts.get(region, 0))
-        midpoint = (segment.depth_min + segment.depth_max) / 2
-        color = palette[sum(map(ord, region)) % len(palette)]
-        figure.add_trace(
-            go.Scatter(
-                x=[0, 0], y=[segment.depth_min, segment.depth_max], mode="lines",
-                line={"color": color, "width": 42}, hoverinfo="skip", showlegend=False,
-            ), row=1, col=1,
-        )
-        if segment.depth_max - segment.depth_min >= 150:
-            figure.add_trace(
-                go.Scatter(
-                    x=[0], y=[midpoint], mode="text+markers", text=[f"<b>{region}</b>"],
-                    textfont={"size": 10, "color": "#172033"},
-                    marker={"size": 22, "color": "rgba(0,0,0,0)"},
-                    customdata=[[region, count, midpoint]],
-                    hovertemplate=("<b>%{customdata[0]}</b><br>%{customdata[1]} good units"
-                                   "<br>%{customdata[2]:.0f} µm from tip<extra></extra>"),
-                    showlegend=False,
-                ), row=1, col=1,
-            )
-
-    curves = [
-        (density, "#76518F", "rgba(118,81,143,0.15)", "Good units / mm", "%{x:.1f} good units/mm"),
-        (rates, "#4B91B5", "rgba(75,145,181,0.12)", "Firing rate (Hz)", "%{x:.2f} Hz / good unit"),
-        (amplitudes, "#C48752", "rgba(196,135,82,0.12)", "Amplitude (µV)", "%{x:.2f} µV"),
-    ]
-    for column, (values, color, fill, title, hover) in enumerate(curves, start=2):
-        figure.add_trace(
-            go.Scatter(
-                x=values, y=centers, mode="lines",
-                line={"color": color, "width": 2.7, "shape": "spline"},
-                fill="tozerox", fillcolor=fill,
-                hovertemplate=hover + "<br>%{y:.0f} µm from tip<extra></extra>",
-                showlegend=False,
-            ), row=1, col=column,
-        )
-        figure.update_xaxes(
-            title=title, rangemode="tozero", showgrid=True, zeroline=False, row=1, col=column
-        )
-
-    depth_range = [max(0, depth_min - spacing), depth_max + spacing]
-    figure.update_xaxes(
-        title="Regions", range=[-0.7, 0.7], showticklabels=False, showgrid=False, row=1, col=1
-    )
-    figure.update_yaxes(
-        title="Distance from probe tip (µm)", range=depth_range,
-        showgrid=False, tickformat=".0f", row=1, col=1,
-    )
-    for column in range(2, 5):
-        figure.update_yaxes(range=depth_range, showgrid=False, row=1, col=column)
-
-    # Keep a little breathing room between the global metrics and the profile blocks.
-    for column in range(1, 5):
-        figure.update_yaxes(domain=[0.0, 0.91], row=1, col=column)
-    figure.add_annotation(
-        x=0, y=depth_range[0], xref="x", yref="y", text="TIP",
-        showarrow=True, arrowhead=0, ay=22,
-        font={"size": 10, "color": "#4B5563"}, arrowcolor="#4B5563",
-    )
-    styled = style_detail_figure(figure, height=650)
-    styled.update_layout(margin={"l": 78, "r": 28, "t": 24, "b": 72})
-    return styled
 
 
 def _build_probe_anatomy_region_bars(channels, units):
@@ -5573,6 +5404,12 @@ def open_mouse_view(mouse_id, view):
     st.session_state[NAVIGATION_STATE_KEY] = view
 
 
+def open_mouse_behavior_tab(mouse_id, tab):
+    st.session_state["global_mouse"] = mouse_id
+    st.session_state[NAVIGATION_STATE_KEY] = "Overview"
+    st.session_state["behavior_tabs"] = tab
+
+
 def set_global_view(view):
     st.session_state[NAVIGATION_STATE_KEY] = view
 
@@ -5671,6 +5508,77 @@ def home_global_summary(mouse_count, openfield_count, ephys_count, protocol_coun
         f'<span><i style="background:{color}"></i><b>{value}</b> {label}</span>'
         for label, value, color in values
     )
+
+
+def home_global_timeline(events, end_date=None):
+    """Compact 30-day activity calendar with one fixed lane per modality."""
+    start, end = _behavior_overview.rolling_window(end_date)
+    lanes = [
+        ("VFT", "#D2A72C"),
+        ("Ephys", "#3B9372"),
+        ("Arena", "#80639A"),
+    ]
+    grouped = {}
+    today = pd.Timestamp.now(tz="Europe/Paris").date()
+    for event in events:
+        date = pd.to_datetime(event.get("date"), errors="coerce", utc=True)
+        kind = event.get("kind")
+        if pd.isna(date) or kind not in {name for name, _ in lanes}:
+            continue
+        day = date.normalize()
+        if start <= day <= end:
+            grouped.setdefault((kind, day), []).append(str(event.get("label") or kind))
+
+    dates = list(pd.date_range(start, end))
+    def day_classes(date):
+        week_offset = ((date - start).days + start.dayofweek) // 7
+        return (
+            (" home-activity-week-even" if week_offset % 2 == 0 else " home-activity-week-odd")
+            + (" home-activity-week-start" if date.dayofweek == 0 else "")
+            + (" home-activity-today" if date.date() == today else "")
+        )
+
+    header = '<div class="home-activity-corner"></div>' + "".join(
+        f'<div class="home-activity-day{day_classes(date)}">'
+        f'<span>{date.strftime("%a")[0]}</span><b>{date.day}</b></div>'
+        for date in dates
+    )
+    rows = []
+    for kind, color in lanes:
+        cells = []
+        for date in dates:
+            labels = grouped.get((kind, date), [])
+            if labels:
+                preview = labels[:12]
+                tooltip = "\n".join(preview)
+                if len(labels) > len(preview):
+                    tooltip += f"\n+ {len(labels) - len(preview)} more"
+                badge = (
+                    f'<span class="home-activity-count" style="--activity-color:{color}" '
+                    f'title="{html.escape(tooltip, quote=True)}">{len(labels)}</span>'
+                )
+            else:
+                badge = ""
+            cells.append(
+                f'<div class="home-activity-cell{day_classes(date)}">{badge}</div>'
+            )
+        rows.append(
+            f'<div class="home-activity-label" style="--activity-color:{color}">'
+            f'<i></i>{kind}</div>' + "".join(cells)
+        )
+    return (
+        '<div class="home-activity-scroll"><div class="home-activity-grid">'
+        + header + "".join(rows) + '</div></div>'
+    )
+
+
+def alyx_timeline_kind(protocol):
+    key = re.sub(r"[^A-Z0-9]+", "", str(protocol or "").upper())
+    if key in {"OFT", "SDT", "SIT", "LDT"}:
+        return "Arena"
+    if key in {"NPH", "NPR"} or "NEUROPIXEL" in key:
+        return "Ephys"
+    return "VFT" if key else None
     openfield_icon = '<svg viewBox="0 0 48 48" fill="none"><rect x="7" y="7" width="34" height="34" rx="7" stroke="currentColor" stroke-width="3"/><path d="M13 24s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7Z" stroke="currentColor" stroke-width="3"/><circle cx="24" cy="24" r="4" fill="currentColor"/></svg>'
     ephys_icon = '<svg viewBox="0 0 48 48" fill="none"><path d="M8 25h7l4-12 7 23 5-16 3 5h6" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>'
     return (
@@ -7112,9 +7020,92 @@ def render_home_view():
         ),
         reverse=True,
     )
-    with st.container(border=False, key="home_mouse_grid"):
-        card_columns = st.columns(4, gap="medium")
-        for index, mouse_id in enumerate(mouse_ids):
+    protocol_values = pd.to_numeric(dataframe["Protocol"], errors="coerce")
+    task_count = int(protocol_values.eq(3).sum())
+    arena_count = (
+        int(len(openfield_inventory.drop_duplicates(["mouse", "assay", "date"])))
+        if not openfield_inventory.empty else 0
+    )
+    if ephys_inventory.empty:
+        single_insertions = double_insertions = 0
+    else:
+        probes_per_session = ephys_inventory.groupby(["mouse", "date"])["probe"].nunique()
+        single_insertions = int(probes_per_session.eq(1).sum())
+        double_insertions = int(probes_per_session.ge(2).sum())
+    dashboard_items = [
+        ("Mice", len(mouse_ids)),
+        ("VFT sessions", len(dataframe)),
+        ("Task sessions", task_count),
+        ("Single insertions", single_insertions),
+        ("Double insertions", double_insertions),
+        ("Arena tests", arena_count),
+    ]
+    st.html(
+        '<div class="behavior-overview-grid">'
+        + _behavior_overview.info_cards_markup(dashboard_items)
+        + '</div>'
+    )
+
+    alyx_sessions = load_lab_session_timeline()
+    global_events = []
+    timeline_source = "Alyx"
+    if alyx_sessions is not None:
+        for event in alyx_sessions:
+            mouse = str(event.get("mouse") or "").strip()
+            protocol = event.get("protocol") or event.get("session_type")
+            kind = alyx_timeline_kind(protocol)
+            date = pd.to_datetime(event.get("date"), errors="coerce", utc=True)
+            if mouse and is_visible_mouse(mouse) and kind and pd.notna(date):
+                global_events.append({
+                    "date": date, "kind": kind,
+                    "label": f"{mouse} · {protocol}",
+                })
+                recording_type = str(event.get("recording_type") or "").strip()
+                if kind == "VFT" and recording_type in {"1", "1.0", "2", "2.0"}:
+                    recording_label = (
+                        "NP habituation" if recording_type in {"1", "1.0"}
+                        else "Neuropixel recording"
+                    )
+                    global_events.append({
+                        "date": date, "kind": "Ephys",
+                        "label": f"{mouse} · {protocol} · {recording_label}",
+                    })
+    else:
+        timeline_source = "Local fallback"
+        global_events = _behavior_overview.recent_sessions(dataframe, limit=None)
+        for event in global_events:
+            event["kind"] = "VFT"
+            event["label"] = f'{event.get("mouse", "")} · {event["label"]}'
+        if not ephys_inventory.empty:
+            for event in ephys_inventory.drop_duplicates(["mouse", "date"]).to_dict("records"):
+                date = pd.to_datetime(event.get("date"), errors="coerce", utc=True)
+                if pd.notna(date):
+                    global_events.append({
+                        "date": date, "label": f'{event.get("mouse", "")} · Ephys',
+                        "kind": "Ephys",
+                    })
+        if not openfield_inventory.empty:
+            for event in openfield_inventory.drop_duplicates(["mouse", "assay", "date"]).to_dict("records"):
+                date = pd.to_datetime(event.get("date"), errors="coerce", utc=True)
+                if pd.notna(date):
+                    global_events.append({
+                        "date": date,
+                        "label": f'{event.get("mouse", "")} · {event.get("assay", "Arena")}',
+                        "kind": "Arena",
+                    })
+    st.markdown(
+        f'<div class="home-global-timeline-title">Global activity · last 30 days '
+        f'<span style="color:#8A97A5;font-size:.67rem;font-weight:550">· {timeline_source}</span></div>',
+        unsafe_allow_html=True,
+    )
+    st.html(home_global_timeline(global_events))
+
+    st.markdown(
+        f'<div class="home-mice-heading">Mice <span>{len(mouse_ids)}</span></div>',
+        unsafe_allow_html=True,
+    )
+    with st.container(height=390, border=False, key="home_mouse_scroll"):
+        for mouse_id in mouse_ids:
             mouse_rows = dataframe[dataframe["Mouse_ID"] == mouse_id]
             mouse_latest = latest_by_mouse[mouse_id]
             latest_label = (
@@ -7123,56 +7114,47 @@ def render_home_view():
             behavior_count = len(mouse_rows)
             ephys_count = int(ephys_by_mouse.get(mouse_id, 0))
             openfield_count = int(openfield_by_mouse.get(mouse_id, 0))
-            protocol_counts = (
-                pd.to_numeric(mouse_rows["Protocol"], errors="coerce")
-                .dropna().astype(int).value_counts().to_dict()
-            )
-            pie_html = home_session_pie(
-                protocol_counts, ephys_count, openfield_count
-            )
+            mouse_task_count = int(pd.to_numeric(mouse_rows["Protocol"], errors="coerce").eq(3).sum())
             safe_mouse = re.sub(r"[^a-zA-Z0-9_-]+", "_", mouse_id)
-            with card_columns[index % 4]:
-                with st.container(border=True, key=f"home_mouse_card_{safe_mouse}"):
-                    st.markdown(
-                        f'<div class="home-mouse-overview">'
-                        f'<div class="home-mouse-copy">'
-                        f'<div class="home-mouse-name">{html.escape(mouse_id)}</div>'
-                        f'<div class="home-mouse-meta">{latest_label}</div>'
-                        f'</div>{pie_html}</div>',
-                        unsafe_allow_html=True,
-                    )
-                    behavior_column, ephys_column = st.columns(2, gap="small")
-                    with behavior_column:
-                        st.button(
-                            f"Behavior **{behavior_count}**", key=f"home_behavior_{safe_mouse}",
-                            on_click=open_mouse_view, args=(mouse_id, "Overview"),
-                            width="stretch", disabled=behavior_count == 0,
-                        )
-                    with ephys_column:
-                        st.button(
-                            f"Ephys **{ephys_count}**", key=f"home_ephys_{safe_mouse}",
-                            on_click=open_mouse_view,
-                            args=(mouse_id, "Electrophysiology"),
-                            width="stretch", disabled=ephys_count == 0,
-                        )
-                    openfield_column, info_column = st.columns(2, gap="small")
-                    with openfield_column:
-                        st.button(
-                            f"Arena tests **{openfield_count}**", key=f"home_openfield_{safe_mouse}",
-                            on_click=open_mouse_view, args=(mouse_id, "Openfield"),
-                            width="stretch", disabled=openfield_count == 0,
-                        )
-                    with info_column:
-                        st.button(
-                            "Info", key=f"home_info_{safe_mouse}",
-                            on_click=open_mouse_view, args=(mouse_id, "Info"),
-                            width="stretch",
-                        )
+            with st.container(border=False, key=f"home_mouse_row_{safe_mouse}"):
+                identity, stats, data_action, ephys_action, arena_action = st.columns(
+                    [1.65, 2.35, .30, .30, .30], gap="small",
+                    vertical_alignment="center",
+                )
+                identity.markdown(
+                    '<div class="home-row-identity">'
+                    f'<div class="home-row-mouse">{html.escape(mouse_id)}</div>'
+                    f'<div class="home-row-date">{latest_label}</div></div>',
+                    unsafe_allow_html=True,
+                )
+                stats.markdown(
+                    '<div class="home-row-stats">'
+                    f'<span><b>{behavior_count}</b>VFT</span>'
+                    f'<span><b>{mouse_task_count}</b>Task</span>'
+                    f'<span><b>{ephys_count}</b>Ephys</span>'
+                    f'<span><b>{openfield_count}</b>Arena</span></div>',
+                    unsafe_allow_html=True,
+                )
+                data_action.button(
+                    " ", icon=":material/monitoring:", key=f"home_behavior_{safe_mouse}",
+                    on_click=open_mouse_view, args=(mouse_id, "Overview"),
+                    disabled=behavior_count == 0, type="tertiary", help="Open Mouse data",
+                )
+                ephys_action.button(
+                    " ", icon=":material/electric_bolt:", key=f"home_ephys_{safe_mouse}",
+                    on_click=open_mouse_view, args=(mouse_id, "Electrophysiology"),
+                    disabled=ephys_count == 0, type="tertiary", help="Open Ephys",
+                )
+                arena_action.button(
+                    " ", icon=":material/crop_square:", key=f"home_openfield_{safe_mouse}",
+                    on_click=open_mouse_view, args=(mouse_id, "Openfield"),
+                    disabled=openfield_count == 0, type="tertiary", help="Open Arena tests",
+                )
 
 
 def remember_behavior_session(widget_key, saved_key):
     st.session_state[saved_key] = st.session_state[widget_key]
-    st.session_state["behavior_tabs"] = "Sessions"
+    st.session_state["behavior_tabs"] = "Session focus"
 
 
 def warm_behavior_tabs(path, signature, mouse_id, session_key):
@@ -7216,22 +7198,41 @@ def render_behavior_view(view_mode, mouse_id=None):
     mouse_df = dataframe[dataframe["Mouse_ID"] == mouse_id].copy()
 
     for tab_key in ("behavior_tabs", "_dashboard_tab_selection_behavior_tabs"):
-        if st.session_state.get(tab_key) in {"Training", "Performance", "Progression"}:
+        if st.session_state.get(tab_key) == "Sessions":
+            st.session_state[tab_key] = "Session focus"
+        elif st.session_state.get(tab_key) in {"Training", "Performance", "Progression"}:
             st.session_state[tab_key] = "Overview"
-    overview_tab, behavior_session_tab = dashboard_tabs(
-        ["Overview", "Sessions"],
+    (overview_tab, vft_sessions_tab, arena_tests_tab, behavior_analysis_tab,
+     tracking_tab, behavior_session_tab) = dashboard_tabs(
+        ["Overview", "VFT sessions", "Arena tests", "Behavior analysis", "Tracking", "Session focus"],
         key="behavior_tabs",
     )
     if behavior_session_tab.open:
         mouse_df = load_behavior_mouse(str(BEHAVIOR_DB), signature, mouse_id).copy()
     with overview_tab:
         if overview_tab.open:
-            render_behavior_overview(mouse_id, mouse_df)
+            alyx_profile_values = []
+            render_info_view(
+                mouse_id, dataframe, section="profile",
+                profile_values_out=alyx_profile_values,
+            )
+            render_behavior_overview(mouse_id, mouse_df, alyx_profile_values)
+    with vft_sessions_tab:
+        if vft_sessions_tab.open:
+            render_info_view(mouse_id, dataframe, section="sessions")
+    with arena_tests_tab:
+        if arena_tests_tab.open:
+            render_info_view(mouse_id, dataframe, section="arena")
+    with behavior_analysis_tab:
+        if behavior_analysis_tab.open:
             render_behavior_progression_preview({
                 name: build_behavior_plot(str(BEHAVIOR_DB), signature, mouse_id, name)
                 for name in ("training_outcomes", "histogram_kde_failures",
                              "kde_failures_by_session", "regression")
             })
+    with tracking_tab:
+        if tracking_tab.open:
+            render_info_view(mouse_id, dataframe, section="tracking")
     with behavior_session_tab:
         mouse_df = (
             mouse_df.assign(_session_version=pd.to_numeric(mouse_df["Version"], errors="coerce"))
@@ -7327,167 +7328,6 @@ def render_behavior_view(view_mode, mouse_id=None):
         )
 
 
-def _render_openfield_view_legacy(mouse=None, inventory=None):
-    if inventory is None:
-        inventory = discover_openfield_sessions(OPENFIELD_ROOT)
-    if inventory.empty:
-        render_no_data()
-        return
-
-    mouse_options = sorted(inventory["mouse"].unique().tolist())
-    if mouse is not None and mouse not in mouse_options:
-        render_no_data()
-        return
-    if mouse is None:
-        mouse = mouse_options[0]
-    mouse_inventory = inventory[inventory["mouse"] == mouse].copy().sort_values("date")
-    session_options = mouse_inventory["date"].tolist()
-    session_key = f"openfield_session_{mouse}"
-    if st.session_state.get(session_key) not in session_options:
-        st.session_state[session_key] = session_options[-1]
-
-    with st.container(border=True, key="behavior_summary"):
-        columns = st.columns(3)
-        with columns[0]:
-            quiet_metric("Mouse", mouse, "#278DBB")
-        with columns[1]:
-            quiet_metric("Openfield sessions", len(session_options), "#CF725E")
-        with columns[2]:
-            quiet_metric("Latest session", session_options[-1], "#31956E")
-
-    st.markdown("<div style='height: 22px;'></div>", unsafe_allow_html=True)
-    with behavior_section_card("Openfield session"):
-        selected_date = st.selectbox(
-            "Session", session_options, key=session_key,
-            label_visibility="collapsed",
-        )
-        selected_row = mouse_inventory[mouse_inventory["date"] == selected_date].iloc[-1]
-        info_columns = st.columns(3)
-        with info_columns[0]:
-            quiet_metric("Date", selected_date, "#278DBB")
-        with info_columns[1]:
-            quiet_metric("Videos", len(selected_row["videos"]), "#7654A8")
-        with info_columns[2]:
-            quiet_metric("Tracking files", len(selected_row["csv_files"]), "#31956E")
-
-    oft_metrics = behavior_metrics_table("oft_sessions")
-    selected_oft_metrics = pd.DataFrame()
-    if not oft_metrics.empty:
-        selected_oft_metrics = oft_metrics[
-            (oft_metrics["mouse"].astype(str) == mouse)
-            & (oft_metrics["oft_date"].dt.strftime("%Y-%m-%d") == selected_date)
-        ]
-    if not selected_oft_metrics.empty:
-        metric_row = selected_oft_metrics.iloc[-1]
-        with behavior_section_card("OFT metrics"):
-            metric_specs = [
-                ("Time in center", "OFT_ratio_time_center", "%", "#80639A"),
-                ("Distance / min", "OFT_distance_cm_per_min", " cm", "#278DBB"),
-                ("Center entries / min", "OFT_entries_center_per_min", "", "#31956E"),
-                ("Median speed", "OFT_median_speed_cm_s", " cm/s", "#CF725E"),
-                ("Rearing / min", "OFT_rearing_per_min", "", "#D18432"),
-                ("Grooming time", "OFT_grooming_time_ratio", "%", "#6C7890"),
-            ]
-            metric_columns = st.columns(3, gap="medium")
-            for index, (label, column, suffix, color) in enumerate(metric_specs):
-                raw_value = pd.to_numeric(metric_row.get(column), errors="coerce")
-                if pd.isna(raw_value):
-                    value = "–"
-                elif suffix == "%":
-                    value = f"{100 * float(raw_value):.1f}%"
-                elif suffix == " cm":
-                    value = f"{float(raw_value):.1f} cm"
-                else:
-                    value = f"{float(raw_value):.2f}{suffix}"
-                with metric_columns[index % 3]:
-                    quiet_metric(label, value, color)
-
-    ldt_metrics = behavior_metrics_table("ldt_sessions")
-    mouse_ldt = (
-        ldt_metrics[ldt_metrics["mouse"].astype(str) == mouse].copy()
-        if not ldt_metrics.empty else pd.DataFrame()
-    )
-    if not mouse_ldt.empty:
-        mouse_ldt = mouse_ldt.sort_values("ldt_date")
-        ldt_dates = mouse_ldt["ldt_date"].dt.strftime("%Y-%m-%d").tolist()
-        oft_timestamp = pd.Timestamp(selected_date)
-        default_ldt = mouse_ldt.iloc[
-            (mouse_ldt["ldt_date"] - oft_timestamp).abs().argmin()
-        ]["ldt_date"].strftime("%Y-%m-%d")
-        ldt_key = f"ldt_session_{mouse}"
-        if st.session_state.get(ldt_key) not in ldt_dates:
-            st.session_state[ldt_key] = default_ldt
-        with behavior_section_card("Light-dark test"):
-            selected_ldt_date = st.selectbox(
-                "LDT session", ldt_dates, key=ldt_key, label_visibility="collapsed"
-            )
-            ldt_row = mouse_ldt[
-                mouse_ldt["ldt_date"].dt.strftime("%Y-%m-%d") == selected_ldt_date
-            ].iloc[-1]
-            ldt_specs = [
-                ("Time in dark", "LDT_dark_time_ratio", "%", "#80639A"),
-                ("Dark entries / min", "LDT_dark_entries_per_min", "", "#278DBB"),
-                ("Time in box", "LDT_in_box_time_ratio", "%", "#31956E"),
-                ("Box exits / min", "LDT_box_exits_per_min", "", "#CF725E"),
-            ]
-            ldt_columns = st.columns(4, gap="medium")
-            for column_area, (label, column, suffix, color) in zip(ldt_columns, ldt_specs):
-                raw_value = pd.to_numeric(ldt_row.get(column), errors="coerce")
-                if pd.isna(raw_value):
-                    value = "–"
-                elif suffix == "%":
-                    value = f"{100 * float(raw_value):.1f}%"
-                else:
-                    value = f"{float(raw_value):.2f}"
-                with column_area:
-                    quiet_metric(label, value, color)
-
-    videos = list(selected_row["videos"])
-    if videos:
-        with behavior_section_card("Video"):
-            preferred_order = {"overlay": 0, "skeleton": 1, "clean": 2}
-            videos.sort(key=lambda path: next(
-                (rank for token, rank in preferred_order.items() if token in Path(path).stem.lower()),
-                3,
-            ))
-            if selected_assay == "SIT":
-                video_labels = {}
-                for path in videos:
-                    stem = Path(path).stem.lower()
-                    phase = "Visitor" if "visitor" in stem else "Alone"
-                    if "bis" in stem:
-                        phase += " bis"
-                    original_phase = phase
-                    suffix = 2
-                    while phase in video_labels:
-                        phase = f"{original_phase} {suffix}"
-                        suffix += 1
-                    video_labels[phase] = path
-            else:
-                video_labels = {Path(path).name: path for path in videos}
-            selected_video_label = st.selectbox(
-                "Video source", list(video_labels), key=f"openfield_video_{mouse}_{selected_date}"
-            )
-            selected_video = Path(video_labels[selected_video_label])
-            playback_video = cached_browser_video(selected_video)
-            if playback_video is not None and playback_video.exists():
-                st.video(str(playback_video), format="video/mp4")
-            else:
-                st.caption(
-                    "No clean-skeleton video is available for this session."
-                )
-                if False and st.button(
-                    "Prepare and play video", type="primary",
-                    key=f"prepare_openfield_video_{mouse}_{selected_date}_{selected_video_label}",
-                ):
-                    try:
-                        with nullcontext():
-                            prepare_browser_video(selected_video)
-                        st.rerun()
-                    except Exception as error:
-                        st.error(f"Video conversion failed: {error}")
-    else:
-        st.info("No video found for this session.")
 
 
 OPENFIELD_ASSAY_CONFIG = {
@@ -8329,11 +8169,10 @@ def render_openfield_view(mouse=None, inventory=None):
         .copy().sort_values(["date", "assay"])
     )
 
-    with st.spinner("Checking arena session metrics..."):
-        arena_frames, metric_errors = _arena_metrics.collect_metrics(
-            mouse_inventory,
-            {assay: behavior_metrics_table(config["table"]) for assay, config in OPENFIELD_ASSAY_CONFIG.items()},
-        )
+    arena_frames, metric_errors = _arena_metrics.collect_metrics(
+        mouse_inventory,
+        {assay: behavior_metrics_table(config["table"]) for assay, config in OPENFIELD_ASSAY_CONFIG.items()},
+    )
     for metric_error in metric_errors:
         st.warning(f"Session metrics could not be updated: {metric_error}")
 
@@ -8825,7 +8664,7 @@ def render_ephys_view(mouse=None, inventory=None):
         st.session_state[histology_visit_key] = True
 
     scene_key = f"probe_selection_scene_cache_{mouse}"
-    scene_signature = channel_locations_signature(selected_inventory)
+    scene_signature = (channel_locations_signature(selected_inventory), "atlas-regions-v5")
     with selection_tab:
         # Keep a visited scene mounted while another tab is visible.
         if selection_tab.open or scene_key in st.session_state:
@@ -8838,7 +8677,8 @@ def render_ephys_view(mouse=None, inventory=None):
                     return
                 brain_mesh = load_obj_mesh(str(atlas_mesh_path), atlas_mesh_signature(atlas_mesh_path))
                 region_meshes = {}
-                for region, structure_id in {"MOs": 993, "STR": 477, "CP": 672}.items():
+                # Allen MOs is shown with the experiment-facing label M2.
+                for region, structure_id in {"M2": 993, "STR": 477, "OFC": 714}.items():
                     region_mesh_path = ATLAS_DIR / "meshes" / f"{structure_id}.obj"
                     if region_mesh_path.exists():
                         region_meshes[region] = load_obj_mesh(
@@ -9146,7 +8986,7 @@ def render_ephys_view(mouse=None, inventory=None):
                             qc_selectivity, width="stretch", config={"displayModeBar": False}
                         )
 
-                from dashboard import raw_qc as raw_qc_module
+                from dashboard import ephys_qc as raw_qc_module
                 if getattr(raw_qc_module, "RAW_QC_VERSION", 0) < 6:
                     import importlib
                     raw_qc_module = importlib.reload(raw_qc_module)
@@ -9194,6 +9034,9 @@ def render_ephys_view(mouse=None, inventory=None):
 
 try:
     inject_css()
+    if st.session_state.get(NAVIGATION_STATE_KEY) == "Info":
+        st.session_state[NAVIGATION_STATE_KEY] = "Overview"
+        st.session_state["behavior_tabs"] = "VFT sessions"
     if st.session_state.get(NAVIGATION_STATE_KEY) not in VIEW_OPTIONS:
         legacy_view = st.session_state.get("global_view")
         st.session_state[NAVIGATION_STATE_KEY] = (
@@ -9230,6 +9073,15 @@ try:
         mouse_options = [*mouse_options, global_mouse]
 
     selected_mouse = global_mouse
+    navigation_mouse_key = None
+    if selected_view not in {"Home", "Agent"} and mouse_options:
+        if global_mouse is None:
+            global_mouse = default_navigation_mouse
+            st.session_state["global_mouse"] = global_mouse
+        navigation_mouse_key = f"navigation_mouse_{selected_view.lower()}"
+        if st.session_state.get(navigation_mouse_key) != global_mouse:
+            st.session_state[navigation_mouse_key] = global_mouse
+        selected_mouse = global_mouse
     with st.sidebar:
         for view in VIEW_OPTIONS:
             st.button(
@@ -9237,51 +9089,38 @@ try:
                 type="primary" if selected_view == view else "secondary",
                 width="stretch", on_click=set_global_view, args=(view,),
             )
-        if selected_view in {"Home", "Chatbot"}:
-            pass
-        elif mouse_options:
-            global_mouse = st.session_state.get("global_mouse")
-            if global_mouse is None:
-                global_mouse = default_navigation_mouse
-                st.session_state["global_mouse"] = global_mouse
-            navigation_mouse_key = f"navigation_mouse_{selected_view.lower()}"
-            if st.session_state.get(navigation_mouse_key) != global_mouse:
-                st.session_state[navigation_mouse_key] = global_mouse
-            selected_mouse = st.selectbox(
-                "Mouse", mouse_options, key=navigation_mouse_key,
-                label_visibility="collapsed",
-                on_change=sync_navigation_mouse, args=(navigation_mouse_key,),
-            )
-            st.session_state["global_mouse"] = selected_mouse
-        else:
+        if selected_view not in {"Home", "Agent"} and not mouse_options:
             st.markdown(
                 '<div style="height:40px;display:flex;align-items:center;'
                 'justify-content:center;color:#748091;font-size:.80rem;">No mouse</div>',
                 unsafe_allow_html=True,
             )
 
-    # Native Streamlit owns replacement of the page and fragment contents.
-    with st.container(key=f"page_{selected_view.lower()}"):
-        if selected_view == "Home":
-            render_home_view()
-        elif selected_view == "Info":
-            info_behavior_metrics = load_info_behavior_metrics(
-                str(BEHAVIOR_DB), source_signature(BEHAVIOR_DB), selected_mouse
-            ) if BEHAVIOR_DB.exists() else None
-            render_info_view(
-                selected_mouse, navigation_dataframe,
-                behavior_details=info_behavior_metrics,
-            )
-        elif selected_view == "Chatbot":
-            render_chatbot_view(selected_mouse)
-        elif selected_mouse is not None and selected_mouse not in available_mice:
-            render_no_data()
-        elif selected_view == "Openfield":
-            render_openfield_view(selected_mouse, prepared_openfield_inventory)
-        elif selected_view == "Electrophysiology":
-            render_ephys_view(selected_mouse, prepared_inventory)
-        else:
-            render_behavior_view(selected_view, selected_mouse)
+    # A root-level chat input is fixed to the bottom by Streamlit. Rendering the
+    # Agent inside the generic page container would turn it into an inline input.
+    if selected_view == "Agent":
+        render_agent_view(chatbot_api_key())
+    else:
+        if navigation_mouse_key is not None:
+            with st.container(border=False, key="mouse_selector_header"):
+                selected_mouse = st.selectbox(
+                    "Mouse", mouse_options, key=navigation_mouse_key,
+                    label_visibility="collapsed",
+                    on_change=sync_navigation_mouse, args=(navigation_mouse_key,),
+                )
+                st.session_state["global_mouse"] = selected_mouse
+        # Native Streamlit owns replacement of the page and fragment contents.
+        with st.container(key=f"page_{selected_view.lower()}"):
+            if selected_view == "Home":
+                render_home_view()
+            elif selected_mouse is not None and selected_mouse not in available_mice:
+                render_no_data()
+            elif selected_view == "Openfield":
+                render_openfield_view(selected_mouse, prepared_openfield_inventory)
+            elif selected_view == "Electrophysiology":
+                render_ephys_view(selected_mouse, prepared_inventory)
+            else:
+                render_behavior_view(selected_view, selected_mouse)
 
     # Cache warming is data-only and does not affect rendering.
 

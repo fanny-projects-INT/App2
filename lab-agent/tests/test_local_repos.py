@@ -1,0 +1,49 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from config.settings import RepositorySettings
+from connectors.local_repos import LocalRepositoryConnector, RepositoryAccessError
+
+
+def connector_for(path: Path) -> LocalRepositoryConnector:
+    settings = RepositorySettings(name="repo", path=path.resolve(), include=("*.py",))
+    return LocalRepositoryConnector((settings,), max_file_bytes=10_000)
+
+
+class LocalRepositoryConnectorTests(unittest.TestCase):
+    def test_lists_and_reads_allowed_files(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "module.py").write_text("def answer():\n    return 42\n", encoding="utf-8")
+            (root / "secret.bin").write_bytes(b"ignored")
+            connector = connector_for(root)
+            self.assertEqual(connector.list_files("repo"), ["module.py"])
+            self.assertIn("return 42", connector.read_text("repo", "module.py"))
+
+    def test_rejects_path_traversal(self):
+        with tempfile.TemporaryDirectory() as folder:
+            repo = Path(folder) / "repo"
+            repo.mkdir()
+            connector = connector_for(repo)
+            with self.assertRaises(RepositoryAccessError):
+                connector.read_text("repo", "../outside.py")
+
+    def test_always_excludes_secret_files(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            secret_dir = root / ".streamlit"
+            secret_dir.mkdir()
+            (secret_dir / "secrets.toml").write_text("OPENAI_API_KEY='secret'", encoding="utf-8")
+            (root / ".env").write_text("TOKEN=secret", encoding="utf-8")
+            (root / "safe.py").write_text("value = 1", encoding="utf-8")
+            settings = RepositorySettings(
+                name="repo", path=root.resolve(), include=("*.py", "*.toml", ".env")
+            )
+            connector = LocalRepositoryConnector((settings,), max_file_bytes=10_000)
+            self.assertEqual(connector.list_files("repo"), ["safe.py"])
+
+
+if __name__ == "__main__":
+    unittest.main()
+

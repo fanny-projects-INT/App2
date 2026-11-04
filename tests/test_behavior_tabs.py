@@ -14,7 +14,7 @@ class BehaviorTabsTests(unittest.TestCase):
                                    and node.name == "remember_behavior_session"))
         fixtures = '''
 import streamlit as st
-from dashboard.ui_states import dashboard_tabs
+from dashboard.ui import dashboard_tabs
 import pandas as pd
 import numpy as np
 from pathlib import Path
@@ -32,6 +32,7 @@ def load_behavior_catalog(*args): return load_behavior_database(*args)
 def load_behavior_mouse(*args): return load_behavior_database(*args)
 def render_no_data(): pass
 def render_behavior_overview(*args): st.markdown('Mouse overview')
+def render_info_view(*args, **kwargs): st.markdown('Alyx view')
 def render_behavior_progression_preview(*args): pass
 def behavior_session_info_values(row): return [('Info', 'value')] * 6
 def render_behavior_session_info(values): st.session_state['metric_calls'] += len(values)
@@ -53,34 +54,40 @@ def data_prefetcher(): return Prefetch()
         app = AppTest.from_string(fixtures + callback + '\n' + render + '\nrender_behavior_view("Overview", "VF101")')
         app.run()
         self.assertFalse(app.exception)
-        self.assertEqual(app.session_state["plot_calls"], 4)
+        self.assertEqual(app.session_state["plot_calls"], 0)
         self.assertEqual(app.session_state["metric_calls"], 0)
         self.assertEqual(len(app.selectbox), 0)
-        self.assertEqual([tab.label for tab in app.tabs], ["Overview", "Sessions"])
+        self.assertEqual([tab.label for tab in app.tabs], [
+            "Overview", "VFT sessions", "Arena tests", "Behavior analysis", "Tracking", "Session focus"
+        ])
         app.session_state["behavior_tabs"] = "Progression"
         app.run()
         self.assertFalse(app.exception)
-        self.assertEqual(app.session_state["plot_calls"], 8)
+        self.assertEqual(app.session_state["plot_calls"], 0)
         self.assertEqual(app.session_state["behavior_tabs"], "Overview")
         self.assertEqual(app.session_state["metric_calls"], 0)
-        app.session_state["behavior_tabs"] = "Sessions"
+        app.session_state["behavior_tabs"] = "Behavior analysis"
         app.run()
         self.assertFalse(app.exception)
-        self.assertEqual(app.session_state["plot_calls"], 8)
+        self.assertEqual(app.session_state["plot_calls"], 4)
+        app.session_state["behavior_tabs"] = "Session focus"
+        app.run()
+        self.assertFalse(app.exception)
+        self.assertEqual(app.session_state["plot_calls"], 4)
         self.assertEqual(app.session_state["metric_calls"], 0)
         self.assertIsNone(app.selectbox[0].value)
         self.assertEqual([label.rsplit("v",1)[-1] for label in app.selectbox[0].options], ["10", "2", "1"])
 
         app.selectbox[0].select_index(2).run()
         self.assertFalse(app.exception)
-        self.assertEqual(app.session_state["plot_calls"], 11)
+        self.assertEqual(app.session_state["plot_calls"], 7)
         self.assertEqual(app.session_state["metric_calls"], 6)
         chosen = app.selectbox[0].value
         app.session_state["behavior_tabs"] = "Performance"
         app.run()
         self.assertFalse(app.exception)
         self.assertEqual(len(app.selectbox), 0)
-        app.session_state["behavior_tabs"] = "Sessions"
+        app.session_state["behavior_tabs"] = "Session focus"
         app.run()
         self.assertFalse(app.exception)
         self.assertEqual(app.selectbox[0].value, chosen)

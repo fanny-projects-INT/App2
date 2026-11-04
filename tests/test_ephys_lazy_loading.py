@@ -10,8 +10,8 @@ class EphysLazyLoadingTests(unittest.TestCase):
         fixtures = '''
 import streamlit as st
 import json
-from dashboard.ui_states import dashboard_tabs
-from dashboard.probe_profile import prepare_profile, build_profile_figure, PROFILE_METRICS
+from dashboard.ui import dashboard_tabs
+from dashboard.plots.probe import prepare_profile, build_profile_figure, PROFILE_METRICS
 import pandas as pd
 import numpy as np
 import plotly.graph_objects as go

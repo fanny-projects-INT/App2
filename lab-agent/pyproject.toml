@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lab-agent"
+version = "0.1.0"
+description = "Local-first scientific assistant for neuroscience laboratories"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+  "duckdb>=1.1,<2",
+  "openai-agents>=0.2,<1",
+  "pandas>=2,<4",
+  "pyarrow>=14,<25",
+  "PyYAML>=6,<7",
+  "sqlglot>=25,<30",
+  "streamlit>=1.38,<2",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8,<9", "ruff>=0.6,<1"]
+
+[project.scripts]
+lab-agent = "agent.cli:main"
+
+[tool.setuptools]
+packages = ["agent", "catalog", "config", "connectors", "execution", "frontend", "knowledge", "rag", "skills", "sync"]
+
+[tool.setuptools.package-data]
+config = ["*.yaml"]
+skills = ["*/SKILL.md"]
+knowledge = ["*.yaml", "*.md"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"

@@ -1,0 +1,24 @@
+workspace_dir: .lab-agent
+model: gpt-5.6-luna
+max_file_bytes: 1000000
+search_limit: 8
+repositories:
+  - name: current-dashboard
+    path: ..
+    include: ["*.py", "*.md", "*.toml", "*.yaml", "*.yml"]
+    exclude: [".git", ".venv", "__pycache__", "node_modules", ".lab-agent", ".streamlit", "lab-agent"]
+nas:
+  enabled: false
+  roots: []
+  read_only: true
+alyx:
+  enabled: false
+  base_url: null
+  read_only: true
+execution:
+  enabled: true
+  backend: docker
+  image: lab-agent-analysis:latest
+  network: false
+  raw_data_mounts: []
+data_sources: []

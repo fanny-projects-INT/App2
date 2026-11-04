@@ -9,7 +9,7 @@ import pandas as pd
 import pyarrow as pa
 import pyarrow.feather as feather
 import streamlit as st
-from dashboard.app_functions import compute_failures, count_reward_per_bout, flatten_nested_times, prepare_mouse_dataframe, count_valid_bouts
+from dashboard.plots.behavior import compute_failures, count_reward_per_bout, flatten_nested_times, prepare_mouse_dataframe, count_valid_bouts
 
 ROOT = Path(__file__).resolve().parents[1]
 

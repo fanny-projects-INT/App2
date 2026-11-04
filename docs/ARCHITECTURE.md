@@ -1,56 +1,62 @@
 # Repository structure
 
-The dashboard keeps one Python entry point at the repository root and groups
-all active feature modules in a single, shallow `dashboard` package.
+The global navigation includes an **Agent** view implemented by
+`dashboard/agent_view.py`. It loads the independent `lab-agent/` project and
+connects its read-only repository tools, local SQLite search index and OpenAI
+Agents SDK orchestration to the main Streamlit session.
+
+`dashboard/auth.py` blocks the application before page orchestration and verifies
+local PBKDF2 password records stored in the Git-ignored `.streamlit/users.json`.
+`scripts/manage-users.py` is the interactive account-management entry point.
+
+The project uses a shallow layout: `app.py` is the Streamlit entry point and
+the `dashboard` package contains the reusable application code.
 
 ```text
 app.py                         Streamlit entry point and page orchestration
-dashboard/                     All active Python feature modules
-
+dashboard/                     Domain logic and UI helpers
+lab-agent/                     Local-first scientific agent MVP
+dashboard/plots/               Reusable figure builders
 assets/components/             Custom Streamlit web components
-scripts/windows/               Windows launch and installation helpers
-tests/                         Main regression suite
-exports/                       Generated analysis exports
-alyx_dashboard_readonly/       Standalone read-only Alyx utility
+scripts/                       Windows launch and installation helpers
+tests/                         Regression suite
+docs/                          Maintainer documentation
 ```
 
-The active feature modules are intentionally kept in one flat package:
+## Dashboard modules
 
 | Module | Responsibility |
 | --- | --- |
-| `alyx_info.py` | Alyx-backed mouse and session information |
-| `app_functions.py` | Shared behavior calculations and plots |
-| `arena_metrics.py` | OFT/LDT metrics and their local cache file |
-| `behavior_overview.py` | Behavior overview cards and figures |
-| `histology_resampling.py` | Histology transforms and image sampling |
-| `probe_profile.py` | Electrophysiology probe profile figures |
-| `raw_qc.py` | Loading and rendering saved raw-signal QC |
-| `ui_states.py` | Shared Streamlit tabs, empty states and prefetching |
+| `alyx.py` | Alyx-backed mouse and session UI |
+| `alyx_client.py` | Read-only Alyx connection and requests |
+| `alyx_normalization.py` | Conversion of Alyx payloads into display rows |
+| `arena.py` | OFT/LDT metrics and their local cache file |
+| `behavior.py` | Behavior overview cards and figures |
+| `ephys_qc.py` | Loading and rendering saved electrophysiology QC |
+| `histology.py` | Histology transforms and image sampling |
+| `ui.py` | Shared tabs, empty states and background prefetching |
+| `plots/behavior.py` | Behavior calculations and plot builders |
+| `plots/probe.py` | Electrophysiology probe profile figures |
 
-## Dependency direction
+`app.py` composes these modules. Modules inside `dashboard` must not import
+`app.py`, so they remain independently testable.
 
-`app.py` is the composition layer. Feature modules may use
-`dashboard/app_functions.py`
-and third-party libraries, but should not import `app.py`. This keeps feature
-logic importable without starting Streamlit.
+## Local-only directories
 
-Custom component files are resolved relative to `app.py`; they do not depend on
-the process working directory. Windows scripts similarly resolve the repository
-root from their own location.
+- `.venv/` contains the recreatable Python environment.
+- `.streamlit/secrets.toml` contains local credentials and is ignored by Git.
+- `logs/` is created by the Windows launcher and may be deleted when the app is
+  stopped.
+
+Use `.streamlit/secrets.example.toml` as the credential template. Never commit
+the populated `secrets.toml` file.
 
 ## Commands
 
-Run the dashboard from the repository root:
-
 ```powershell
 .\.venv\Scripts\python.exe -m streamlit run app.py
-```
-
-Run the regression suite:
-
-```powershell
 .\.venv\Scripts\python.exe -m unittest discover -s tests
 ```
 
-`START_PUBLIC_APP.cmd` remains at the root as the stable double-click launcher.
-The PowerShell implementation and setup helpers live in `scripts/windows/`.
+`START_PUBLIC_APP.cmd` remains the stable double-click launcher. Its PowerShell
+implementation and setup helpers live directly in `scripts/`.

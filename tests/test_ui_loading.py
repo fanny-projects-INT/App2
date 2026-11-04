@@ -1,7 +1,7 @@
 import unittest
 from threading import Event
 
-from dashboard.ui_states import DataPrefetcher
+from dashboard.ui import DataPrefetcher
 
 
 class LoadingTests(unittest.TestCase):

@@ -3,7 +3,7 @@ import unittest
 import numpy as np
 import pandas as pd
 
-from dashboard.probe_profile import prepare_profile, build_profile_figure
+from dashboard.plots.probe import prepare_profile, build_profile_figure
 
 
 class ProbeProfileTests(unittest.TestCase):

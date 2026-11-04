@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 import pandas as pd
 from streamlit.testing.v1 import AppTest
-from dashboard.behavior_overview import recent_sessions, summary_markup, timeline_markup, compact_progression_figure
+from dashboard.behavior import recent_sessions, summary_markup, timeline_markup, compact_progression_figure
 
 
 class BehaviorOverviewTests(unittest.TestCase):
@@ -50,7 +50,7 @@ class BehaviorOverviewTests(unittest.TestCase):
         self.assertIn('v10',timeline)
 
     def test_overview_has_no_alyx_dependency_and_uses_native_html(self):
-        source=(Path(__file__).resolve().parents[1]/'dashboard'/'behavior_overview.py').read_text(encoding='utf-8')
+        source=(Path(__file__).resolve().parents[1]/'dashboard'/'behavior.py').read_text(encoding='utf-8')
         tree=ast.parse(source)
         imports=[ast.unparse(node) for node in tree.body if isinstance(node,(ast.Import,ast.ImportFrom))]
         self.assertFalse(any('alyx' in item for item in imports))
@@ -63,7 +63,7 @@ class BehaviorOverviewTests(unittest.TestCase):
     def test_overview_renders_from_local_metadata(self):
         app=AppTest.from_string('''
 import pandas as pd
-from dashboard.behavior_overview import render_behavior_overview
+from dashboard.behavior import render_behavior_overview
 today=pd.Timestamp.now().normalize()
 frame=pd.DataFrame({'Date':[today-pd.Timedelta(days=5),today], 'Version':[1,2], 'Protocol':[1,3]})
 render_behavior_overview('VF101',frame)
@@ -150,7 +150,7 @@ render_behavior_overview('VF101',frame)
 
     def test_compact_preview_renders_as_one_chart(self):
         app=AppTest.from_string('''
-from dashboard.behavior_overview import render_progression_preview
+from dashboard.behavior import render_progression_preview
 render_progression_preview({})
 ''').run()
         self.assertFalse(app.exception)
@@ -159,7 +159,7 @@ render_progression_preview({})
 
     def test_global_failure_curve_overlays_sessions_without_mutating_cache(self):
         import plotly.graph_objects as go
-        from dashboard.behavior_overview import combined_failure_figure
+        from dashboard.behavior import combined_failure_figure
         sessions=go.Figure(go.Scatter(x=[1,2],y=[.2,.3],name='2026-10-08'))
         sessions.update_xaxes(range=[0,30])
         distribution=go.Figure([
@@ -193,7 +193,7 @@ render_progression_preview({})
 
     def test_session_info_uses_the_same_compact_cards_as_overview(self):
         app=AppTest.from_string('''
-from dashboard.behavior_overview import render_session_info
+from dashboard.behavior import render_session_info
 render_session_info([('PROTOCOL','Task'),('PROBABILITIES','90/30'),('DURATION','10 min')])
 ''').run()
         self.assertFalse(app.exception)

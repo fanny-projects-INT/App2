@@ -14,6 +14,31 @@ python -m venv .venv
 
 See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the repository layout.
 
+## Local user login
+
+The whole Streamlit application is protected by a login form before dashboard
+data or the Agent UI is rendered. Accounts are stored locally in
+`.streamlit/users.json`; passwords are never stored directly and are derived
+with PBKDF2-HMAC-SHA256. The file is ignored by Git.
+
+Create or replace a user interactively:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\manage-users.py alice --role user
+.\.venv\Scripts\python.exe scripts\manage-users.py admin --role admin
+```
+
+Users are logged out when their Streamlit session ends or when they select
+**Se déconnecter**. Five failed attempts lock the current browser session.
+
+### Local development without repeated login
+
+For visual testing, run [`START_LOCAL_DEV.cmd`](START_LOCAL_DEV.cmd). It opens a
+separate server at `http://127.0.0.1:8512`, does not start Cloudflare Tunnel and
+uses a development-only authentication bypass. Keep the public launcher
+`START_PUBLIC_APP.cmd` for the protected version at port 8501; never set
+`APP_AUTH_BYPASS=1` on that public process.
+
 Default sources:
 
 - behavior: `F:\full_db_all_rigs.feather`
@@ -33,15 +58,13 @@ $env:OPENAI_CHAT_MODEL = "gpt-5.6-sol"
 .\.venv\Scripts\python.exe -m streamlit run app.py
 ```
 
-The Cazette Bot uses the OpenAI Responses API with validated read-only local
-tools. Its general query engine can inspect the live schema, filter and
-aggregate Behavior or Ephys data, compute descriptive statistics and
-correlations, and render line, bar, scatter, histogram, density, box or violin
-plots. `Advanced` uses GPT-5.6 Sol with high reasoning effort; `Fast` uses
-GPT-5.6 Terra. It has no shell, filesystem-write, database-write, or source-code
-editing tool. API responses are requested with `store=False`. If
-`OPENAI_API_KEY` is not configured on the server, the key can be entered for
-the current Streamlit session from the Cazette Bot tab.
+The **Agent** tab embeds the local-first project in [`lab-agent/`](lab-agent/README.md).
+It uses the OpenAI Agents SDK with validated read-only tools to search, list and
+read the configured local repositories, inspect uncommitted Git changes and cite
+its source files. Its local SQLite index is refreshed before each question. If
+`OPENAI_API_KEY` is unavailable, the tab remains usable as a local code search;
+a key can also be entered for the current Streamlit session. Generated-code
+execution, NAS access and Alyx catalog access remain disabled in this MVP.
 
 For each mouse, fitted channel locations are discovered below:
 
@@ -177,7 +200,7 @@ In **Electrophysiology > Quality control**, the full-width RMS plot loads saved
 `alf/<probe>/_iblqc_ephysTimeRmsAP.rms.npy` and its timestamps directly.
 All saved time windows are displayed. There is no raw recording read or spectrum
 calculation. Missing saved RMS produces an information message.
-Code is in `dashboard/raw_qc.py`.
+Code is in `dashboard/ephys_qc.py`.
 
 
 ### Arena session metrics
@@ -190,7 +213,7 @@ reuse this file; changes to source file paths, sizes, modification times, or the
 algorithm version invalidate it. A missing clean video uses the reference 50 Hz
 fallback, recorded as `fps_source` in the result.
 
-`dashboard/arena_metrics.py` reuses the formulas from
+`dashboard/arena.py` reuses the formulas from
 `lp/analyse/visualisation_metriques.ipynb`: OFT calibration 16 pixels/cm,
 center 300?700 px, likelihood threshold 0.5 and the same interpolation/smoothing;
 LDT uses visibility of neck, torso and tail_base to identify the dark box.

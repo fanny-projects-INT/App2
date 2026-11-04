@@ -1,11 +1,9 @@
 .venv/
+.env
 __pycache__/
-.streamlit/
-.tools/
+.streamlit/*
+!.streamlit/secrets.example.toml
 logs/
 *.pyc
 
 .cache/raw_qc/
-
-# Accidental expansion of the literal Windows environment-variable path.
-%SystemDrive%/

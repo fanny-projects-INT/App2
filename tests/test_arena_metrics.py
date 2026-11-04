@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 import numpy as np
 import pandas as pd
-from dashboard import arena_metrics as metrics
+from dashboard import arena as metrics
 
 
 class ArenaMetricsTests(unittest.TestCase):

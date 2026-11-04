@@ -1,0 +1,319 @@
+version: 1
+status: draft_from_dashboard_code
+project:
+  name: INVIBE
+  description: Longitudinal mouse experiments with site based licking, arena assays and electrophysiology.
+  references: ["app.py:5474"]
+  rules:
+    - A mouse can have behavior only, arena and/or ephys sessions; absence in one source is not automatically missing data.
+    - State whether the analysis unit is a lick, bout, unit, probe, session or mouse; sessions from one mouse are repeated observations, not independent animals.
+    - Report both mouse and session counts when possible; report probe and unit counts separately for ephys.
+    - Join by normalized mouse ID; add normalized date only for matched session analyses.
+    - If dates differ, aggregate within each mouse before cross source comparison.
+    - State filters, missingness, units, aggregation and whether results cover all records or a bounded subset.
+    - Describe associations as descriptive unless the analysis design supports causal inference.
+
+sources:
+  behavior:
+    aliases: [behavior, behavioural, comportement, foraging, VFT, licking, léchage, performance, souris]
+    kind: feather
+    grain: One stored session row per Mouse_ID, Date and Version; multiple versions can occur on one day.
+    keys: [Mouse_ID, Date, Version]
+    references: ["app.py:1229", "app.py:1434", "dashboard/plots/behavior.py:310"]
+    guidance:
+      - Date is stored as a string and parsed to a date by the dashboard.
+      - Mouse_ID and Version are converted to strings for dashboard analysis; Protocol is parsed as a nullable integer.
+      - Protocol is numeric; Probas is a condition within a protocol, not a protocol identifier.
+      - Large list columns hold time series or per bout events; inspect their contents before calculating scalar statistics.
+      - When a view needs one session per mouse/day, it selects the last row after sorting by Mouse_ID, Date and Version; numeric versions sort correctly in the session overview.
+      - This latest-version rule is view-specific; do not silently discard versions for questions about stored rows or version history.
+      - The dashboard hides placeholder IDs 000, 001, VF000 and VF001 from visible mouse lists; this is a display rule, not evidence that rows are absent from the source.
+      - Use the existing app2 preparation and plotting functions for established scientific definitions.
+    concepts:
+      session_identity:
+        fields: [Mouse_ID, Date, Version]
+        aliases: [session, session identity, version, date, session par souris]
+        note: Use all three fields to identify a stored behavior row. Same mouse/date may have more than one version.
+        references: ["dashboard/plots/behavior.py:310", "app.py:1434"]
+      protocol:
+        fields: [Protocol]
+        values: {"1": Training 1, "2": Training 2, "3": Task, "4": Flexiflipping}
+        aliases: [training phase, protocol, phase]
+        references: ["app.py:5474"]
+      probability_condition:
+        fields: [Probas, Theoretic Probas, Proba Reward, Proba Switch]
+        aliases: [probability, condition, task probability, reward probability, switch probability, proba]
+        note: Labels such as 90/30, 90/10 and 50/50 are conditions within Task (Protocol 3), not protocol values. Proba_val parses the second component of Probas; retain the original label when reporting the condition.
+        references: ["app.py:5480", "dashboard/plots/behavior.py:178"]
+      session_duration:
+        fields: [Session Dur]
+        aliases: [duration, session length]
+        unit: seconds in the Feather source
+        display_unit: minutes
+        conversion: Divide Session Dur by 60 for minutes.
+        references: ["app.py:5403"]
+      valid_bouts:
+        fields: [Correct Bouts, Number of Correct Bouts]
+        aliases: [valid bout, correct bout, success rate, bout success]
+        definition: Dashboard valid-bout counts are calculated by counting True entries in Correct Bouts.
+        note: Number of Valid Bouts or Number of Correct Bouts may also be stored. Check scalar values against the mask when they disagree; different display paths may use stored scalar columns.
+        references: ["app.py:5495", "dashboard/plots/behavior.py:937"]
+      bout_outcomes:
+        fields: [Correct Bouts, Error Bouts, Missed Bouts, Manual Reward Bouts, Number of Bouts]
+        aliases: [bout outcome, total bouts, success, failure, miss]
+        definitions:
+          total_bouts: Number of detected bouts before validity filtering, commonly Number of Bouts.
+          displayed_success_rate: Behavior session summary divides its Correct Bouts count by its valid-bout count.
+        note: Both displayed counts currently derive from Correct Bouts, so the resulting percentage may be 100% for every non-empty mask; validate the intended denominator before interpreting it as an independent performance rate. The pipeline defines the bout and its correctness. Do not treat every arrival at a reward site as a lick or a successful bout.
+        references: ["app.py:5371", "app.py:5404", "dashboard/plots/behavior.py:253"]
+      lick_outcomes:
+        fields: [Number of Rewarded Licks, Number of Non Rewarded Licks, Number of Invalid Licks, Times Rewarded Licks, Times Non Rewarded Licks, Times Invalid Licks]
+        aliases: [lick, licks, reward, rewarded, unrewarded, non-rewarded, invalid lick]
+        definitions:
+          rewarded: Lick classified as rewarded by the acquisition pipeline.
+          non_rewarded: Registered lick without reward in the applicable task state.
+          invalid: Registered lick rejected by task logic for its state or time window.
+        note: Times fields contain event times and may be nested arrays; count events rather than array blocks. Do not assume scalar count columns and event-array counts agree without checking.
+        references: ["app.py:5490", "dashboard/plots/behavior.py:374"]
+      rewarded_lick_rate:
+        fields: [Number of Rewarded Licks, Session Dur]
+        aliases: [rewarded licks per minute, lick rate, reward rate]
+        unit: per minute
+        formula: Number of Rewarded Licks divided by (Session Dur / 60), when Session Dur is positive.
+        note: This is a rate of rewarded licks, not the task's reward delivery rate. Do not compare raw lick counts across sessions of unequal duration when a rate is requested.
+        references: ["app.py:5506"]
+      behavior_events:
+        fields: [Timestamps, Speed, Position, Bout for Timestamps, Onsite Acc Start Time]
+        aliases: [arrival, site entry, site deactivation, lick time, event time]
+        definitions:
+          arrival: Entry into a reward-site zone; it is not itself a lick.
+          site_deactivation: Change in reward-site availability; site state and licking are independent and licks may occur after deactivation.
+        note: Align timestamps and bout identifiers before calculating per-bout summaries; preserve event-level data for temporal questions.
+        references: ["app.py:5488", "app.py:1445"]
+    field_groups:
+      identity: [Mouse_ID, Date, Version, Mouse, Gender, Rig, Training Type, VR Type]
+      session_and_task: [Protocol, Probas, Theoretic Probas, Session Dur, Number of Bouts, Correct Bouts, Error Bouts, Missed Bouts, Manual Reward Bouts]
+      licking_and_reward: [Rewards, Licks After, Number of Rewarded Licks, Number of Non Rewarded Licks, Number of Invalid Licks, Times Rewarded Licks, Times Non Rewarded Licks, Times Invalid Licks, Total Number of Rewards]
+      movement: [Timestamps, Speed, Position, Travel Speed, Distance to switch, Mean deceleration]
+      per_bout: [Bout Start Times, Bouts Duration, Bout for Timestamps, Reward Rate, Proba Reward by Bout, Proba Switch by Bout]
+      time_since_training: [Number of days in experiment, Number of days since last session]
+
+  behavior_metrics:
+    aliases: [arena metrics, open field metrics, OFT, LDT, SIT, behavior sqlite, champ ouvert, arène]
+    kind: sqlite
+    references: ["app.py:2969", "app.py:5515", "dashboard/arena.py:237"]
+    tables:
+      oft_sessions:
+        grain: One row per OFT session when metrics are available.
+        keys: [mouse, oft_date, session_id]
+        definitions:
+          duration_min: Number of analyzed tracking/behavior frames divided by FPS and 60.
+          OFT_ratio_time_center: Fraction of analyzed frames whose valid tracked position lies inside the center bounds.
+          OFT_distance_cm_per_min: Sum of cleaned frame-to-frame distance in cm divided by session duration in minutes.
+          OFT_entries_center_per_min: Outside-to-inside center transitions divided by session duration in minutes.
+          OFT_median_speed_cm_s: Median cleaned frame-to-frame speed in cm/s; speeds above 100 cm/s are excluded.
+          OFT_speed_cv: Standard deviation divided by mean of retained frame-to-frame speeds.
+          behavior_per_min: Number of contiguous behavior bouts divided by session duration in minutes.
+          behavior_time_ratio: Fraction of analyzed frames with the behavior label.
+        groups:
+          center: [OFT_ratio_time_center, OFT_entries_center_per_min]
+          locomotion: [OFT_distance_cm_per_min, OFT_median_speed_cm_s, OFT_speed_cv]
+          behavior: [OFT_rearing_per_min, OFT_rearing_time_ratio, OFT_wall_rearing_per_min, OFT_grooming_per_min, OFT_grooming_time_ratio]
+          provenance: [behavior_csv, tracking_csv, task_status]
+      ldt_sessions:
+        grain: One row per LDT session when metrics are available.
+        keys: [mouse, ldt_date, session_id]
+        definitions:
+          LDT_dark_time_ratio: Fraction of frames where none of neck, torso or tail_base is detected.
+          LDT_dark_entries_per_min: Transitions into frames with no visible core keypoints, divided by duration in minutes.
+          LDT_box_exits_per_min: Transitions from no visible core keypoints to at least one visible keypoint, divided by duration in minutes.
+        note: The dashboard infers dark-box occupancy from keypoint visibility (likelihood >= 0.5); it is a tracking-based proxy, not a direct box-position measurement.
+        groups:
+          occupancy: [LDT_dark_time_ratio, LDT_in_box_time_ratio, LDT_out_box_time_ratio]
+          transitions: [LDT_dark_entries_per_min, LDT_box_entries_per_min, LDT_box_exits_per_min]
+          tracking: [LDT_all_core_keypoints_visible_time_ratio, LDT_partial_core_keypoints_visible_time_ratio]
+      mouse_metrics:
+        grain: One row per mouse summary when available.
+        keys: [mouse]
+        note: Contains OFT and LDT summaries and session counts; inspect live schema for exact metrics and aggregation rules.
+      paired_behavior_metrics:
+        grain: One OFT/LDT paired observation per observation_id when available.
+        keys: [observation_id, mouse, oft_session_id, ldt_session_id]
+        note: pair_gap_days gives the date separation. Verify pairing window and missingness; z_ fields are standardized metrics, not raw units.
+      sit_sessions:
+        grain: One SIT session if present in the active database.
+        note: This table is supported by dashboard code but may be absent from an active SQLite database; check live schema. Do not infer metrics from videos alone.
+      import_metadata:
+        grain: Import bookkeeping; not an experimental session table.
+    metric_units:
+      duration_min: minutes
+      distance_cm_per_min: centimetres per minute
+      median_speed_cm_s: centimetres per second
+      entries_per_min: events per minute
+      time_ratio: fraction of analyzed frames, typically between 0 and 1
+    interpretation:
+      - Inspect live column names before using a metric; tables and imports can change.
+      - Ratio columns are frame fractions in locally computed metrics; legacy/imported columns may differ, so report the stored unit and avoid converting without checking.
+      - OFT and LDT session dates may use underscores and are normalized by the dashboard.
+      - Missing SIT metrics must not be inferred from video filenames.
+      - Local OFT calculation uses 16 pixels/cm, a center zone of 300-700 px on both axes, likelihood threshold 0.5, and removes speeds above 100 cm/s after short-gap interpolation and smoothing.
+      - Local metrics use the shorter of the behavior and tracking frame counts; duration is computed from analyzed frames and FPS.
+      - Local LDT calculation labels a frame as in the dark box when zero of neck, torso and tail_base are visible at likelihood >= 0.5.
+      - The agent's directory reader is read-only and does not compute or refresh arena_metrics.json; dashboard calculation may write that cache.
+
+  openfield:
+    aliases: [arena, OFT, LDT, SIT, tracking, video, champ ouvert, suivi]
+    kind: directory
+    layout: mouse/assay/date with assay OFT, LDT or SIT; incoming SIT can also be in incomming/SIT.
+    references: ["app.py:2886", "dashboard/arena.py:18", "dashboard/arena.py:145"]
+    concepts:
+      session_discovery:
+        aliases: [session count, session inventory, assay, visit]
+        definition: Sessions are grouped by mouse, assay and normalized date; date folders may use YYYY_MM_DD.
+        note: Placeholder mouse IDs are hidden from dashboard lists. File presence and a valid session directory do not guarantee computable metrics.
+      social_interaction_session:
+        aliases: [SIT, social interaction, alone, visitor, social]
+        definition: One logical SIT session requires both Alone and Visitor videos for the same mouse/date.
+        note: Incomplete pairs under the incoming SIT folder are excluded from the dashboard session selector and count.
+    resources:
+      tracking_csv: remapped_cropped_*_clean.csv; DeepLabCut style 3 level headers for scorer/bodyparts/coords, including x, y and likelihood.
+      behavior_csv: "*_behavior.csv; predicted label and context_label by frame."
+      clean_video: "*_clean.mp4; used to infer FPS when present."
+      arena_metrics_json: Cached computed OFT/LDT results and input signature; dashboard may write or refresh this file.
+    rules:
+      - SIT Alone and Visitor recordings for the same mouse/date form one logical session; incomplete pairs are excluded from the dashboard count.
+      - Tracking CSVs need multi level headers; a generic flat CSV read does not preserve their structure.
+      - OFT metric computation requires a tracking CSV and behavior CSV; LDT requires tracking data. A clean video is used for FPS when present, otherwise the dashboard records a 50 FPS fallback.
+      - Calculated cache values are invalidated when source file path, size, modification time or algorithm version changes.
+      - Dashboard arena metrics may be computed from source CSVs and video if absent; the agent's read only tools do not run that pipeline.
+
+  ephys:
+    aliases: [electrophysiology, neuropixel, coregistration, histology, bombcell, électrophysiologie, unités, régions]
+    kind: directory
+    layout: mouse/date/alf/probe*/ for IBL adjusted data; mouse/date/bombcell/probe*/ for QC labels; brainreg tracks provide a fallback alignment.
+    grain: Mouse, normalized date, probe for insertion inventory; unit belongs to a probe.
+    keys: [mouse, date, probe]
+    concepts:
+      recordings:
+        aliases: [recording, recordings, enregistrement, enregistrements, ephys session, ephys sessions]
+        source_of_truth: Local ephys directory inventory, not Alyx insertions.
+        definition: Count a processed recording probe when mouse/date/alf/probe*/spikes.times.npy exists. Count distinct mouse/date for recording sessions and distinct mouse/date/probe for probe recordings.
+        tool: describe_source(source=ephys) returns recording_inventory with counts and coverage.
+        note: A probe with only channel_locations.json or a Brainreg track is a known probe location, not proof of spike recording. Alyx insertions are registration records and can differ from files.
+        references: ["app.py:3030", "app.py:3270", "app.py:3399"]
+      units:
+        aliases: [neuron, unit, cluster, single unit, sorted unit]
+        identity: Unit/cluster identifier within its probe recording; combine mouse, date, probe and unit ID when comparing across recordings.
+        note: The dashboard joins unit metrics, peak channels and anatomy using cluster_id/unit_id mappings. Do not treat a unit as an independent mouse or assume cluster IDs are globally unique.
+      good_unit:
+        aliases: [good unit, Bombcell, unit quality, quality label]
+        definition: The Bombcell label and active pipeline configuration determine unit quality.
+        note: The dashboard's minimum of 10 good units per region is a plot inclusion rule, not a Bombcell classification threshold. Good-unit profile medians are calculated within brain region.
+      anatomy:
+        aliases: [brain region, depth, channel location, probe target, ALM, STR]
+        definition: Channel locations map channel IDs to depth and brain region; unit peak channel is used to associate a unit with a channel location.
+        note: Probe00/ALM and probe01/STR are dashboard defaults or target labels, not measured anatomical assignments. Brainreg tracks are an initial alignment source and do not prove a recording.
+      raw_recording_qc:
+        aliases: [raw data, raw recording, RMS, noise, signal quality, raw QC]
+        definition: Raw AP recordings are inspected through evenly spaced short windows; displayed RMS/PSD is sampled rather than a full recording decompression.
+        note: Saved RMS time-series must be paired with timestamps. The generic agent data reader does not parse NPY arrays or SpikeGLX binary recordings.
+    references: ["app.py:3030", "app.py:3311", "app.py:5474"]
+    resources:
+      channel_locations.json: Channel identifiers with axial depth and brain_region for IBL adjusted probe locations.
+      clusters.metrics.csv: One row per cluster/unit with quality measurements, including cluster_id, amplitude_median, snr, amplitude_cutoff, num_spikes, presence_ratio and drift_ptp; commonly stored at mouse/date/alf/probe*/clusters.metrics.csv.
+      clusters.channels.npy: Peak channel per unit.
+      spikes.times.npy: Spike timestamps.
+      spikes.depths.npy: Spike depths.
+      spikes.clusters.npy: Cluster assignment per spike.
+      bombcell_labels.csv: bombcell_label indexed by unit/cluster ID.
+      alignment_affine.json: Clock alignment parameters a and b for ephys to behavior timing.
+    metric_units:
+      firing_rate: Hz; unit-profile display uses region medians, while other dashboard summaries may use means
+      num_spikes: spikes
+      drift_ptp: micrometres per dashboard label
+      amplitude_median: microvolts per dashboard label
+      presence_ratio: fraction
+      depth_um: micrometres
+      region_span_mm: millimetres
+      good_unit_density: good units per millimetre of measured region span
+    rules:
+      - Unit metrics are joined by cluster_id to unit_id; peak channel maps to depth and brain region.
+      - Bombcell labels and the active pipeline configuration determine unit quality; do not infer quality from one metric alone.
+      - The dashboard minimum of 10 good units per region is a plotting inclusion rule, not a Bombcell classification rule.
+      - Probe targets probe00 ALM and probe01 STR are dashboard defaults, not proof of each unit's measured brain region.
+      - The generic data tool reads CSVs but not NPY spike arrays or the full derived unit table; use existing app2 functions for those analyses.
+      - For flexible full-file analysis, query_database can run read-only SQL on a selected CSV or a same-format file glob such as **/alf/probe*/clusters.metrics.csv; matching rows are combined in data and source_file identifies their relative path.
+      - A glob query analyzes matching files only; it does not automatically join different resource types such as clusters.metrics.csv and bombcell_labels.csv. Join those using a workflow that explicitly loads both sources and their cluster_id keys.
+      - Good-unit region profiles report channel coverage, measured probe span, unit density and median rate/amplitude; they are descriptive and depend on the available channel anatomy.
+      - For counts of recordings present locally, use recording_inventory from describe_source(ephys). Do not substitute Alyx insertions.
+
+  alyx:
+    aliases: [Alyx, animal records, welfare, water, surgeries, insertions, souris, poids, pesée, eau, chirurgie]
+    kind: alyx
+    references: ["dashboard/alyx_client.py:80", "dashboard/alyx.py:285", "dashboard/alyx_normalization.py:10"]
+    resources:
+      subjects: Mouse metadata, alive/water restricted status and other subject fields.
+      sessions: Experiment sessions; dashboard lists by lab, reads each session detail, and normalizes nested JSON and trial fields for task metrics.
+      weighings: Mouse weight observations; weight is displayed in grams by the dashboard.
+      water-administrations: Water delivery records, linked to subjects and possibly sessions.
+      water-restriction: Restriction periods with reference_weight in grams; this is not necessarily a measured weighing.
+      surgeries: Surgical records and implant weight.
+      insertions: Probe insertion records.
+      chronic-insertions: Chronic probe insertion records.
+      other-actions: Optional endpoint; the dashboard uses records tagged with the procedure "poop sampling".
+    concepts:
+      mouse_weight:
+        fields: [weight, subject]
+        aliases: [poids, pesée, poids moyen, souris, weight, body weight, mouse weight]
+        unit: grams
+        note: Use weighings for measured weight; water-restriction.reference_weight is a reference weight, not an actual weighing. Count records and distinct mice separately.
+        references: ["dashboard/alyx.py:602", "dashboard/alyx.py:424"]
+      session_normalization:
+        aliases: [session duration, task session, trials, session metrics, virtual foraging]
+        fields: [start_time, end_time, n_trials, n_correct_trials, json]
+        note: Dashboard session rows are derived by reading full session details. Duration prefers an explicit VFT task duration, then reconstructs the scientific duration as trials.total divided by bout_rate when Alyx stores it indirectly. end_time minus start_time is only a final fallback because it may include setup or delayed closing time. Task fields may also be extracted from nested session_json.trials.
+        references: ["dashboard/alyx_client.py:80", "dashboard/alyx_normalization.py:138"]
+      reward_and_bout_rates:
+        aliases: [lick rate, bout rate, rewards, water delivered]
+        fields: [correct_bouts, valid_bouts, total_bouts, reward_ul, total_reward_ul, rewarded_licks, unrewarded_licks, reward_rate_per_min, bout_rate_per_min]
+        note: Alyx normalized metrics may come from different nested JSON keys and fallbacks. A rate can be supplied in the payload or derived from count/duration; do not assume it shares the local Feather definition.
+      mouse_welfare:
+        aliases: [welfare, water restricted, restriction, surgery, implant, alive, severity]
+        fields: [alive, water_restricted, actual_severity, adverse_effects, reference_weight, implant_weight]
+        note: Subject status, restriction periods and surgery records are distinct record types; retain their source and date when summarizing welfare history.
+      registered_insertions:
+        aliases: [registered insertion, probe insertion, chronic insertion]
+        fields: [insertions, chronic-insertions]
+        note: These are Alyx registration records, not evidence that local spike files exist or that the insertion has processed unit data.
+    normalized_session_fields: [mouse_id, date, protocol, session_time, experimentalist, recording_type, training_type, session_probabilities, version, correct_bouts, valid_bouts, total_bouts, reward_ul, rewarded_licks, unrewarded_licks, session_duration_min, reward_rate_per_min, session_id]
+    rules:
+      - Alyx insertions count registered insertion records, not local ephys recordings; answer with Alyx only when the question explicitly asks for registered insertions.
+      - Endpoint availability and accepted filters vary; inspect the live Alyx schema and query results.
+      - The normalized dashboard session table is derived from detailed REST session records and nested json; raw list responses may omit those fields.
+      - Do not assume all Alyx records are returned when a tool limit applies.
+      - Subject relationships may be keyed by subject or nickname depending on endpoint; inspect the live endpoint schema and returned records before joining.
+      - Dashboard session normalization can derive duration from timestamps, derive bout rate from total bouts/duration, and normalize training/recording codes; cite the normalized field and its source when interpreting it.
+      - Optional other-actions data and endpoints may be unavailable; missing optional records are not proof that the event did not occur.
+
+relations:
+  - left: behavior.Mouse_ID
+    right: alyx.subjects.nickname
+    status: dashboard_match_by_string_mouse_id
+    references: ["dashboard/alyx.py:321", "app.py:5474"]
+  - left: behavior.Date
+    right: alyx.sessions.start_time
+    status: conditional_match_after_date_normalization
+    note: Include Version or Alyx session identity when several sessions occur on one day.
+    references: ["dashboard/alyx.py:321", "dashboard/alyx.py:490"]
+  - left: behavior.Mouse_ID
+    right: behavior_metrics.mouse
+    status: proposed_from_dashboard_join_rule
+    references: ["app.py:5560"]
+  - left: behavior.Mouse_ID
+    right: ephys.mouse
+    status: proposed_from_dashboard_join_rule
+    references: ["app.py:5560"]
+  - left: behavior.Mouse_ID
+    right: openfield.mouse
+    status: proposed_from_dashboard_join_rule
+    references: ["app.py:5560"]

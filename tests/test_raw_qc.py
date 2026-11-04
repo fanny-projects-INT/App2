@@ -1,6 +1,6 @@
 import unittest
 import numpy as np
-from dashboard.raw_qc import compute_maps, load_saved_rms, prepare_display_rms
+from dashboard.ephys_qc import compute_maps, load_saved_rms, prepare_display_rms
 import tempfile
 from pathlib import Path
 
