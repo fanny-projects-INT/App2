@@ -1,0 +1,383 @@
+"""Neural activity of one probe around behavioral events: population (by region) and single units.
+
+Spike times are moved to the behavior clock with the probe's sync (``shift/<probe>/alignment_affine.json``,
+behavior = a * ephys + b). Events come from the behavior session the probe was synced to, one per bout:
+arrival on the site, first lick, first reward and leaving the site. Bouts are split by outcome
+(correct, error, missed: the app's bout definitions).
+"""
+from __future__ import annotations
+
+from collections import OrderedDict
+from dataclasses import dataclass, field
+import re
+import threading
+
+import numpy as np
+import pandas as pd
+import plotly.graph_objects as go
+from plotly.subplots import make_subplots
+from scipy.ndimage import gaussian_filter1d
+
+from dashboard.plots.behavior import BOUT_OUTCOME_COLORS
+from dashboard.plots.behavior_figures import arrivals_from_traveling_epochs, replay_numeric_array, style_detail_figure
+
+BIN_S = 0.05
+SMOOTH_BINS = 2.0
+OUTCOMES = ("Correct", "Error", "Missed")
+# Event -> (label, window in s around it).
+EVENTS = {
+    "arrival": ("Arrival on site", (-3.0, 5.0)),
+    "first_lick": ("First lick", (-3.0, 3.0)),
+    "first_reward": ("First reward", (-3.0, 3.0)),
+    "leave": ("Leaving the site", (-5.0, 3.0)),
+}
+BASELINE_END_S = -0.5
+MIN_REGION_UNITS = 3
+SIGMA_FLOOR_HZ = 0.5
+OUTSIDE = {"void", "root", "unknown", "nan", ""}
+_LAYER = re.compile(r"^(?P<area>[A-Za-z][A-Za-z-]*?)(?P<layer>1|2/3|2|3|4|5|6a|6b)$")
+
+
+def region_group(acronym) -> str:
+    """Cortical area without its layer (``ORBl5`` -> ``ORBl``, ``MOs2/3`` -> ``MOs``); other regions unchanged."""
+    text = str(acronym or "").strip()
+    match = _LAYER.match(text)
+    if match and match["area"] not in {"CA", "DG", "FN"} and len(match["area"]) >= 2:
+        return match["area"]
+    return text or "Unknown"
+
+
+def bout_events(row) -> pd.DataFrame:
+    """One row per bout: outcome and the behavior-clock time (s) of each event (NaN when it did not happen)."""
+    first_lick = replay_numeric_array(row.get("Time First Lick"))
+    count = len(first_lick)
+    if not count:
+        return pd.DataFrame(columns=["bout", "outcome", *EVENTS])
+
+    def mask(column):
+        values = np.asarray(row.get(column) if row.get(column) is not None else [], dtype=bool).reshape(-1)
+        return np.pad(values[:count], (0, max(0, count - len(values))))
+
+    outcome = np.full(count, "Unclassified", dtype=object)
+    for name, column in (("Manual reward", "Manual Reward Bouts"), ("Missed", "Missed Bouts"), ("Error", "Error Bouts"), ("Correct", "Correct Bouts")):
+        outcome[mask(column)] = name
+    arrival = arrivals_from_traveling_epochs(row.get("Traveling Epochs"), count)
+    leave = np.full(count, np.nan)
+    epochs = row.get("Traveling Epochs")
+    if epochs is not None:
+        for index, epoch in enumerate(np.asarray(epochs, dtype=object).reshape(-1)[:count]):
+            values = replay_numeric_array(epoch)
+            if len(values) >= 2 and index:  # travel i starts when the mouse leaves bout i (bout 0 is the session start)
+                leave[index] = values[0]
+    rewards = row.get("Times Rewarded Licks")
+    first_reward = np.full(count, np.nan)
+    if rewards is not None:
+        for index, item in enumerate(np.asarray(rewards, dtype=object).reshape(-1)[:count]):
+            values = replay_numeric_array(item)
+            values = values[np.isfinite(values)]
+            if len(values):
+                first_reward[index] = values.min()
+    return pd.DataFrame({"bout": np.arange(count), "outcome": outcome, "arrival": arrival,
+                         "first_lick": first_lick, "first_reward": first_reward, "leave": leave})
+
+
+@dataclass
+class ProbeSpikes:
+    """Spikes of one probe in the behavior clock, grouped by unit (``times[offsets[u]:offsets[u + 1]]``)."""
+    units: pd.DataFrame
+    times: np.ndarray
+    offsets: np.ndarray
+    events: pd.DataFrame
+    start_s: float
+    stop_s: float
+    waveforms: object = None
+    cache: dict = field(default_factory=dict)
+
+    def unit_times(self, unit_id: int) -> np.ndarray:
+        unit_id = int(unit_id)
+        if not 0 <= unit_id < len(self.offsets) - 1:
+            return np.empty(0)
+        return self.times[self.offsets[unit_id]:self.offsets[unit_id + 1]]
+
+
+def group_spikes(times: np.ndarray, labels: np.ndarray, unit_count: int, a: float = 1.0, b: float = 0.0) -> tuple[np.ndarray, np.ndarray]:
+    """Spike times (moved to the behavior clock) sorted by unit, then by time, and each unit's start offset."""
+    labels = np.asarray(labels, dtype=np.int64)
+    times = np.asarray(times, dtype=float)
+    count = min(len(times), len(labels))
+    labels, times = labels[:count], times[:count]
+    keep = (labels >= 0) & (labels < unit_count) & np.isfinite(times)
+    labels, times = labels[keep], a * times[keep] + b
+    order = np.lexsort((times, labels))
+    offsets = np.searchsorted(labels[order], np.arange(unit_count + 1))
+    return times[order], offsets
+
+
+def trial_counts(spikes: np.ndarray, events: np.ndarray, edges: np.ndarray) -> np.ndarray:
+    """Spike counts of one unit per event (rows) and per bin of ``edges`` relative to the event (columns)."""
+    if not len(events):
+        return np.zeros((0, len(edges) - 1))
+    positions = np.searchsorted(spikes, events[:, None] + edges[None, :])
+    return np.diff(positions, axis=1).astype(float)
+
+
+def _window(event: str) -> tuple[str, np.ndarray, np.ndarray]:
+    label, (left, right) = EVENTS[event]
+    edges = np.round(np.arange(left, right + BIN_S / 2, BIN_S), 6)
+    return label, edges, (edges[:-1] + edges[1:]) / 2
+
+
+def _event_rows(data: ProbeSpikes, event: str) -> pd.DataFrame:
+    """Bouts with this event inside the recording (the whole window must fit)."""
+    _, (left, right) = EVENTS[event]
+    rows = data.events[np.isfinite(data.events[event].to_numpy(float))]
+    times = rows[event].to_numpy(float)
+    return rows[(times + left >= data.start_s) & (times + right <= data.stop_s)]
+
+
+def population(data: ProbeSpikes, event: str) -> dict:
+    """Z-scored peri-event responses of the good units: mean per region and outcome, and every unit by depth."""
+    if event not in EVENTS:
+        raise ValueError(f"Unknown event: {event}")
+    key = ("population", event)
+    if key in data.cache:
+        return data.cache[key]
+    label, edges, centers = _window(event)
+    rows = _event_rows(data, event)
+    good = data.units[(data.units["bombcell_label"] == "good") & data.units["depth_um"].notna()].sort_values("depth_um")
+    times = rows[event].to_numpy(float)
+    outcomes = rows["outcome"].to_numpy(str)
+    baseline = centers < BASELINE_END_S
+    z_all, z_by = [], {name: [] for name in OUTCOMES}
+    for unit_id in good["unit_id"].astype(int):
+        rates = trial_counts(data.unit_times(unit_id), times, edges) / BIN_S
+        mean = gaussian_filter1d(rates.mean(axis=0), SMOOTH_BINS) if len(rates) else np.zeros(len(centers))
+        center = mean[baseline].mean()
+        sigma = max(mean[baseline].std(), SIGMA_FLOOR_HZ)
+        z_all.append((mean - center) / sigma)
+        for name in OUTCOMES:
+            chosen = rates[outcomes == name]
+            values = gaussian_filter1d(chosen.mean(axis=0), SMOOTH_BINS) if len(chosen) else np.full(len(centers), np.nan)
+            z_by[name].append((values - center) / sigma)
+    z_all = np.asarray(z_all).reshape(len(good), len(centers))
+    z_by = {name: np.asarray(values).reshape(len(good), len(centers)) for name, values in z_by.items()}
+    groups = np.asarray([str(value) for value in good["brain_region"].map(region_group)], dtype=object)
+    regions = []
+    for name in dict.fromkeys(groups[::-1]):  # surface first
+        members = (groups == name)
+        # Outside the brain, and fibre tracts (lower-case Allen acronyms: ccb, int, fa…).
+        if name.casefold() in OUTSIDE or name[:1].islower() or members.sum() < MIN_REGION_UNITS:
+            continue
+        regions.append({"region": str(name), "units": int(members.sum()), "rows": members})
+    trials = {name: int((outcomes == name).sum()) for name in OUTCOMES}
+    result = {
+        "event": event, "label": label, "time_s": centers, "units": good, "z_all": z_all, "z_by": z_by,
+        "regions": regions, "trials": trials, "total_trials": int(len(rows)), "groups": groups,
+    }
+    data.cache[key] = result
+    return result
+
+
+def _axis_title(label: str) -> str:
+    return f"Time from {label[0].lower()}{label[1:]} (s)"
+
+
+def population_figures(result: dict) -> dict:
+    """Region × outcome response grid and the depth-sorted heatmap of every good unit."""
+    centers, label = result["time_s"], result["label"]
+    regions = result["regions"]
+    grid = None
+    if regions:
+        columns = min(4, len(regions))
+        rows = int(np.ceil(len(regions) / columns))
+        grid = make_subplots(rows=rows, cols=columns, shared_xaxes=True, horizontal_spacing=0.05, vertical_spacing=0.16,
+                             subplot_titles=[f"{item['region']} · {item['units']} units" for item in regions])
+        for index, item in enumerate(regions):
+            row, column = index // columns + 1, index % columns + 1
+            for name in OUTCOMES:
+                values = result["z_by"][name][item["rows"]]
+                values = values[np.isfinite(values).all(axis=1)]
+                if not len(values):
+                    continue
+                mean = values.mean(axis=0)
+                sem = values.std(axis=0, ddof=1) / np.sqrt(len(values)) if len(values) > 1 else np.zeros_like(mean)
+                color = BOUT_OUTCOME_COLORS[name]
+                grid.add_trace(go.Scatter(x=np.r_[centers, centers[::-1]], y=np.r_[mean + sem, (mean - sem)[::-1]], fill="toself",
+                                          fillcolor=_rgba(color, 0.16), line={"width": 0}, hoverinfo="skip", showlegend=False), row=row, col=column)
+                grid.add_trace(go.Scatter(x=centers, y=mean, mode="lines", line={"color": color, "width": 2}, name=name,
+                                          legendgroup=name, showlegend=index == 0,
+                                          hovertemplate=f"<b>{item['region']} · {name}</b><br>%{{x:.2f}} s · z %{{y:.2f}}<extra></extra>"),
+                               row=row, col=column)
+            grid.add_vline(x=0, line={"color": "#94A3B8", "width": 1, "dash": "dot"}, row=row, col=column)
+        style_detail_figure(grid, height=240 * rows + 60)
+        grid.update_layout(showlegend=True, margin={"l": 50, "r": 16, "t": 52, "b": 46},
+                           legend={"orientation": "h", "x": 1, "xanchor": "right", "y": 1.0, "yanchor": "bottom", "yref": "container", "font": {"size": 11}})
+        grid.update_annotations(font={"size": 12, "color": "#172033"})
+        grid.update_xaxes(range=[centers[0], centers[-1]], fixedrange=True)
+        grid.update_yaxes(fixedrange=True, zeroline=True, zerolinecolor="#CBD5E1")
+        for column in range(1, columns + 1):
+            grid.update_xaxes(title_text=_axis_title(label), title_font={"size": 11}, row=rows, col=column)
+        grid.update_yaxes(title_text="z-score", title_font={"size": 11}, col=1)
+
+    heat = None
+    units = result["units"]
+    if len(units):
+        z = np.clip(result["z_all"], -4, 4)
+        groups = result["groups"]
+        depth = units["depth_um"].to_numpy(float)
+        hover = [f"Unit {unit} · {region} · {value:.0f} µm" for unit, region, value in zip(units["unit_id"], units["brain_region"], depth)]
+        heat = go.Figure(go.Heatmap(x=centers, y=np.arange(len(units)), z=z, zmid=0, zmin=-4, zmax=4, colorscale="RdBu_r",
+                                    customdata=np.repeat(np.asarray(hover, dtype=object)[:, None], len(centers), axis=1),
+                                    hovertemplate="%{customdata}<br>%{x:.2f} s · z %{z:.2f}<extra></extra>",
+                                    colorbar={"title": {"text": "z", "side": "right"}, "thickness": 10, "len": 0.8}))
+        ticks, labels = [], []
+        start = 0
+        for index in range(1, len(groups) + 1):
+            if index == len(groups) or groups[index] != groups[start]:
+                if index - start >= 2:
+                    ticks.append((start + index - 1) / 2)
+                    labels.append(groups[start])
+                if start:
+                    heat.add_hline(y=start - 0.5, line={"color": "rgba(23,32,51,.35)", "width": 1})
+                start = index
+        heat.add_vline(x=0, line={"color": "#172033", "width": 1, "dash": "dot"})
+        style_detail_figure(heat, height=max(320, min(760, 8 * len(units) + 90)))
+        heat.update_layout(margin={"l": 72, "r": 16, "t": 16, "b": 46})
+        heat.update_xaxes(title_text=_axis_title(label), fixedrange=True)
+        heat.update_yaxes(tickvals=ticks, ticktext=labels, title_text="Good units · tip at the bottom", fixedrange=True, showgrid=False)
+    return {"regions_figure": grid, "units_figure": heat}
+
+
+def unit_table(data: ProbeSpikes) -> list[dict]:
+    columns = ["unit_id", "bombcell_label", "brain_region", "depth_um", "num_spikes", "firing_rate", "snr", "presence_ratio",
+               "rp_contamination", "amplitude_median", "drift_ptp"]
+    frame = data.units[[column for column in columns if column in data.units]].copy()
+    frame["region"] = frame["brain_region"].map(region_group)
+    for column in frame.select_dtypes(include="number").columns:
+        if column != "unit_id":
+            frame[column] = frame[column].astype(float).round(3)
+    frame["unit_id"] = frame["unit_id"].astype(int)
+    return frame.replace({np.nan: None}).to_dict("records")
+
+
+def autocorrelogram(spikes: np.ndarray, half_ms: float = 50.0, bin_ms: float = 1.0, limit: int = 200_000) -> tuple[np.ndarray, np.ndarray]:
+    """Spike counts at each lag (ms, centre of the bins, the zero lag excluded) over at most ``limit`` spikes."""
+    spikes = np.asarray(spikes, dtype=float)[:limit]
+    edges = np.arange(-half_ms, half_ms + bin_ms / 2, bin_ms) / 1000
+    if len(spikes) < 2:
+        return (edges[:-1] + edges[1:]) / 2 * 1000, np.zeros(len(edges) - 1)
+    positions = np.searchsorted(spikes, spikes[:, None] + edges[None, :])
+    counts = np.diff(positions, axis=1).sum(axis=0).astype(float)
+    zero = np.flatnonzero((edges[:-1] <= 0) & (edges[1:] > 0))
+    counts[zero] -= len(spikes)  # each spike with itself
+    return (edges[:-1] + edges[1:]) / 2 * 1000, counts
+
+
+def unit_figures(data: ProbeSpikes, unit_id: int, event: str) -> dict:
+    """Waveform, autocorrelogram, raster and PSTH by outcome of one unit around ``event``."""
+    if event not in EVENTS:
+        raise ValueError(f"Unknown event: {event}")
+    unit = data.units[data.units["unit_id"] == unit_id]
+    if unit.empty:
+        raise LookupError(f"Unknown unit: {unit_id}")
+    unit = unit.iloc[0]
+    spikes = data.unit_times(unit_id)
+    label, edges, centers = _window(event)
+
+    waveform = None
+    peak = unit.get("peak_channel")
+    if data.waveforms is not None and pd.notna(peak) and unit_id < data.waveforms.shape[0]:
+        trace = np.asarray(data.waveforms[unit_id, :, int(peak)], dtype=float)
+        time_ms = np.arange(len(trace)) / 30.0
+        waveform = go.Figure(go.Scatter(x=time_ms, y=trace, mode="lines", line={"color": "#172033", "width": 2},
+                                        hovertemplate="%{x:.2f} ms · %{y:.1f}<extra></extra>"))
+        style_detail_figure(waveform, height=210)
+        waveform.update_layout(margin={"l": 46, "r": 10, "t": 10, "b": 40})
+        waveform.update_xaxes(title_text=f"ms · channel {int(peak)}", fixedrange=True)
+        waveform.update_yaxes(title_text="µV", fixedrange=True)
+
+    lags, counts = autocorrelogram(spikes)
+    acg = go.Figure(go.Bar(x=lags, y=counts, marker={"color": "#4F86C6", "line": {"width": 0}}, width=1.0,
+                           hovertemplate="%{x:.0f} ms · %{y:.0f}<extra></extra>"))
+    acg.add_vrect(x0=-1.5, x1=1.5, fillcolor="rgba(210,80,76,.12)", line_width=0)
+    style_detail_figure(acg, height=210)
+    acg.update_layout(margin={"l": 46, "r": 10, "t": 10, "b": 40}, bargap=0)
+    acg.update_xaxes(title_text="Lag (ms)", fixedrange=True)
+    acg.update_yaxes(title_text="Spikes", fixedrange=True)
+
+    rows = _event_rows(data, event)
+    rows = rows[rows["outcome"].isin(OUTCOMES)]
+    rows = rows.assign(order=rows["outcome"].map({name: index for index, name in enumerate(OUTCOMES)})).sort_values(["order", "bout"])
+    times = rows[event].to_numpy(float)
+    left, right = edges[0], edges[-1]
+    raster = go.Figure()
+    psth = go.Figure()
+    # One row per bout: ticks as tall as a row, so dense rasters stay readable.
+    raster_height = int(np.clip(2.2 * len(times) + 90, 260, 560))
+    tick = float(np.clip((raster_height - 80) / max(1, len(times)) * 1.1, 2, 7))
+    trial = 0
+    for name in OUTCOMES:
+        chosen = times[rows["outcome"].to_numpy(str) == name]
+        if not len(chosen):
+            continue
+        xs, ys = [], []
+        for event_time in chosen:
+            local = spikes[np.searchsorted(spikes, event_time + left):np.searchsorted(spikes, event_time + right)] - event_time
+            xs.append(local)
+            ys.append(np.full(len(local), trial))
+            trial += 1
+        color = BOUT_OUTCOME_COLORS[name]
+        raster.add_trace(go.Scattergl(x=np.concatenate(xs), y=np.concatenate(ys), mode="markers", name=f"{name} ({len(chosen)})",
+                                      marker={"symbol": "line-ns", "size": tick, "line": {"width": 0.8, "color": color}, "color": color},
+                                      hoverinfo="skip"))
+        rates = trial_counts(spikes, chosen, edges) / BIN_S
+        mean = gaussian_filter1d(rates.mean(axis=0), SMOOTH_BINS)
+        sem = gaussian_filter1d(rates.std(axis=0, ddof=1), SMOOTH_BINS) / np.sqrt(len(rates)) if len(rates) > 1 else np.zeros_like(mean)
+        psth.add_trace(go.Scatter(x=np.r_[centers, centers[::-1]], y=np.r_[mean + sem, (mean - sem)[::-1]], fill="toself",
+                                  fillcolor=_rgba(color, 0.16), line={"width": 0}, hoverinfo="skip", showlegend=False))
+        psth.add_trace(go.Scatter(x=centers, y=mean, mode="lines", line={"color": color, "width": 2}, name=f"{name} ({len(chosen)})",
+                                  hovertemplate=f"<b>{name}</b> · %{{x:.2f}} s · %{{y:.1f}} Hz<extra></extra>"))
+    for figure, height in ((raster, raster_height), (psth, 230)):
+        figure.add_vline(x=0, line={"color": "#94A3B8", "width": 1, "dash": "dot"})
+        style_detail_figure(figure, height=height)
+        figure.update_layout(showlegend=True, margin={"l": 52, "r": 12, "t": 30, "b": 44},
+                             legend={"orientation": "h", "x": 1, "xanchor": "right", "y": 1.02, "yanchor": "bottom", "font": {"size": 11}})
+        figure.update_xaxes(range=[left, right], title_text=_axis_title(label), fixedrange=True)
+    raster.update_yaxes(title_text="Bouts", autorange="reversed", fixedrange=True, showgrid=False)
+    psth.update_yaxes(title_text="Firing rate (Hz)", fixedrange=True, rangemode="tozero")
+    raster.update_layout(showlegend=False)
+    return {"waveform_figure": waveform, "acg_figure": acg, "raster_figure": raster, "psth_figure": psth,
+            "trials": int(trial)}
+
+
+def _rgba(color: str, alpha: float) -> str:
+    color = color.lstrip("#")
+    return f"rgba({int(color[0:2], 16)},{int(color[2:4], 16)},{int(color[4:6], 16)},{alpha})"
+
+
+class SpikeCache:
+    """The last few probes' spikes, kept in memory (a recording's spikes take a second or two to load)."""
+
+    def __init__(self, size: int = 3):
+        self.size = size
+        self.items: OrderedDict = OrderedDict()
+        self.lock = threading.Lock()
+        self.loading: dict = {}
+
+    def get(self, key, loader):
+        with self.lock:
+            if key in self.items:
+                self.items.move_to_end(key)
+                return self.items[key]
+            pending = self.loading.setdefault(key, threading.Lock())
+        with pending:
+            with self.lock:
+                if key in self.items:
+                    return self.items[key]
+            value = loader()
+            with self.lock:
+                self.items[key] = value
+                while len(self.items) > self.size:
+                    self.items.popitem(last=False)
+                self.loading.pop(key, None)
+            return value

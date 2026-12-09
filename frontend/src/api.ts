@@ -1,6 +1,6 @@
 import type {
   AlyxData, AlyxSession, ArenaOverview, ArenaSession, BehaviorOverview, BehaviorSessionDetail, BehaviorSessionOption, EphysAnalysis, EphysInventory,
-  HistologyInfo, MiceResponse, MouseSummary, ProbeScene, AlignmentKind, AutoAlignmentProfile, RecordingRow, RecordingsAtlas, RecordingsCatalog,
+  HistologyInfo, MiceResponse, MouseSummary, ProbeScene, AlignmentKind, AutoAlignmentProfile, RecordingRow, RecordingsAtlas, RecordingsCatalog, NeuralEvent, NeuralUnit, PopulationResponse, UnitResponse
 } from './types'
 import type { EphysReplayData } from './components/EphysReplay'
 
@@ -75,6 +75,12 @@ export const api = {
   setAlignmentChoice: (mouse: string, date: string, probe: string, choice: AlignmentKind, manualShift?: number) => postJson<RecordingRow>(`/api/recordings/${encodeURIComponent(mouse)}/${date}/${encodeURIComponent(probe)}/alignment-choice`, manualShift === undefined ? { choice } : { choice, manual_shift_um: manualShift }),
   recordingAutoAlignment: (mouse: string, date: string, probe: string, signal?: AbortSignal) => getJson<AutoAlignmentProfile>(`/api/recordings/${encodeURIComponent(mouse)}/${date}/${encodeURIComponent(probe)}/auto-alignment`, signal),
   recordingsAtlas: (signal?: AbortSignal) => getJson<RecordingsAtlas>('/api/recordings/atlas?v=flat2', signal), // bump v when the atlas payload changes (served with a 1-day cache)
+  ephysPopulation: (mouse: string, date: string, probe: string, event: string, signal?: AbortSignal) =>
+    getJson<PopulationResponse>(`/api/mice/${encodeURIComponent(mouse)}/ephys/sessions/${date}/${encodeURIComponent(probe)}/population?event=${encodeURIComponent(event)}`, signal),
+  ephysUnits: (mouse: string, date: string, probe: string, signal?: AbortSignal) =>
+    getJson<{ units: NeuralUnit[]; events: NeuralEvent[] }>(`/api/mice/${encodeURIComponent(mouse)}/ephys/sessions/${date}/${encodeURIComponent(probe)}/units`, signal),
+  ephysUnit: (mouse: string, date: string, probe: string, unit: number, event: string, signal?: AbortSignal) =>
+    getJson<UnitResponse>(`/api/mice/${encodeURIComponent(mouse)}/ephys/sessions/${date}/${encodeURIComponent(probe)}/units/${unit}?event=${encodeURIComponent(event)}`, signal),
   ephysAnalysis: (mouse: string, date: string, probe: string, activity: boolean, signal?: AbortSignal, profileMetric = '') =>
     getJson<EphysAnalysis>(`/api/mice/${encodeURIComponent(mouse)}/ephys/sessions/${date}/${encodeURIComponent(probe)}?activity=${activity}${profileMetric ? `&profile_metric=${encodeURIComponent(profileMetric)}` : ''}`, signal),
 }

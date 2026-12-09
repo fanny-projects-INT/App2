@@ -6,6 +6,7 @@ import { PlotlyFigure, type PlotlyFigureJson } from '../components/PlotlyFigure'
 import { MouseSelector } from '../components/MouseSelector'
 import type { EphysAnalysis, MouseSummary, RecordingRow, RecordingsAtlas } from '../types'
 import { AutoAlignmentCard } from './AutoAlignmentCard'
+import { PopulationView, UnitsView } from './NeuralTabs'
 import { AtlasStage, RecordingSummary, ShankStrip, fmtDate } from './RecordingsCatalog'
 import type { RecordingTab } from './recordingTabs'
 
@@ -67,7 +68,7 @@ export function RecordingPage({ row, rows, atlas, atlasError, tab, onRowChange, 
 }) {
   const [profileMetric, setProfileMetric] = useState('')
   useEffect(() => setProfileMetric(''), [row.id])
-  const analysis = useAnalysis(row, tab === 'Session replay' || tab === 'Activity' || tab === 'Quality control', profileMetric)
+  const analysis = useAnalysis(row, tab === 'Session replay' || tab === 'Population' || tab === 'Quality control', profileMetric)
   const data = analysis.data
 
   useEffect(() => {
@@ -128,7 +129,7 @@ export function RecordingPage({ row, rows, atlas, atlasError, tab, onRowChange, 
           </section>}
       </div>}
 
-      {tab !== 'Summary' && tab !== 'Alignment' && tab !== 'Histology' && <>
+      {(tab === 'Session replay' || tab === 'Quality control') && <>
         {analysis.loading && !data && <LoadingState label="Loading electrophysiology analysis…" />}
         {analysis.error && <ErrorState error={analysis.error} />}
       </>}
@@ -142,10 +143,8 @@ export function RecordingPage({ row, rows, atlas, atlasError, tab, onRowChange, 
         </div>}
       </div>}
 
-      {data && tab === 'Activity' && <div className="ephys-two-columns activity-row">
-        <section><h3>Good-unit activity</h3>{plot(data.activity_figure, 'Good-unit spike clusters are not available for this probe.')}</section>
-        <section><h3>Arrival on site</h3>{plot(data.peri_bout_figure, 'Arrival-aligned activity is unavailable for this probe.')}</section>
-      </div>}
+      {tab === 'Population' && <PopulationView row={row} activity={data ? data.activity_figure ?? null : undefined} />}
+      {tab === 'Units' && <UnitsView row={row} />}
 
       {data && tab === 'Quality control' && <div className="ephys-page">
         <div className="ephys-two-columns">
@@ -159,9 +158,6 @@ export function RecordingPage({ row, rows, atlas, atlasError, tab, onRowChange, 
           <select value={data.profile_metric} onChange={(event) => setProfileMetric(event.target.value)}>{data.profile_metrics.map((metric) => <option value={metric} key={metric}>{metric.replaceAll('_', ' ')}</option>)}</select>
         </div>
         {plot(data.profile_figure, 'Channel depths are not available for this probe.')}
-        <h3 className="subplot-heading">Unit explorer <small>({data.units.length} / {data.unit_count})</small></h3>
-        <div className="unit-table-wrap"><table><thead><tr>{Object.keys(data.units[0] ?? {}).map((column) => <th key={column}>{column}</th>)}</tr></thead>
-          <tbody>{data.units.map((unit, index) => <tr key={index}>{Object.keys(data.units[0] ?? {}).map((column) => <td key={column}>{unit[column] === null ? '—' : String(unit[column])}</td>)}</tr>)}</tbody></table></div>
       </div>}
 
       {tab === 'Histology' && <HistologyView mouse={row.mouse} />}

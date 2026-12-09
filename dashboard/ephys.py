@@ -189,9 +189,11 @@ def load_probe_analysis(
     del signature
     locations_path = Path(locations_path)
     if source == "IBL adjusted":
-        probe_dir = locations_path.parent
-        session_dir = probe_dir.parents[1]
-        probe = probe_dir.name
+        # The channel table in use is alf/<probe>/channel_locations.json or, for the auto-alignment and
+        # the shifted manual one, auto_alignment/<probe>/...: the clusters always live in alf/<probe>.
+        session_dir = locations_path.parents[2]
+        probe = locations_path.parent.name
+        probe_dir = casefold_path(session_dir, "alf", probe)
         with locations_path.open(encoding="utf-8") as locations_file:
             channel_locations = json.load(locations_file)
     else:

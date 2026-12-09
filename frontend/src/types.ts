@@ -192,3 +192,16 @@ export type AutoAlignmentProfile = {
   decoders: Partial<Record<'xgb' | 'tf', DecoderProfile>>
   verdict: 'confirmed' | 'rejected' | 'uncertain' | 'similar' | null; margin: number
 }
+
+/* Population and Units tabs (Recording viewer) */
+export type NeuralEvent = { key: string; label: string }
+export type PopulationResponse = {
+  event: string; events: NeuralEvent[]; trials: Record<string, number>; total_trials: number; good_units: number
+  regions: Array<{ region: string; units: number }>; regions_figure: unknown; units_figure: unknown
+}
+export type NeuralUnit = {
+  unit_id: number; bombcell_label: string; brain_region: string | null; region: string | null; depth_um: number | null
+  num_spikes?: number | null; firing_rate: number | null; snr: number | null; presence_ratio: number | null
+  rp_contamination: number | null; amplitude_median: number | null; drift_ptp?: number | null
+}
+export type UnitResponse = { waveform_figure: unknown; acg_figure: unknown; raster_figure: unknown; psth_figure: unknown; trials: number }

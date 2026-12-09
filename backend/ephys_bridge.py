@@ -13,6 +13,7 @@ import pandas as pd
 from PIL import Image
 
 from backend.behavior_bridge import BehaviorService, figure_json
+from backend import neural
 from dashboard import ephys
 from dashboard.ephys import casefold_path
 from dashboard.plots import behavior_figures
@@ -134,6 +135,7 @@ class EphysService:
         self.settings = settings
         self.behavior = BehaviorService(settings.behavior_db)
         self.snapshots = snapshots
+        self.spikes = neural.SpikeCache()
 
     def index(self) -> pd.DataFrame:
         """Probe inventory of the NAS, served from the refreshed snapshot when available."""
@@ -290,6 +292,68 @@ class EphysService:
                 "bouts": behavior_counts.get(date),
             })
         return cards
+
+    def _probe_row(self, mouse: str, date: str, probe: str):
+        frame = self.index()
+        rows = frame[(frame["mouse"].astype(str) == str(mouse)) & (frame["date"] == date) & (frame["probe"] == probe)]
+        return None if rows.empty else rows.iloc[-1]
+
+    def probe_spikes(self, mouse: str, date: str, probe: str) -> neural.ProbeSpikes | None:
+        """Units, spikes (behavior clock) and bout events of a probe, kept in memory for the next requests."""
+        row = self._probe_row(mouse, date, probe)
+        if row is None:
+            return None
+        path, session_dir = Path(row["path"]), Path(row["session_dir"])
+        key = (str(path), analysis_signature(path, str(session_dir), probe))
+
+        def load() -> neural.ProbeSpikes:
+            data = ephys.load_probe_analysis(str(path), key[1], row["source"], str(session_dir), probe, (), include_activity=False)
+            sync = data.get("alignment") or {}
+            if not sync:
+                raise FileNotFoundError("This probe is not synchronised with the behavior (no shift/alignment_affine.json)")
+            from spikepack import read_zarr
+            packed = read_zarr(casefold_path(session_dir, "spikepack", f"{probe}.zarr"))
+            units = data["units"]
+            raw = np.asarray(packed["times"])
+            a, b = float(sync.get("a", 1.0)), float(sync.get("b", 0.0))
+            times, offsets = neural.group_spikes(raw, np.asarray(packed["labels"]), len(units), a, b)
+            behavior = self.behavior.frame(mouse)
+            sessions = behavior[behavior["Date"].dt.strftime("%Y-%m-%d") == date]
+            version = sync.get("behavior_version")
+            if version is not None and (sessions["Version"].astype(str) == str(version)).any():
+                sessions = sessions[sessions["Version"].astype(str) == str(version)]
+            events = neural.bout_events(sessions.iloc[-1]) if not sessions.empty else neural.bout_events({})
+            waveforms_path = casefold_path(session_dir, "alf", probe, "clusters.waveforms.npy")
+            waveforms = np.load(waveforms_path, mmap_mode="r") if waveforms_path.is_file() else None
+            return neural.ProbeSpikes(units=units, times=times, offsets=offsets, events=events,
+                                      start_s=a * float(raw[0]) + b if len(raw) else 0.0,
+                                      stop_s=a * float(raw[-1]) + b if len(raw) else 0.0, waveforms=waveforms)
+
+        return self.spikes.get(key, load)
+
+    def population(self, mouse: str, date: str, probe: str, event: str) -> dict | None:
+        data = self.probe_spikes(mouse, date, probe)
+        if data is None:
+            return None
+        result = neural.population(data, event)
+        figures = neural.population_figures(result)
+        return {"event": event, "events": [{"key": key, "label": label} for key, (label, _) in neural.EVENTS.items()],
+                "trials": result["trials"], "total_trials": result["total_trials"], "good_units": int(len(result["units"])),
+                "regions": [{"region": item["region"], "units": item["units"]} for item in result["regions"]],
+                "regions_figure": figure_json(figures["regions_figure"]), "units_figure": figure_json(figures["units_figure"])}
+
+    def units(self, mouse: str, date: str, probe: str) -> dict | None:
+        data = self.probe_spikes(mouse, date, probe)
+        if data is None:
+            return None
+        return {"units": neural.unit_table(data), "events": [{"key": key, "label": label} for key, (label, _) in neural.EVENTS.items()]}
+
+    def unit(self, mouse: str, date: str, probe: str, unit_id: int, event: str) -> dict | None:
+        data = self.probe_spikes(mouse, date, probe)
+        if data is None:
+            return None
+        figures = neural.unit_figures(data, unit_id, event)
+        return {key: figure_json(value) if key.endswith("_figure") else value for key, value in figures.items()}
 
     def analysis(self, mouse: str, date: str, probe: str, include_activity: bool = True, profile_metric: str | None = None) -> dict | None:
         frame = self.index()

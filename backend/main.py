@@ -413,6 +413,31 @@ def create_app(
             raise HTTPException(status_code=404, detail="Histology slice not found")
         return Response(content=payload, media_type="image/png", headers={"Cache-Control": "private, max-age=3600"})
 
+    def _neural(call):
+        try:
+            payload = call()
+        except FileNotFoundError as error:
+            raise HTTPException(status_code=404, detail=str(error)) from error
+        except LookupError as error:
+            raise HTTPException(status_code=404, detail=str(error)) from error
+        except ValueError as error:
+            raise HTTPException(status_code=400, detail=str(error)) from error
+        if payload is None:
+            raise HTTPException(status_code=404, detail="Ephys insertion not found")
+        return payload
+
+    @app.get("/api/mice/{mouse}/ephys/sessions/{date}/{probe}/population")
+    def ephys_population(mouse: str, date: str, probe: str, event: str = "arrival") -> dict:
+        return _neural(lambda: ephys.population(mouse, date, probe, event))
+
+    @app.get("/api/mice/{mouse}/ephys/sessions/{date}/{probe}/units")
+    def ephys_units(mouse: str, date: str, probe: str) -> dict:
+        return _neural(lambda: ephys.units(mouse, date, probe))
+
+    @app.get("/api/mice/{mouse}/ephys/sessions/{date}/{probe}/units/{unit_id}")
+    def ephys_unit(mouse: str, date: str, probe: str, unit_id: int, event: str = "arrival") -> dict:
+        return _neural(lambda: ephys.unit(mouse, date, probe, unit_id, event))
+
     @app.get("/api/mice/{mouse}/ephys/sessions/{date}/{probe}")
     def ephys_analysis(mouse: str, date: str, probe: str, activity: bool = True, profile_metric: str | None = None) -> dict:
         try:
