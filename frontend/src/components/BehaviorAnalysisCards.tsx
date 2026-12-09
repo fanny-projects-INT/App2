@@ -64,7 +64,8 @@ export function BehaviorAnalysisCards({ cards }: { cards: AnalysisCards }) {
               {section.id === 'progression' && !!cards.legend?.length && (
                 <div className="analysis-legend">
                   {cards.legend.map((item) => <span key={item.name}><i style={{ background: soften(item.color) }} />{item.name}</span>)}
-                  <span><i className="trend" />Linear trend</span>
+                  <span><i className="trend" style={{ borderTopColor: '#EAB308' }} />2nd training trend</span>
+                  <span><i className="trend" style={{ borderTopColor: '#DC2626' }} />Task trend</span>
                 </div>
               )}
             </header>

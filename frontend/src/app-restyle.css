@@ -283,7 +283,7 @@ main > .page > .info-card-row:first-child { margin-top: 0; }
 .analysis-legend { display: flex; flex-wrap: wrap; gap: 16px; color: var(--rs-ink-3); font-size: 12px; }
 .analysis-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .analysis-legend i { width: 8px; height: 8px; border-radius: 50%; }
-.analysis-legend i.trend { width: 14px; height: 0; border-radius: 0; border-top: 1.6px solid var(--rs-ink); }
+.analysis-legend i.trend { width: 16px; height: 0; border-radius: 0; border-top: 2px solid var(--rs-ink); }
 .analysis-grid { display: grid; gap: 16px; }
 .analysis-grid.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .analysis-grid.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }

@@ -39,6 +39,28 @@ BEHAVIOR_PLOT_COLORS = {
     "orange": "#D18432", "rose": "#C94E6B", "gray": "#9AA8B6",
 }
 BEHAVIOR_PROTOCOL_COLORS = {1: "#F4D35E", 2: "#F59E0B", 3: "#CF725E", 4: "#7C3AED"}
+# One linear trend per stage on the progression plots: Training 2 in yellow, Task in red.
+STAGE_TREND_COLORS = {2: "#EAB308", 3: "#DC2626"}
+
+
+def stage_trend_traces(x, values, protocols):
+    """Linear fits of values against session index, one per stage in STAGE_TREND_COLORS."""
+    x = np.asarray(x, dtype=float)
+    values = np.asarray(values, dtype=float)
+    protocols = np.asarray(protocols)
+    traces = []
+    for protocol, color in STAGE_TREND_COLORS.items():
+        keep = (protocols == protocol) & np.isfinite(values) & np.isfinite(x)
+        if keep.sum() < 2 or len(np.unique(x[keep])) < 2:
+            continue
+        slope, intercept = np.polyfit(x[keep], values[keep], 1)
+        line_x = np.array([x[keep].min(), x[keep].max()])
+        traces.append(go.Scatter(
+            x=line_x, y=slope * line_x + intercept, mode="lines",
+            name=f"{PROTOCOL_LABELS[protocol]} trend", legendgroup=f"trend-{protocol}",
+            line={"color": color, "width": 2.4}, hoverinfo="skip",
+        ))
+    return traces
 
 
 def style_detail_figure(figure, height=330):
@@ -1034,17 +1056,9 @@ def build_behavior_plot(mouse_frame: pd.DataFrame, plot_name: str, session_key=N
                         + "<br>%{y:.1f}" + value_suffix + "<extra></extra>"
                     ),
                 ), row=1, col=column)
-            finite = np.isfinite(values)
-            if finite.sum() >= 2 and len(np.unique(x[finite])) >= 2:
-                model = LinearRegression().fit(x[finite, None], values[finite])
-                line_x = np.array([float(x[finite].min()), float(x[finite].max())])
-                line_y = model.predict(line_x[:, None])
-                figure.add_trace(go.Scatter(
-                    x=line_x, y=line_y, mode="lines", name="Linear trend",
-                    legendgroup="linear-trend", showlegend=column == 1,
-                    line={"color": "#24364B", "width": 2.6},
-                    hoverinfo="skip",
-                ), row=1, col=column)
+            for trend in stage_trend_traces(x, values, protocols):
+                trend.showlegend = column == 1
+                figure.add_trace(trend, row=1, col=column)
             figure.update_xaxes(
                 title="Training session", range=[.5, max(1.5, len(x) + .5)],
                 row=1, col=column,

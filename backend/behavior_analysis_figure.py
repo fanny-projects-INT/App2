@@ -14,7 +14,10 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
 from dashboard.behavior import combined_failure_figure
-from dashboard.plots.behavior import count_valid_bouts, count_correct_bouts
+from dashboard.plots.behavior import PROTOCOL_LABELS, count_valid_bouts, count_correct_bouts
+from dashboard.plots.behavior_figures import stage_trend_traces
+
+STAGE_BY_LABEL = {label: code for code, label in PROTOCOL_LABELS.items()}
 
 FONT = "Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif"
 INK = "#16202b"
@@ -63,6 +66,7 @@ def valid_rate_figure(training_outcomes: go.Figure | None, frame: pd.DataFrame) 
     figure = go.Figure()
     xs: list[float] = []
     ys: list[float] = []
+    stages: list[int] = []
     for trace in _axis_traces(training_outcomes, 1):
         if "markers" not in (trace.mode or ""):
             continue
@@ -78,12 +82,11 @@ def valid_rate_figure(training_outcomes: go.Figure | None, frame: pd.DataFrame) 
         ))
         xs += [float(value) for value in x]
         ys += y
+        stages += [STAGE_BY_LABEL.get(str(trace.name), 0)] * len(x)
     if not xs:
         return None
-    if len(set(xs)) >= 2:
-        slope, intercept = np.polyfit(xs, ys, 1)
-        line_x = np.array([min(xs), max(xs)])
-        figure.add_trace(go.Scatter(x=line_x, y=slope * line_x + intercept, mode="lines", name="Linear trend", hoverinfo="skip"))
+    for trend in stage_trend_traces(xs, ys, stages):
+        figure.add_trace(trend)
     figure.update_yaxes(autorange=True, ticksuffix="%")  # auto scale (2026-12-04), was range=[0, 105]
     figure.update_xaxes(range=[.5, max(xs) + .5])
     return figure
@@ -120,7 +123,9 @@ def behavior_analysis_figure(plots: dict, frame: pd.DataFrame) -> go.Figure:
                     marker["size"] = 7 if big else min(marker.get("size", 5) if isinstance(marker.get("size"), (int, float)) else 5, 5)
                     marker["line"] = {"color": "#ffffff", "width": 1}
                 line = payload.get("line") or {}
-                if mode == "lines" and name in ("training_outcomes", "valid_rate"):
+                if str(payload.get("name", "")).endswith(" trend"):
+                    payload["line"] = {**line, "width": 2}
+                elif mode == "lines" and name in ("training_outcomes", "valid_rate"):
                     payload["line"] = {**line, "color": TREND, "width": 1.6}
                 elif line.get("width", 0) > 0:
                     line["width"] = min(line["width"], 2 if line.get("dash") == "dash" else 1.4)
@@ -221,7 +226,9 @@ def _style_payload(trace, name: str) -> dict:
             marker["size"] = 7 if big else min(size if isinstance(size, (int, float)) else 5, 6)
             marker["line"] = {"color": "#ffffff", "width": 1}
         line = payload.get("line") or {}
-        if mode == "lines" and name in ("training_outcomes", "valid_rate"):
+        if str(payload.get("name", "")).endswith(" trend"):
+            payload["line"] = {**line, "width": 2}
+        elif mode == "lines" and name in ("training_outcomes", "valid_rate"):
             payload["line"] = {**line, "color": TREND, "width": 1.6}
         elif line.get("width", 0) > 0:
             line["width"] = min(line["width"], 2 if line.get("dash") == "dash" else 1.4)
