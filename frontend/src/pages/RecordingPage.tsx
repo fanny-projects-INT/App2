@@ -6,7 +6,9 @@ import { PlotlyFigure, type PlotlyFigureJson } from '../components/PlotlyFigure'
 import { MouseSelector } from '../components/MouseSelector'
 import type { EphysAnalysis, MouseSummary, RecordingRow, RecordingsAtlas } from '../types'
 import { AutoAlignmentCard } from './AutoAlignmentCard'
-import { PopulationView, UnitsView } from './NeuralTabs'
+import { ActivityView, UnitsView } from './NeuralTabs'
+import { SessionFocus } from './MouseDataPage'
+import type { BehaviorSessionOption } from '../types'
 import { AtlasStage, RecordingSummary, ShankStrip, fmtDate } from './RecordingsCatalog'
 import type { RecordingTab } from './recordingTabs'
 
@@ -61,6 +63,25 @@ function useAnalysis(row: RecordingRow, needed: boolean, profileMetric: string) 
   return { data: sameRecording ? result.data : null, error: result.key === key ? result.error : '', loading: loading || (needed && !sameRecording) }
 }
 
+/** The Mouse data session viewer, on the behavior session of this recording's day (the one with ephys). */
+function RecordingSessionReplay({ row }: { row: RecordingRow }) {
+  const [state, setState] = useState<{ mouse: string; options: BehaviorSessionOption[] | null; error: string }>({ mouse: '', options: null, error: '' })
+  useEffect(() => {
+    const controller = new AbortController()
+    api.behaviorSessions(row.mouse, controller.signal)
+      .then((options) => setState({ mouse: row.mouse, options, error: '' }))
+      .catch((reason: Error) => { if (reason.name !== 'AbortError') setState({ mouse: row.mouse, options: null, error: reason.message }) })
+    return () => controller.abort()
+  }, [row.mouse])
+  if (state.error && state.mouse === row.mouse) return <ErrorState error={state.error} />
+  if (!state.options || state.mouse !== row.mouse) return <LoadingState label="Loading the behavior session…" />
+  const sameDay = state.options.filter((option) => option.date === row.date)
+  const option = sameDay.find((item) => item.has_ephys) ?? sameDay[sameDay.length - 1]
+  if (!option) return <div className="empty-state">No behavior session on {fmtDate(row.date)} for {row.mouse}.</div>
+  const key = `${option.date}|${option.version}`
+  return <div className="rec-session-replay"><SessionFocus key={`${row.mouse}|${key}`} mouse={row.mouse} options={[option]} initial={key} sessionsLoading={false} /></div>
+}
+
 export function RecordingPage({ row, rows, atlas, atlasError, tab, onRowChange, onBack, onStep, onPick, position }: {
   row: RecordingRow; rows: RecordingRow[]; atlas: RecordingsAtlas | null; atlasError: string
   tab: RecordingTab; onTab?: (tab: RecordingTab) => void; onRowChange?: (row: RecordingRow) => void; onBack: () => void; onStep: (delta: number) => void; onPick: (id: string) => void
@@ -68,7 +89,7 @@ export function RecordingPage({ row, rows, atlas, atlasError, tab, onRowChange, 
 }) {
   const [profileMetric, setProfileMetric] = useState('')
   useEffect(() => setProfileMetric(''), [row.id])
-  const analysis = useAnalysis(row, tab === 'Session replay' || tab === 'Population' || tab === 'Quality control', profileMetric)
+  const analysis = useAnalysis(row, tab === 'Quality control', profileMetric)
   const data = analysis.data
 
   useEffect(() => {
@@ -129,21 +150,13 @@ export function RecordingPage({ row, rows, atlas, atlasError, tab, onRowChange, 
           </section>}
       </div>}
 
-      {(tab === 'Session replay' || tab === 'Quality control') && <>
+      {tab === 'Quality control' && <>
         {analysis.loading && !data && <LoadingState label="Loading electrophysiology analysis…" />}
         {analysis.error && <ErrorState error={analysis.error} />}
       </>}
 
-      {data && tab === 'Session replay' && <div className="ephys-page">
-        {data.replay?.replay_html ? <iframe className="ephys-replay" title="Ephys replay" srcDoc={data.replay.replay_html} sandbox="allow-scripts" /> : <p className="quiet-caption">Position and speed signals are not available for this session.</p>}
-        {data.replay && <div className="session-plots">
-          <div className="plot-panel timeline"><h3>Behavioral timeline</h3>{data.replay.figures.session_timeline ? <PlotlyFigure figure={data.replay.figures.session_timeline as PlotlyFigureJson} /> : null}</div>
-          <div className="plot-panel"><h3>Rewards vs consecutive failures</h3>{data.replay.figures.session_rewards_failures ? <PlotlyFigure figure={data.replay.figures.session_rewards_failures as PlotlyFigureJson} /> : null}</div>
-          <div className="plot-panel"><h3>Failure distribution</h3>{data.replay.figures.session_failure_distribution ? <PlotlyFigure figure={data.replay.figures.session_failure_distribution as PlotlyFigureJson} /> : null}</div>
-        </div>}
-      </div>}
-
-      {tab === 'Population' && <PopulationView row={row} activity={data ? data.activity_figure ?? null : undefined} />}
+      {tab === 'Session replay' && <RecordingSessionReplay row={row} />}
+      {tab === 'Activity' && <ActivityView row={row} />}
       {tab === 'Units' && <UnitsView row={row} />}
 
       {data && tab === 'Quality control' && <div className="ephys-page">

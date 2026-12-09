@@ -553,23 +553,34 @@ main:has(.rec-detail) { padding-bottom: 16px; }
 .rec-top-landmark path { stroke: #f5c542; stroke-width: 2; }
 .rec-top-landmark text { fill: #f5c542; font-size: 15px; font-weight: 600; }
 
-/* Population and Units tabs */
-.neural-page { display: flex; flex-direction: column; gap: 12px; padding-bottom: 16px; }
-.neural-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px; }
-.neural-toolbar h3 { margin: 0 auto 0 0; font-size: 15px; font-weight: 650; color: var(--rs-ink); }
-.neural-toolbar h3 span { margin-left: 6px; font-size: 12.5px; font-weight: 500; color: var(--rs-ink-3); }
-.neural-note { font-size: 12px; color: var(--rs-ink-3); }
-.neural-trials { display: inline-flex; gap: 12px; font-size: 12.5px; color: var(--rs-ink-2); }
-.neural-trials i { display: inline-block; width: 9px; height: 9px; margin-right: 5px; border-radius: 2px; vertical-align: -1px; }
-.neural-card { min-width: 0; }
-.neural-units { display: grid; grid-template-columns: minmax(380px, 470px) minmax(0, 1fr); gap: 12px; height: 100%; min-height: 0; }
-.rec-detail-body:has(> .neural-units) { overflow: hidden; }
+/* Activity and Units tabs: fixed grids that fill the screen, nothing scrolls */
+.rec-detail-body:has(> .neural-grid), .rec-detail-body:has(> .neural-units), .rec-detail-body:has(> .rec-session-replay) { overflow: hidden; }
+.neural-grid { height: 100%; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+.neural-panel { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding-bottom: 8px; }
+.neural-panel .rec-card-head { flex: none; margin-bottom: 4px; }
+.neural-panel .rec-card-head span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.neural-panel-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.neural-panel-body > .plot-fill { flex: 1 1 auto; height: 100%; }
+.neural-panel-body > .empty-state { margin: auto; }
+.neural-trials { display: inline-flex; gap: 10px; }
+.neural-trials i { display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 2px; vertical-align: 0; }
+.neural-raw { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+.neural-raw-image { position: relative; flex: 1 1 auto; min-height: 0; border-radius: 6px; overflow: hidden; background: #7f7f7f; }
+.neural-raw-image img { display: block; width: 100%; height: 100%; object-fit: fill; image-rendering: auto; }
+.neural-raw-loading { position: absolute; top: 8px; right: 10px; padding: 2px 8px; border-radius: 6px; background: rgb(255 255 255 / 85%); font-size: 11.5px; color: var(--rs-ink-2); }
+.neural-raw-axis { position: absolute; left: 8px; padding: 1px 6px; border-radius: 4px; background: rgb(255 255 255 / 75%); font-size: 10.5px; color: var(--rs-ink-2); }
+.neural-raw-axis.top { top: 6px; }
+.neural-raw-axis.bottom { bottom: 6px; }
+.neural-raw-controls { flex: none; display: flex; align-items: center; gap: 8px; }
+.neural-raw-controls input { flex: 1 1 auto; }
+.neural-raw-controls button { width: 26px; height: 24px; border: 1px solid var(--rs-line); border-radius: 6px; background: #fff; color: var(--rs-ink); font: inherit; cursor: pointer; }
+.neural-raw-controls button:disabled { opacity: .4; cursor: default; }
+.neural-units { height: 100%; min-height: 0; display: grid; grid-template-columns: minmax(330px, 400px) minmax(0, 1fr); gap: 12px; }
+.neural-unit-grid { min-width: 0; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 2fr) minmax(0, 3fr); gap: 12px; }
 .neural-list { display: flex; flex-direction: column; min-height: 0; padding-bottom: 8px; }
-.neural-list-tools { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; font-size: 12.5px; color: var(--rs-ink-2); }
-.neural-list-tools label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+.neural-list-tools { flex: none; display: flex; align-items: center; gap: 12px; margin-bottom: 8px; font-size: 12.5px; color: var(--rs-ink-2); }
 .neural-list-tools select { height: 28px; padding: 0 8px; border: 1px solid var(--rs-line); border-radius: 7px; background: #fff; font: inherit; }
 .neural-list-tools span { margin-left: auto; color: var(--rs-ink-3); }
-.neural-list-tools .neural-source { margin-left: 0; font-weight: 600; color: var(--rs-ink-2); }
 .neural-table { flex: 1 1 auto; min-height: 0; overflow: auto; border: 1px solid var(--rs-line); border-radius: 8px; }
 .neural-table table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
 .neural-table th { position: sticky; top: 0; z-index: 1; padding: 7px 8px; background: var(--rs-subtle); color: var(--rs-ink-2); font-weight: 600; text-align: left; white-space: nowrap; cursor: pointer; user-select: none; }
@@ -580,8 +591,5 @@ main:has(.rec-detail) { padding-bottom: 16px; }
 .neural-table tbody tr.on { background: color-mix(in srgb, var(--rs-accent) 12%, transparent); }
 .neural-label { display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: #AEB8C4; vertical-align: 1px; }
 .neural-label.good { background: #3E9B6E; }
-.neural-label.mua { background: #E39B3B; }
 .neural-label.non_soma_good { background: #8FCBAA; }
-.neural-detail { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; overflow-y: auto; padding-bottom: 16px; }
-.neural-detail-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-@media (max-width: 1100px) { .neural-units { grid-template-columns: 1fr; height: auto; } .rec-detail-body:has(> .neural-units) { overflow-y: auto; } .neural-table { max-height: 360px; } }
+.rec-session-replay { height: 100%; min-height: 0; overflow: hidden; }

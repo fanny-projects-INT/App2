@@ -280,7 +280,7 @@ function AlyxSessions({
   </div>
 }
 
-function SessionFocus({ mouse, options, initial, sessionsLoading }: { mouse: string; options: BehaviorSessionOption[]; initial?: string; sessionsLoading: boolean }) {
+export function SessionFocus({ mouse, options, initial, sessionsLoading }: { mouse: string; options: BehaviorSessionOption[]; initial?: string; sessionsLoading: boolean }) {
   const [selection, setSelection] = useState(initial ?? '')
   const [detail, setDetail] = useState<BehaviorSessionDetail | null>(null)
   const [loading, setLoading] = useState(false)

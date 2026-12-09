@@ -77,6 +77,8 @@ export const api = {
   recordingsAtlas: (signal?: AbortSignal) => getJson<RecordingsAtlas>('/api/recordings/atlas?v=flat2', signal), // bump v when the atlas payload changes (served with a 1-day cache)
   ephysPopulation: (mouse: string, date: string, probe: string, event: string, signal?: AbortSignal) =>
     getJson<PopulationResponse>(`/api/mice/${encodeURIComponent(mouse)}/ephys/sessions/${date}/${encodeURIComponent(probe)}/population?event=${encodeURIComponent(event)}`, signal),
+  ephysRms: (mouse: string, date: string, probe: string, signal?: AbortSignal) =>
+    getJson<{ figure: unknown }>(`/api/mice/${encodeURIComponent(mouse)}/ephys/sessions/${date}/${encodeURIComponent(probe)}/rms`, signal),
   ephysUnits: (mouse: string, date: string, probe: string, signal?: AbortSignal) =>
     getJson<{ units: NeuralUnit[]; events: NeuralEvent[] }>(`/api/mice/${encodeURIComponent(mouse)}/ephys/sessions/${date}/${encodeURIComponent(probe)}/units`, signal),
   ephysUnit: (mouse: string, date: string, probe: string, unit: number, event: string, signal?: AbortSignal) =>

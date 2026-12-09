@@ -430,6 +430,17 @@ def create_app(
     def ephys_population(mouse: str, date: str, probe: str, event: str = "arrival") -> dict:
         return _neural(lambda: ephys.population(mouse, date, probe, event))
 
+    @app.get("/api/mice/{mouse}/ephys/sessions/{date}/{probe}/rms")
+    def ephys_rms(mouse: str, date: str, probe: str) -> dict:
+        return _neural(lambda: ephys.rms(mouse, date, probe))
+
+    @app.get("/api/mice/{mouse}/ephys/sessions/{date}/{probe}/raw.png")
+    def ephys_raw(mouse: str, date: str, probe: str, t: float = 0.0) -> Response:
+        image, info = _neural(lambda: ephys.raw_snippet(mouse, date, probe, t))
+        headers = {"Cache-Control": "private, max-age=3600", "X-Raw-Start": str(info["start_s"]),
+                   "X-Raw-Window": str(info["window_s"]), "X-Raw-Duration": str(info["duration_s"])}
+        return Response(content=image, media_type="image/png", headers=headers)
+
     @app.get("/api/mice/{mouse}/ephys/sessions/{date}/{probe}/units")
     def ephys_units(mouse: str, date: str, probe: str) -> dict:
         return _neural(lambda: ephys.units(mouse, date, probe))

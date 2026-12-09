@@ -136,6 +136,7 @@ class EphysService:
         self.behavior = BehaviorService(settings.behavior_db)
         self.snapshots = snapshots
         self.spikes = neural.SpikeCache()
+        self._raw_cache: dict = {}
 
     def index(self) -> pd.DataFrame:
         """Probe inventory of the NAS, served from the refreshed snapshot when available."""
@@ -354,6 +355,45 @@ class EphysService:
             return None
         figures = neural.unit_figures(data, unit_id, event)
         return {key: figure_json(value) if key.endswith("_figure") else value for key, value in figures.items()}
+
+    def rms(self, mouse: str, date: str, probe: str) -> dict | None:
+        """RMS of the AP band over time per channel (the saved IBL QC), as a heatmap."""
+        row = self._probe_row(mouse, date, probe)
+        if row is None:
+            return None
+        folder = casefold_path(Path(row["session_dir"]), "alf", probe)
+        files = [folder / f"_iblqc_ephysTimeRmsAP.{suffix}.npy" for suffix in ("rms", "timestamps")]
+        if not all(path.is_file() for path in files):
+            raise FileNotFoundError("Saved RMS (_iblqc_ephysTimeRmsAP) is not available for this probe")
+        signature = tuple((path.name, path.stat().st_size, path.stat().st_mtime_ns) for path in files)
+        times, values = prepare_display_rms(*load_saved_rms(str(folder), signature))
+        figure = raw_qc_heatmap(times, values, "", "Time (s)", "µV RMS")
+        figure.update_layout(title={"text": ""}, margin={"l": 55, "r": 20, "t": 10, "b": 40})
+        figure.update_yaxes(title_text="Channel · tip at the bottom")
+        return {"figure": figure_json(figure)}
+
+    def raw_cbin(self, mouse: str, date: str, probe: str) -> Path | None:
+        row = self._probe_row(mouse, date, probe)
+        if row is None:
+            return None
+        folder = casefold_path(Path(row["session_dir"]), "rec", probe)
+        found = sorted(folder.glob("*.ap.cbin")) if folder.is_dir() else []
+        if not found:
+            raise FileNotFoundError("No raw AP recording (rec/<probe>/*.ap.cbin) for this probe")
+        return found[0]
+
+    def raw_snippet(self, mouse: str, date: str, probe: str, start_s: float) -> tuple[bytes, dict] | None:
+        cbin = self.raw_cbin(mouse, date, probe)
+        if cbin is None:
+            return None
+        key = (str(cbin), round(float(start_s), 2))
+        cached = self._raw_cache.get(key)
+        if cached is None:
+            cached = neural.raw_snippet_png(str(cbin), start_s)
+            self._raw_cache[key] = cached
+            while len(self._raw_cache) > 24:
+                self._raw_cache.pop(next(iter(self._raw_cache)))
+        return cached
 
     def analysis(self, mouse: str, date: str, probe: str, include_activity: bool = True, profile_metric: str | None = None) -> dict | None:
         frame = self.index()

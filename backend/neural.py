@@ -188,7 +188,7 @@ def population_figures(result: dict) -> dict:
     regions = result["regions"]
     grid = None
     if regions:
-        columns = min(4, len(regions))
+        columns = min(3, len(regions))
         rows = int(np.ceil(len(regions) / columns))
         grid = make_subplots(rows=rows, cols=columns, shared_xaxes=True, horizontal_spacing=0.05, vertical_spacing=0.16,
                              subplot_titles=[f"{item['region']} · {item['units']} units" for item in regions])
@@ -386,3 +386,37 @@ class SpikeCache:
                     self.items.popitem(last=False)
                 self.loading.pop(key, None)
             return value
+
+
+RAW_WINDOW_S = 1.0
+RAW_COLUMNS = 1000
+RAW_CLIP_UV = 100.0
+
+
+def raw_snippet_png(cbin: str, start_s: float, window_s: float = RAW_WINDOW_S, columns: int = RAW_COLUMNS) -> tuple[bytes, dict]:
+    """A viewephys-like picture of the raw AP band: ``window_s`` of every channel from ``start_s`` (ephys clock),
+    high-passed and destriped (IBL ``destripe``), tip at the bottom, grey from −100 to +100 µV.
+
+    Time is pooled to ``columns`` pixels keeping the most negative sample, so spikes stay visible.
+    """
+    from io import BytesIO
+
+    from PIL import Image
+    import spikeglx
+    from ibldsp.voltage import destripe
+
+    reader = spikeglx.Reader(cbin)
+    fs = float(reader.fs)
+    duration = reader.ns / fs
+    start_s = float(np.clip(start_s, 0, max(0.0, duration - window_s)))
+    first = int(round(start_s * fs))
+    count = int(round(window_s * fs))
+    raw = reader[first:first + count, :reader.nc - reader.nsync].T
+    clean = destripe(raw, fs=fs, neuropixel_version=1) * 1e6  # µV, channels × samples
+    width = clean.shape[1] // columns
+    pooled = clean[:, :width * columns].reshape(clean.shape[0], columns, width).min(axis=2)
+    grey = np.clip((pooled + RAW_CLIP_UV) / (2 * RAW_CLIP_UV), 0, 1)
+    image = Image.fromarray(np.uint8(np.round(grey[::-1] * 255)), mode="L")  # tip (channel 0) at the bottom
+    buffer = BytesIO()
+    image.save(buffer, format="PNG", optimize=False)
+    return buffer.getvalue(), {"start_s": start_s, "window_s": window_s, "duration_s": duration, "channels": int(clean.shape[0])}
