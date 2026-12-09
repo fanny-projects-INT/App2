@@ -1,5 +1,4 @@
 import json
-import ast
 import tempfile
 import unittest
 from pathlib import Path
@@ -42,23 +41,6 @@ class ArenaMetricsTests(unittest.TestCase):
         with patch.object(metrics, 'compute_session_metrics', wraps=metrics.compute_session_metrics) as calculate:
             metrics.session_metrics(self.session)
             calculate.assert_called_once()
-
-    def test_local_result_overrides_only_same_legacy_session(self):
-        legacy = pd.DataFrame([dict(mouse='VF093', oft_date=pd.Timestamp('2026-08-17'), OFT_ratio_time_center=.2),
-                               dict(mouse='VF093', oft_date=pd.Timestamp('2026-08-16'), OFT_ratio_time_center=.3)])
-        frames, errors = metrics.collect_metrics(pd.DataFrame([self.session]), {'OFT': legacy})
-        self.assertEqual(errors, [])
-        self.assertEqual(len(frames['OFT']), 2)
-        row = frames['OFT'].loc[frames['OFT']['oft_date'].eq(pd.Timestamp('2026-08-17'))].iloc[0]
-        self.assertEqual(row['OFT_ratio_time_center'], 1)
-        # Session detail must read the refreshed local frame, rather than stale SQLite.
-        tree = ast.parse(Path('app.py').read_text(encoding='utf-8'))
-        function = next(n for n in tree.body if isinstance(n, ast.FunctionDef)
-                        and n.name == 'openfield_session_metrics')
-        namespace = {'pd': pd, 'OPENFIELD_ASSAY_CONFIG': {'OFT': {'table': 'oft_sessions', 'date': 'oft_date'}}}
-        exec(compile(ast.Module(body=[function], type_ignores=[]), 'app.py', 'exec'), namespace)
-        _, selected = namespace['openfield_session_metrics']('VF093', 'OFT', '2026-08-17', frames)
-        self.assertEqual(selected['OFT_ratio_time_center'], 1)
 
     def test_ldt_visibility_uses_reference_rules(self):
         session = {**self.session, 'assay': 'LDT'}

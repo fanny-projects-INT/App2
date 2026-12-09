@@ -1,7 +1,6 @@
 """Neuropixels probe analysis: loading, region colours and Plotly figures.
 
-Pure functions (no Streamlit): used by the FastAPI backend and, until it is
-removed, the legacy Streamlit app (which adds its own caching around them).
+Pure functions with no UI framework, used by the FastAPI backend.
 """
 
 from __future__ import annotations
@@ -878,16 +877,6 @@ def build_probe_figure(
         },
     )
     return figure
-
-
-QC_COLORS = {
-    "good": "#22C55E",
-    "mua": "#F59E0B",
-    "noise": "#EF4444",
-    "non_soma_good": "#14B8A6",
-    "non_soma_mua": "#8B5CF6",
-    "unlabelled": "#94A3B8",
-}
 
 
 def build_activity_heatmap(activity_heatmap, bout_start_times=None, height=520):

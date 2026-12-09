@@ -1,6 +1,6 @@
 """Read-only metadata catalog shared by the first React screens.
 
-Only the four lightweight Behavior columns already used by Streamlit navigation
+Only the four lightweight Behavior columns used by navigation
 are loaded. Scientific arrays and complete DataFrames never cross the API.
 """
 

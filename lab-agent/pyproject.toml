@@ -15,7 +15,6 @@ dependencies = [
   "pyarrow>=14,<25",
   "PyYAML>=6,<7",
   "sqlglot>=25,<30",
-  "streamlit>=1.38,<2",
 ]
 
 [project.optional-dependencies]
@@ -25,7 +24,7 @@ dev = ["pytest>=8,<9", "ruff>=0.6,<1"]
 lab-agent = "agent.cli:main"
 
 [tool.setuptools]
-packages = ["agent", "catalog", "config", "connectors", "execution", "frontend", "knowledge", "rag", "skills", "sync"]
+packages = ["agent", "catalog", "config", "connectors", "execution", "knowledge", "rag", "skills", "sync"]
 
 [tool.setuptools.package-data]
 config = ["*.yaml"]

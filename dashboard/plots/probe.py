@@ -1,7 +1,5 @@
 """Region coverage and good-unit metrics for an individual probe."""
 
-PROBE_PROFILE_VERSION = 4
-
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go

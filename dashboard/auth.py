@@ -1,4 +1,4 @@
-"""Small local authentication gate for the Streamlit dashboard."""
+"""Local dashboard accounts: PBKDF2 password records and credential checks."""
 
 from __future__ import annotations
 

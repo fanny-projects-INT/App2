@@ -1,7 +1,6 @@
 """Arena (open field) video overlays: skeleton tracking and behaviour labels.
 
-Pure functions (no Streamlit): used by the FastAPI backend and, until it is
-removed, the legacy Streamlit app (which adds its own caching around them).
+Pure functions with no UI framework, used by the FastAPI backend.
 """
 
 from __future__ import annotations
@@ -75,7 +74,7 @@ def load_openfield_skeleton_overlay(tracking_csv, file_size, modified_ns, fps):
 
 
 def build_openfield_video_overlay_html(payload, overlay_id):
-    """Attach a transparent skeleton canvas to the Streamlit video above it."""
+    """Attach a transparent skeleton canvas to the arena video above it."""
     data_json = json.dumps(payload, separators=(",", ":")).replace("</", "<\\/")
     overlay_token = json.dumps(str(overlay_id))
     return f"""

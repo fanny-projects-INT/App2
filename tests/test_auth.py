@@ -1,18 +1,14 @@
 import json
-import os
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
 
 from dashboard.auth import (
-    AuthenticatedUser,
     load_users,
     password_record,
     save_user,
     verify_credentials,
 )
-from dashboard.streamlit_views import require_authentication
 
 
 class AuthenticationTests(unittest.TestCase):
@@ -40,12 +36,6 @@ class AuthenticationTests(unittest.TestCase):
             path.write_text(json.dumps(payload), encoding="utf-8")
             self.assertIsNone(verify_credentials("bob", "another-long-password", path=path))
             self.assertIn("bob", load_users(path))
-
-    def test_local_development_bypass_is_explicit(self):
-        with patch.dict(os.environ, {"APP_AUTH_BYPASS": "1"}):
-            user = require_authentication()
-        self.assertEqual(user, AuthenticatedUser("local-dev", "admin"))
-
 
 if __name__ == "__main__":
     unittest.main()

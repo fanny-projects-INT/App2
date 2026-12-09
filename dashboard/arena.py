@@ -11,7 +11,6 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-ARENA_METRICS_VERSION = 2
 ALGORITHM_VERSION = 1
 
 

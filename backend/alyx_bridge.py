@@ -389,7 +389,7 @@ class AlyxService:
         return events
 
     def mouse_data(self, mouse: str) -> dict:
-        # Import lazily: Streamlit secrets and ONE are only needed for Alyx tabs.
+        # Import lazily: the Alyx client (ONE) is only needed for Alyx tabs.
         from dashboard import alyx_store as alyx
 
         username, password = alyx.secret_credentials()
@@ -414,7 +414,7 @@ class AlyxService:
         sessions.sort(key=lambda row: (str(row.get("date") or ""), str(row.get("session_time") or "")), reverse=True)
         arena.sort(key=lambda row: (str(row.get("date") or ""), str(row.get("session_time") or "")), reverse=True)
         # Keep session-specific Alyx context alongside the normalized row so the
-        # React detail view can expose the same information as Streamlit.
+        # React detail view can expose the same session information.
         insertions = context.get("insertions", [])
         chronic_insertions = context.get("chronic_insertions", [])
         for row in [*sessions, *arena]:

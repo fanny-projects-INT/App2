@@ -16,7 +16,7 @@ données et n'exécute aucun code généré sur l'hôte.
 - outils d'agent pour chercher, lister, lire une plage de lignes et consulter `git status` ;
 - outils de lecture bornée pour les Feather, SQLite et répertoires de données utilisés par le dashboard ;
 - compétences découvertes depuis `skills/*/SKILL.md` ;
-- conversation via Streamlit, avec actions et sources visibles ;
+- conversation depuis la page Agent du dashboard, avec actions et sources visibles ;
 - mode recherche locale utilisable sans clé API ;
 - connecteur Alyx REST en lecture seule (credentials `ALYX_USERNAME` / `ALYX_PASSWORD`) ;
 - requêtes SQL en lecture seule sur les bases locales et les fichiers tabulaires ;
@@ -155,9 +155,6 @@ lab-agent search "spike sorting"
 
 # Question à l'agent (mode local si aucune clé n'est présente)
 lab-agent ask "Où le taux de décharge est-il calculé ?"
-
-# Interface web
-streamlit run frontend/app.py
 ```
 
 ## Architecture
@@ -171,7 +168,6 @@ skills/      compétences réutilisables au format SKILL.md
 execution/   contrat de sandbox, sans fallback dangereux sur l'hôte
 sync/        synchronisation incrémentale
 catalog/     modèles et interface du catalogue expérimental
-frontend/    interface Streamlit
 tests/       tests unitaires
 config/      chemins, limites et permissions
 ```

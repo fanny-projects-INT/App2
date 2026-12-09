@@ -2,7 +2,6 @@ $ErrorActionPreference = "Stop"
 
 $appDirectory = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $pythonExecutable = Join-Path $appDirectory ".venv\Scripts\python.exe"
-$streamlitExecutable = Join-Path $appDirectory ".venv\Scripts\streamlit.exe"
 $frontendDirectory = Join-Path $appDirectory "frontend"
 $logDirectory = Join-Path $appDirectory "logs"
 $usersFile = Join-Path $appDirectory ".secrets\users.json"
@@ -30,8 +29,7 @@ foreach ($processId in $listenerProcesses) {
     # the fully-qualified command line only when it points back into this repo.
     $ownedPython = $command -like "*$appDirectory\.venv\Scripts\python.exe*"
     $ownedUvicorn = $ownedPython -and $command -match "uvicorn" -and $command -match "backend\.main:app"
-    $ownedStreamlit = ($ownedPython -or $process.ExecutablePath -eq $streamlitExecutable) -and $command -match "streamlit" -and $command -match "app\.py"
-    if ($ownedUvicorn -or $ownedStreamlit) { Stop-Process -Id $processId -Force }
+    if ($ownedUvicorn) { Stop-Process -Id $processId -Force }
     else { throw "Port 8501 is already used by another application (PID $processId)." }
 }
 

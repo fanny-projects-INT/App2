@@ -1,7 +1,6 @@
 """Plotly figures and replay payloads for the Mouse data behavior views.
 
-Pure functions (no Streamlit): shared by the FastAPI backend and, until it is
-removed, the legacy Streamlit app.
+Pure functions with no UI framework, used by the FastAPI backend.
 """
 
 from __future__ import annotations

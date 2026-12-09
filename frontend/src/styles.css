@@ -99,7 +99,7 @@ h1 { margin: 0; color: #223248; font-size: 2rem; letter-spacing: -.035em; }
 .mouse-metrics b { color: #263548; font-size: .8rem; }
 .row-arrow { color: #9ca9b5; font-size: 1.3rem; }
 
-/* Home mirrors the current Streamlit Home: dashboard, 30-day lanes, mouse actions. */
+/* Home: dashboard, 30-day lanes, mouse actions. */
 .home-global-dashboard { display: grid; grid-template-columns: 150px 170px minmax(0, 1fr) 200px; grid-template-areas: "mice total history updated"; gap: 12px; align-items: start; margin-bottom: var(--home-section-gap); background: transparent; }
 .home-timeline { margin-bottom: var(--home-section-gap); }
 .home-global-metric { min-width: 0; height: 78px; min-height: 78px; padding: 12px 17px; text-align: left; border: 1px solid #e3e9ee; border-radius: 10px; background: #fff; box-shadow: 0 2px 8px rgb(34 50 72 / 2%); }
@@ -153,7 +153,7 @@ h1 { margin: 0; color: #223248; font-size: 2rem; letter-spacing: -.035em; }
 .home-mouse-actions button:hover:not(:disabled) { color: #f04f47; }
 .home-mouse-actions button:disabled { color: #b9c3cc; cursor: default; opacity: .45; }
 
-/* Mouse data mirrors the current Streamlit tabs and scientific panels. */
+/* Mouse data: tabs and scientific panels. */
 .mouse-data-page { width: 100%; max-width: none; }
 .mouse-tabs { display: flex; gap: 30px; height: 48px; margin: 0 0 16px; overflow-x: auto; border-bottom: 1px solid #d8e0e6; }
 .mouse-tabs button { position: relative; flex: 0 0 auto; min-height: 44px; padding: 10px 12px; border: 0; color: #748091; background: transparent; font-size: 1rem; font-weight: 650; cursor: pointer; white-space: nowrap; }

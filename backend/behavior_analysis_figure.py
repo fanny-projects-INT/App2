@@ -1,12 +1,9 @@
 """Behavior analysis figure for the React app (style pass, 2026-12-03).
 
-Reuses the data of the Streamlit progression plots (``training_outcomes``,
+Reuses the data of the behavior progression plots (``training_outcomes``,
 ``histogram_kde_failures``, ``kde_failures_by_session``, ``regression``) and
 lays them out with the app's visual language. Adds an "Error bout rate" panel:
 1 - correct / valid bouts (>= 1 lick) for the same sessions as the valid-bouts panel.
-
-To go back to the previous figure, make ``BehaviorService.analysis`` return
-``figure_json(compact_progression_figure(plots))`` again.
 """
 from __future__ import annotations
 

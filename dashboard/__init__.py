@@ -1,1 +1,1 @@
-"""Feature modules used by the Cazette Streamlit dashboard."""
+"""Data access, analysis and Plotly figures used by the FastAPI backend."""

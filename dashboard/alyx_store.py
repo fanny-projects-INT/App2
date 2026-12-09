@@ -1,7 +1,6 @@
 """Alyx connection, shared per-account mouse cache and lab-wide queries.
 
-No UI code: used by the FastAPI backend and by the legacy Streamlit view
-(dashboard/alyx.py).
+No UI code: used by the FastAPI backend (backend/alyx_bridge.py).
 """
 
 from __future__ import annotations
