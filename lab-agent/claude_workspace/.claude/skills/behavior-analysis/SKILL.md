@@ -39,4 +39,4 @@ df["valid_per_min"] = df["valid"] / df["minutes"].where(df["minutes"] > 0)
 4. Learning curves: x = session index per mouse (or days in experiment), y = metric; one line per mouse plus mean ± SEM across mice.
 5. Report n mice / n sessions and the formula used (error rate = 1 − correct / valid).
 
-Consecutive failures: use Correct Bouts only, Task sessions with ≥ 50 correct bouts; a failure is a non-correct bout among valid bouts. Read `current-dashboard:backend/behavior_analysis_figure.py` for the exact run-length logic before reproducing it.
+Consecutive failures: keep valid bouts (correct + error), Task sessions with ≥ 50 correct bouts. Failures and rewards per bout come from `compute_failures` / `count_reward_per_bout` in `current-dashboard:dashboard/plots/behavior.py`; read them before reproducing the logic.

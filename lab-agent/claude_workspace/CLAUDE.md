@@ -19,13 +19,16 @@ Edit this file (and `.claude/skills/*/SKILL.md`) to teach the assistant. Changes
 ## Scientific definitions (lab conventions — always use these)
 - Protocols: 1 = Training 1, 2 = Training 2, 3 = Task, 4 = Flexiflipping. `Probas` (90/30, 90/10, 50/50…) is a condition within Task, not a protocol.
 - Bout masks per session (boolean arrays): `Correct Bouts`, `Error Bouts`, `Missed Bouts`, `Manual Reward Bouts`.
-- **Valid bout** = a bout with at least one lick = `Correct Bouts | Error Bouts`. Missed bouts have no lick; manual reward bouts are excluded.
-- **Correct bouts** = count of True in `Correct Bouts`.
-- **Error rate (error bout rate)** = 1 − correct / valid.
-- Bouts/min and rewards/min use valid bouts and `Session Dur` (seconds → divide by 60).
-- Consecutive-failure analyses use Correct Bouts only, on Task sessions with ≥ 50 correct bouts (`MIN_TASK_CORRECT_BOUTS`).
+- **Correct bout**: the mouse licked at the site and deactivated it (`Correct Bouts`).
+- **Error bout**: the mouse licked at least once at the site without deactivating it (`Error Bouts`).
+- **Valid bout**: the mouse licked at least once at the site = correct + error = `Correct Bouts | Error Bouts`.
+- **Missed bout**: the mouse did not lick at the site (`Missed Bouts`).
+- The masks are mutually exclusive. Manual reward bouts are none of these; the first/last bout of a session can be unclassified (incomplete).
+- **Error rate (error bout rate)** = error / valid = 1 − correct / valid.
+- `Session Dur` is in seconds (divide by 60 for per-minute rates).
+- Consecutive-failure analyses use valid bouts, on Task sessions with ≥ 50 correct bouts (`MIN_TASK_CORRECT_BOUTS`, an inclusion rule).
 - One session per mouse/day in dashboard views = last Version after sorting by Mouse_ID, Date, Version.
-- Reference implementation: `current-dashboard:dashboard/plots/behavior.py` (`licked_bout_mask_from_row`, `count_licked_bouts`) and `current-dashboard:backend/behavior_analysis_figure.py`. Note: `count_valid_bouts` keeps its old name but counts CORRECT bouts.
+- Reference implementation: `current-dashboard:dashboard/plots/behavior.py` (`correct_bout_mask_from_row`, `error_bout_mask_from_row`, `valid_bout_mask_from_row`, `count_correct_bouts`, `count_valid_bouts`) and `current-dashboard:backend/behavior_analysis_figure.py`. Note: `count_correct_bouts` keeps its old name but counts CORRECT bouts.
 
 ## How to work
 - Reproduce dashboard numbers with the dashboard's own formulas: read the code, then re-implement it in run_python.

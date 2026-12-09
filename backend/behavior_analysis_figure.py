@@ -3,7 +3,8 @@
 Reuses the data of the behavior progression plots (``training_outcomes``,
 ``histogram_kde_failures``, ``kde_failures_by_session``, ``regression``) and
 lays them out with the app's visual language. Adds an "Error bout rate" panel:
-1 - correct / valid bouts (>= 1 lick) for the same sessions as the valid-bouts panel.
+error / valid = 1 - correct / valid bouts for the same sessions as the valid-bouts panel.
+Bout definitions are in dashboard/plots/behavior.py.
 """
 from __future__ import annotations
 
@@ -13,7 +14,7 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
 from dashboard.behavior import combined_failure_figure
-from dashboard.plots.behavior import count_licked_bouts, count_valid_bouts
+from dashboard.plots.behavior import count_valid_bouts, count_correct_bouts
 
 FONT = "Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif"
 INK = "#16202b"
@@ -49,8 +50,8 @@ def _axis_traces(figure: go.Figure | None, axis_index: int) -> list:
 def session_valid_rates(frame: pd.DataFrame) -> dict[int, float]:
     """1 - correct / valid bouts (>= 1 lick), i.e. error rate, per SessionIndex, numbered exactly like training_outcomes."""
     ordered = frame.copy().sort_values("Date")
-    correct = ordered.apply(count_valid_bouts, axis=1).to_numpy(dtype=float)  # True in "Correct Bouts"
-    valid = ordered.apply(count_licked_bouts, axis=1).to_numpy(dtype=float)
+    correct = ordered.apply(count_correct_bouts, axis=1).to_numpy(dtype=float)  # True in "Correct Bouts"
+    valid = ordered.apply(count_valid_bouts, axis=1).to_numpy(dtype=float)
     # Shown as the error rate: 1 - correct / valid = error bouts / valid bouts.
     rates = 1 - np.divide(correct, valid, out=np.full_like(correct, np.nan), where=valid > 0)
     return {index + 1: float(rate) for index, rate in enumerate(rates) if np.isfinite(rate)}
@@ -190,11 +191,11 @@ def behavior_analysis_figure(plots: dict, frame: pd.DataFrame) -> go.Figure:
 # Each entry: key, section, source plot, source axis index, title, subtitle, x title, y title.
 PANEL_CARDS = [
     ("valid_bouts", "progression", "training_outcomes", 1, "Valid bouts",
-     "Bouts with at least one lick, per training session", "Training session", "Valid bouts"),
+     "Bouts with at least one lick at the site (correct + error), per training session", "Training session", "Valid bouts"),
     ("licks", "progression", "training_outcomes", 2, "Rewarded licks / min",
      "Rewarded licks per minute, per training session", "Training session", "Licks / min"),
     ("valid_rate", "progression", "valid_rate", 1, "Error bout rate",
-     "1 − correct / valid bouts, per training session", "Training session", "Error bouts"),
+     "Error / valid bouts (licked without deactivating the site), per training session", "Training session", "Error bouts"),
     ("failure_distribution", "failures", "combined_failures", 1, "Consecutive failure distribution",
      "How many failures in a row, per session and overall", "Consecutive failures", "Density"),
     ("rewards_vs_failures", "failures", "regression", 1, "Rewards vs consecutive failures",

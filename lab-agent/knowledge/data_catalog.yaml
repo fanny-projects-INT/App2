@@ -55,23 +55,28 @@ sources:
       valid_bouts:
         fields: [Correct Bouts, Error Bouts]
         aliases: [valid bout, licked bout, bout with lick, error rate, error bout rate]
-        definition: A valid bout is a bout with at least one lick, i.e. Correct Bouts OR Error Bouts (boolean masks per bout). Missed bouts contain no lick; Manual Reward Bouts are excluded.
-        formula: valid = count(Correct Bouts | Error Bouts); error_rate = 1 - correct / valid (lab convention since 2026-12-04, shown as Error bout rate / Error rate in the dashboard).
-        references: ["dashboard/plots/behavior.py:licked_bout_mask_from_row", "dashboard/plots/behavior.py:count_licked_bouts", "backend/behavior_analysis_figure.py:session_valid_rates"]
+        definition: A valid bout is a bout where the mouse licked at least once at the site, i.e. a correct or an error bout (Correct Bouts OR Error Bouts, boolean masks per bout). Missed and manual reward bouts are not valid.
+        formula: valid = count(Correct Bouts | Error Bouts); error_rate = error / valid = 1 - correct / valid (shown as Error bout rate / Error rate in the dashboard).
+        note: Consecutive-failure analyses (per mouse and per session) use valid bouts.
+        references: ["dashboard/plots/behavior.py:valid_bout_mask_from_row", "dashboard/plots/behavior.py:count_valid_bouts", "backend/behavior_analysis_figure.py:session_valid_rates"]
       correct_bouts:
         fields: [Correct Bouts, Number of Correct Bouts]
-        aliases: [correct bout, success, bout success]
-        definition: Number of True entries in Correct Bouts. Consecutive-failure analyses use Correct Bouts only and keep Task sessions with at least MIN_TASK_CORRECT_BOUTS = 50 correct bouts.
-        note: The helper count_valid_bouts in dashboard/plots/behavior.py keeps its historical name but counts CORRECT bouts; count_licked_bouts counts valid bouts.
+        aliases: [correct bout, success, bout success, site deactivation]
+        definition: A correct bout is a bout where the mouse licked at the site and deactivated it; count the True entries of Correct Bouts.
+        note: Consecutive-failure analyses keep Task sessions with at least MIN_TASK_CORRECT_BOUTS = 50 correct bouts (an inclusion rule).
+        references: ["dashboard/plots/behavior.py:count_correct_bouts", "dashboard/plots/behavior.py:correct_bout_mask_from_row"]
       bout_outcomes:
         fields: [Correct Bouts, Error Bouts, Missed Bouts, Manual Reward Bouts, Number of Bouts]
-        aliases: [bout outcome, total bouts, success, failure, miss]
+        aliases: [bout outcome, total bouts, success, failure, error, miss, missed bout]
         definitions:
-          total_bouts: Number of detected bouts before validity filtering, commonly Number of Bouts.
-          valid_bouts: Correct or Error bouts (at least one lick).
-          error_rate: 1 - correct / valid.
-        note: The pipeline defines the bout and its correctness. Do not treat every arrival at a reward site as a lick or a successful bout. Alyx valid_bouts equals correct + error bouts.
-        references: ["dashboard/plots/behavior.py:count_licked_bouts", "dashboard/plots/behavior.py:valid_bout_mask_from_row"]
+          correct: The mouse licked at the site and deactivated it.
+          error: The mouse licked at least once at the site without deactivating it.
+          valid: The mouse licked at least once at the site (correct + error).
+          missed: The mouse did not lick at the site.
+          total_bouts: Number of detected bouts, Number of Bouts (equals the mask length).
+          error_rate: error / valid = 1 - correct / valid.
+        note: The four masks are boolean per bout and mutually exclusive. Manual reward bouts are none of correct, error or missed; the first or last bout of a session can be unclassified (incomplete). Do not treat every arrival at a reward site as a lick or a correct bout. Alyx valid_bouts equals correct + error bouts.
+        references: ["dashboard/plots/behavior.py:count_valid_bouts", "dashboard/plots/behavior.py:error_bout_mask_from_row", "dashboard/plots/behavior.py:extract_bout_timeline_data"]
       lick_outcomes:
         fields: [Number of Rewarded Licks, Number of Non Rewarded Licks, Number of Invalid Licks, Times Rewarded Licks, Times Non Rewarded Licks, Times Invalid Licks]
         aliases: [lick, licks, reward, rewarded, unrewarded, non-rewarded, invalid lick]

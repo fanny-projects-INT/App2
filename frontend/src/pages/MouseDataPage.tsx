@@ -5,6 +5,7 @@ import { api } from '../api'
 import { ErrorState, LoadingState } from '../components/AsyncState'
 import { PlotlyFigure, type PlotlyFigureJson } from '../components/PlotlyFigure'
 import { AppIcon } from '../components/AppIcon'
+import { BOUT_HINTS } from '../boutDefinitions'
 import { BehaviorAnalysisCards, type AnalysisCards } from '../components/BehaviorAnalysisCards'
 import { ActivityTimeline } from './HomePage'
 import { EphysReplay, type EphysReplayData } from '../components/EphysReplay'
@@ -94,7 +95,7 @@ function OverviewTab({ overview, alyx, timeline }: { overview: BehaviorOverview;
 }
 
 const text = (value: unknown, fallback = '—') => value === null || value === undefined || value === '' ? fallback : String(value)
-// Error rate (2026-12-04): 1 - correct / valid bouts, valid = bouts with at least one lick.
+// Error rate = error / valid = 1 - correct / valid; definitions in boutDefinitions.ts.
 const errorRate = (correct: unknown, valid: unknown) => {
   const c = Number(correct), v = Number(valid)
   if (correct === null || correct === undefined || !Number.isFinite(c) || !Number.isFinite(v) || v <= 0) return '—'
@@ -123,7 +124,7 @@ const rigLabel = (value: unknown) => {
 function DetailCard({ title, color, background, rows }: { title: string; color: string; background: string; rows: Array<[string, unknown]> }) {
   const visibleRows = rows.filter(([, value]) => value !== null && value !== undefined && value !== '' && value !== '—' && value !== '?')
   return <section className={`alyx-detail-card ${title === 'Session' ? 'session-detail-card' : ''}`} style={{ '--detail-color': color, '--detail-bg': background } as React.CSSProperties}>
-    <h3>{title}</h3>{visibleRows.map(([label, value]) => <div key={label}><span>{label}:</span><strong>{label.toLowerCase().includes('reward') && typeof value === 'string' ? value.replaceAll('?', '\u00B5') : text(value)}</strong></div>)}
+    <h3>{title}</h3>{visibleRows.map(([label, value]) => <div key={label} title={BOUT_HINTS[label]}><span>{label}:</span><strong>{label.toLowerCase().includes('reward') && typeof value === 'string' ? value.replaceAll('?', '\u00B5') : text(value)}</strong></div>)}
   </section>
 }
 
@@ -227,7 +228,7 @@ function AlyxSessions({
   const numeric = new Set(['Duration', 'Correct bouts', 'Error rate', 'Bouts/min', 'Rewards/min', 'Total reward'])
   return <div className="alyx-session-list">
     <div className={`alyx-session-head alyx-session-columns ${arena ? 'arena' : ''}`} role="row">
-      {columns.map((label, column) => <span key={column} role="columnheader" className={numeric.has(label) ? 'num' : ''}>{label}</span>)}
+      {columns.map((label, column) => <span key={column} role="columnheader" className={numeric.has(label) ? 'num' : ''} title={BOUT_HINTS[label]}>{label}</span>)}
     </div>
     <div className="alyx-session-rows">{rows.map((summary, index) => {
     const key = text(summary.session_id, `${summary.date}-${index}`)
@@ -239,8 +240,8 @@ function AlyxSessions({
         <div className="session-protocol"><strong title={text(row.protocol ?? row.task_protocol ?? row.training_type)}>{text(row.protocol ?? row.task_protocol ?? row.training_type)}</strong><em title={text(row.session_probabilities, '')}>{text(row.session_probabilities, '')}</em></div>
         {!arena && <div className="session-recording"><strong title={recordingLabel(row)}>{recordingLabel(row)}</strong></div>}
         <div className="session-duration num"><strong title={rounded(row.session_duration_min, 1, ' min')}>{rounded(row.session_duration_min, 1, ' min')}</strong></div>
-        {!arena && <div className="session-metric"><b>{text(row.correct_bouts)}</b></div>}
-        {!arena && <div className="session-metric" title="1 − correct / valid bouts"><b>{errorRate(row.correct_bouts, row.valid_bouts)}</b></div>}
+        {!arena && <div className="session-metric" title={BOUT_HINTS['Correct bouts']}><b>{text(row.correct_bouts)}</b></div>}
+        {!arena && <div className="session-metric" title={BOUT_HINTS['Error rate']}><b>{errorRate(row.correct_bouts, row.valid_bouts)}</b></div>}
         {!arena && <div className="session-metric"><b>{fixed(row.bout_rate_per_min)}</b></div>}
         {!arena && <div className="session-metric"><b>{fixed(row.reward_rate_per_min)}</b></div>}
         {!arena && <div className="session-metric"><b>{fixed(row.total_reward_ul, 0, ' µL')}</b></div>}

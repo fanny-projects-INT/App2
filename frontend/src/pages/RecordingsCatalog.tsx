@@ -619,7 +619,7 @@ export function RecordingsCatalog({ selectedId, onSelect, openId, onOpenChange, 
               {header('alignment', 'Alignment', false, 'Alignment used downstream: manual (histology) or auto, as chosen in the Alignment tab', 'rec-align-col')}
               {header('confidence', 'Confidence', true, 'Auto-alignment confidence: mean p(good) of the channels after alignment', 'rec-center-col')}
               {header('histology', 'Histology', false, 'xyz_picks.json and channel_locations.json present in alf/', 'rec-histo-col')}
-              {header('bouts', 'Correct bouts', true, 'Correct bouts of the VFT session(s) of the recording day', 'rec-bouts-col')}
+              {header('bouts', 'Correct bouts', true, 'Correct bouts (licked and deactivated the site) of the VFT session(s) of the recording day', 'rec-bouts-col')}
               <th className="rec-open-col" aria-label="Open" />
             </tr></thead>
             <tbody>

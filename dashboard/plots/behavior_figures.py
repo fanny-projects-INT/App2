@@ -21,13 +21,13 @@ from dashboard.plots.behavior import (
     MIN_TASK_CORRECT_BOUTS,
     PROTOCOL_LABELS,
     compute_failures,
-    count_licked_bouts,
+    count_valid_bouts,
     count_licks,
     count_reward_per_bout,
-    count_valid_bouts,
+    count_correct_bouts,
     extract_bout_timeline_data,
     fit_exponential_trend_with_band,
-    licked_bout_mask_from_row,
+    valid_bout_mask_from_row,
     prepare_session_arrays,
 )
 
@@ -247,7 +247,7 @@ def build_behavior_replay_payload(row, mouse, date):
             {
                 "t": round(event_time, 3),
                 "site": site,
-                "valid": bool(correct[index]) if index < len(correct) else False,
+                "correct": bool(correct[index]) if index < len(correct) else False,
                 "bout": index + 1,
             }
         )
@@ -283,7 +283,7 @@ def build_behavior_replay_payload(row, mouse, date):
         "switches": switches,
         "activeSchedule": active_schedule,
         "summary": {
-            "validBouts": int(correct.sum()),
+            "correctBouts": int(correct.sum()),
             "totalBouts": int(bout_count),
             "totalLicks": int(len(rewarded) + len(nonrewarded) + len(invalid)),
             "medianSpeed": round(float(np.nanmedian(speed)), 2),
@@ -893,7 +893,7 @@ def _finish_behavior_plot(figure, height=390, margin=None, showlegend=False):
 
 def _valid_failure_values(row):
     values = np.asarray(compute_failures(row), dtype=float)
-    valid = licked_bout_mask_from_row(row, target_len=len(values))
+    valid = valid_bout_mask_from_row(row, target_len=len(values))
     values = values[valid]
     return values[np.isfinite(values) & (values > 0)]
 
@@ -949,7 +949,7 @@ def build_behavior_plot(mouse_frame: pd.DataFrame, plot_name: str, session_key=N
         custom = np.column_stack([dates, mouse_df["Protocol"].fillna(0).astype(int)])
         figure = go.Figure()
         if plot_name == "bout_count_rewards":
-            valid = mouse_df.apply(count_licked_bouts, axis=1)
+            valid = mouse_df.apply(count_valid_bouts, axis=1)
             rewarded = pd.to_numeric(mouse_df["Number of Rewarded Licks"], errors="coerce").fillna(0)
             figure.add_trace(go.Scatter(x=x, y=valid, mode="lines+markers", name="Valid bouts",
                 line={"color": NAVY, "width": 2.5}, marker={"size": 7}, customdata=custom,
@@ -976,7 +976,7 @@ def build_behavior_plot(mouse_frame: pd.DataFrame, plot_name: str, session_key=N
     if plot_name == "training_outcomes":
         x = mouse_df["SessionIndex"].to_numpy()
         custom = np.column_stack([dates, mouse_df["Protocol"].fillna(0).astype(int)])
-        valid = mouse_df.apply(count_licked_bouts, axis=1).to_numpy(dtype=float)
+        valid = mouse_df.apply(count_valid_bouts, axis=1).to_numpy(dtype=float)
         rewarded = pd.to_numeric(mouse_df["Number of Rewarded Licks"], errors="coerce").fillna(0).to_numpy(dtype=float)
         duration_minutes = pd.to_numeric(
             mouse_df.get("Session Dur"), errors="coerce"
@@ -1048,7 +1048,7 @@ def build_behavior_plot(mouse_frame: pd.DataFrame, plot_name: str, session_key=N
         arrays = [
             _valid_failure_values(row)
             for _, row in mouse_df[(mouse_df["Protocol"] == 3) & (mouse_df["Proba_val"] == .30)].iterrows()
-            if count_valid_bouts(row) >= MIN_TASK_CORRECT_BOUTS
+            if count_correct_bouts(row) >= MIN_TASK_CORRECT_BOUTS
         ]
         arrays = [values for values in arrays if len(values)]
         return _failure_distribution_figure(np.concatenate(arrays) if arrays else np.array([]))
@@ -1057,7 +1057,7 @@ def build_behavior_plot(mouse_frame: pd.DataFrame, plot_name: str, session_key=N
         sessions = mouse_df[(mouse_df["Protocol"] == 3) & (mouse_df["Proba_val"] == .30)]
         valid_sessions = []
         for _, row in sessions.iterrows():
-            if count_valid_bouts(row) < MIN_TASK_CORRECT_BOUTS:
+            if count_correct_bouts(row) < MIN_TASK_CORRECT_BOUTS:
                 continue
             values = _valid_failure_values(row)
             if len(values) < 2 or len(np.unique(values)) < 2:
@@ -1081,13 +1081,13 @@ def build_behavior_plot(mouse_frame: pd.DataFrame, plot_name: str, session_key=N
         sessions = mouse_df[(mouse_df["Protocol"] == 3) & (mouse_df["Proba_val"] == .30)]
         records = []
         for _, row in sessions.iterrows():
-            correct_bouts = count_valid_bouts(row)
+            correct_bouts = count_correct_bouts(row)
             if correct_bouts < MIN_TASK_CORRECT_BOUTS:
                 continue
             failures = np.asarray(compute_failures(row), dtype=float)
             rewards = np.asarray(count_reward_per_bout(row), dtype=float)
             count = min(len(failures), len(rewards)); failures, rewards = failures[:count], rewards[:count]
-            keep = licked_bout_mask_from_row(row, target_len=count) & np.isfinite(failures) & np.isfinite(rewards) & (failures > 0) & (failures <= 30) & (rewards <= 7)
+            keep = valid_bout_mask_from_row(row, target_len=count) & np.isfinite(failures) & np.isfinite(rewards) & (failures > 0) & (failures <= 30) & (rewards <= 7)
             if keep.sum() < 2 or len(np.unique(rewards[keep])) < 2: continue
             model = LinearRegression().fit(rewards[keep, None], failures[keep])
             records.append((pd.Timestamp(row["Date"]), correct_bouts, float(model.coef_[0]), float(model.intercept_), float(failures[keep].mean())))
@@ -1174,7 +1174,7 @@ def build_behavior_session_plot(row, plot_name):
         data = extract_bout_timeline_data(row)
         if data is None: return None
         bout_starts = data["t_start"]
-        status = np.where(data["is_valid"], "Valid", "Invalid")
+        status = np.asarray(data["outcome"], dtype=str)
         figure = go.Figure()
         for label, values, color, symbol in (
             ("Rewarded", data["rewarded"], "#45A77C", "circle"),
@@ -1190,7 +1190,7 @@ def build_behavior_session_plot(row, plot_name):
                         "opacity": 1 if label == "Manual reward" else .78,
                         "line": {"color": "#F8FAFB", "width": 1 if label == "Manual reward" else 0}},
                 customdata=custom,
-                hovertemplate="Bout %{customdata[0]} | %{customdata[1]}<br>%{y:.0f} " + label.lower() + "<extra></extra>",
+                hovertemplate="Bout %{customdata[0]} | %{customdata[1]} bout<br>%{y:.0f} " + label.lower() + "<extra></extra>",
             ))
         figure.update_yaxes(title="Count per bout", rangemode="tozero", zeroline=False)
         figure.update_xaxes(title="Recording time (s)", showgrid=False)
@@ -1207,12 +1207,12 @@ def behavior_session_info_values(row):
     """Identical session summaries for Behavior Sessions and Ephys Replay."""
     duration = pd.to_numeric(row.get("Session Dur"), errors="coerce")
     minutes = float(duration) / 60 if pd.notna(duration) else np.nan
-    valid = int(count_licked_bouts(row))
+    valid = int(count_valid_bouts(row))
     total = pd.to_numeric(row.get("Number of Bouts"), errors="coerce")
     total = int(total) if pd.notna(total) else 0
     rewarded = pd.to_numeric(row.get("Number of Rewarded Licks"), errors="coerce")
     rewarded = float(rewarded) if pd.notna(rewarded) else 0.
-    correct = int(np.asarray(row.get("Correct Bouts", []), dtype=bool).sum())
+    correct = count_correct_bouts(row)
     protocol = pd.to_numeric(row.get("Protocol"), errors="coerce")
     return [
         ("PROTOCOL", PROTOCOL_LABELS.get(int(protocol), "-") if pd.notna(protocol) else "-"),

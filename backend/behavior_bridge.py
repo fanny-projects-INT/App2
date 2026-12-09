@@ -30,7 +30,7 @@ from dashboard.plots.behavior import (
     compute_failures,
     count_reward_per_bout,
     extract_bout_timeline_data,
-    licked_bout_mask_from_row,
+    valid_bout_mask_from_row,
     prepare_mouse_dataframe,
 )
 
@@ -60,7 +60,7 @@ def _mouse_frame(path: str, signature: tuple[int, int], mouse: str) -> pd.DataFr
         return pd.DataFrame()
     table = feather.read_table(path, memory_map=True).take(pa.array(indices, type=pa.int64()))
     frame = table.to_pandas()
-    frame, _ = prepare_mouse_dataframe(frame)
+    frame = prepare_mouse_dataframe(frame)
     return frame.sort_values("Date", kind="stable").reset_index(drop=True)
 
 
@@ -100,7 +100,7 @@ def strategy_slope_figure(row: pd.Series) -> go.Figure | None:
         return None
     rewards = np.asarray(count_reward_per_bout(row), dtype=float)
     failures = np.asarray(compute_failures(row), dtype=float)
-    valid = licked_bout_mask_from_row(row)
+    valid = valid_bout_mask_from_row(row)
     times = np.asarray(timeline["t_start"], dtype=float) + np.asarray(timeline["duration"], dtype=float) / 2
     count = min(len(rewards), len(failures), len(valid), len(times))
     if count < 5:
