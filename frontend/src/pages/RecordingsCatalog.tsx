@@ -98,22 +98,24 @@ function ScrollArea({ children, onKeyDown, topInset = 40 }: { children: ReactNod
 
 /* ---------------------------------------------------------------- 3D atlas view */
 
-/** Track drawn for a recording: the auto-alignment proposal when asked for and available, else the current histology. */
-function trackOf(row: RecordingRow, autoAlign: boolean) {
-  const proposal = row.auto_alignment.shank_ccf ?? []
-  if (autoAlign && proposal.length > 1) return {
-    entry: proposal[proposal.length - 1], tip: proposal[0], shank: proposal, proposed: true,
-    regions: row.auto_alignment.shank_regions ?? [], colors: row.auto_alignment.shank_colors ?? [],
-  }
+/** Label of the alignment a recording's track comes from: manual, manual with its shift, or auto. */
+export function alignmentLabel(row: RecordingRow) {
+  if (row.alignment?.used === 'auto') return 'auto'
+  const shift = row.alignment?.manual_shift_um
+  return shift ? `manual, shift ${signed(shift, 0)} µm` : 'manual'
+}
+
+/** Track drawn for a recording: the alignment in use (manual, shifted manual or auto), as the catalog row carries it. */
+function trackOf(row: RecordingRow) {
   const ends = row.geometry ? [row.geometry.entry_ccf, row.geometry.tip_ccf]
     : row.shank_ccf.length > 1 ? [row.shank_ccf[row.shank_ccf.length - 1], row.shank_ccf[0]] : null
   if (!ends) return null
-  return { entry: ends[0], tip: ends[1], shank: row.shank_ccf, proposed: false, regions: row.shank_regions, colors: row.shank_colors }
+  return { entry: ends[0], tip: ends[1], shank: row.shank_ccf, regions: row.shank_regions, colors: row.shank_colors }
 }
 
 /** The track cut at the brain surface: drawn from the entry point (cross) to the tip, without the channels left outside the brain. */
-function surfaceTrack(row: RecordingRow, autoAlign: boolean) {
-  const track = trackOf(row, autoAlign)
+function surfaceTrack(row: RecordingRow) {
+  const track = trackOf(row)
   if (!track) return null
   const surface = row.geometry?.entry_ccf ?? track.entry
   const axis = [0, 1, 2].map((k) => track.tip[k] - surface[k])
@@ -128,8 +130,8 @@ function surfaceTrack(row: RecordingRow, autoAlign: boolean) {
   }
 }
 
-function AtlasScene({ atlas, rows, selected, onSelect, showRegions, autoAlign = false }: {
-  atlas: RecordingsAtlas; rows: RecordingRow[]; selected: RecordingRow; onSelect: (id: string) => void; showRegions: Record<Target, boolean>; autoAlign?: boolean
+function AtlasScene({ atlas, rows, selected, onSelect, showRegions }: {
+  atlas: RecordingsAtlas; rows: RecordingRow[]; selected: RecordingRow; onSelect: (id: string) => void; showRegions: Record<Target, boolean>
 }) {
   const box = useRef<HTMLDivElement | null>(null)
   const [size, setSize] = useState({ width: 0, height: 0 })
@@ -161,7 +163,7 @@ function AtlasScene({ atlas, rows, selected, onSelect, showRegions, autoAlign = 
       const x: Array<number | null> = [], y: Array<number | null> = [], z: Array<number | null> = []
       const ids: Array<string | null> = [], text: Array<string | null> = []
       for (const row of rowsToDraw) {
-        const track = surfaceTrack(row, autoAlign)
+        const track = surfaceTrack(row)
         if (!track) continue
         const label = `<b>${row.mouse}</b> · ${fmtDate(row.date)} · ${row.probe}<br>${row.units.good ?? dash} good units`
         for (const point of [track.surface, track.tip]) { x.push(point[2]); y.push(point[0]); z.push(point[1]); ids.push(row.id); text.push(label) }
@@ -183,7 +185,7 @@ function AtlasScene({ atlas, rows, selected, onSelect, showRegions, autoAlign = 
     const others = rows.filter((row) => row.id !== selected.id)
     traces.push(line(others.filter((row) => row.mouse !== selected.mouse), 'rgba(140,158,180,0.06)', 1))
     traces.push(line(others.filter((row) => row.mouse === selected.mouse), 'rgba(170,188,210,0.11)', 1, true))
-    const track = surfaceTrack(selected, autoAlign)
+    const track = surfaceTrack(selected)
     if (track) {
       // One trace for the selected probe: the channel track (auto-alignment position when shown) from the tip up to the brain surface, in white.
       const path = [...(track.shank.length > 1 ? track.shank : [track.tip]), track.surface]
@@ -204,7 +206,7 @@ function AtlasScene({ atlas, rows, selected, onSelect, showRegions, autoAlign = 
       } as Data)
     }
     return traces
-  }, [atlas, rows, selected, showRegions, autoAlign])
+  }, [atlas, rows, selected, showRegions])
 
   // Fixed axis ranges (brain bounds) so the camera can be aimed at the selected probe in normalized scene units.
   const bounds = useMemo(() => {
@@ -248,22 +250,19 @@ function CoronalView({ atlas, rows, selected, autoAlign = false }: { atlas: Reco
   const resolution = atlas.resolution_um || 25
   const [width, height] = [atlas.shape?.[2] ?? 456, atlas.shape?.[1] ?? 320]
   const frames = atlas.shape?.[0] ?? 528
-  const track = surfaceTrack(selected, autoAlign)
+  const track = surfaceTrack(selected)
   const shank = track ? [...track.shank, track.surface] : selected.shank_ccf
   // The section through the middle of the probe (mean AP of its sites): the one that shows it best.
   const index = shank.length ? Math.round(shank.reduce((sum, point) => sum + point[0], 0) / shank.length / resolution) : Math.round(frames / 3)
   const apMm = (atlas.bregma.ap - index * resolution) / 1000
   const path = (points: number[][]) => points.map((point, order) => `${order ? 'L' : 'M'}${(point[2] / resolution).toFixed(1)},${(point[1] / resolution).toFixed(1)}`).join(' ')
   const nearby = rows.filter((row) => row.id !== selected.id && row.geometry && Math.abs((row.geometry.entry_ccf[0] + row.geometry.tip_ccf[0]) / 2 / resolution - index) < 16)
-  // Dashed: the other alignment (the proposal under the histology track, or the histology under the proposal).
-  const ghost = track?.proposed ? selected.shank_ccf : selected.auto_alignment.shank_ccf ?? []
   const names = track?.regions ?? selected.shank_regions
   return <div className={`rec-coronal ${autoAlign ? 'compact' : ''}`}>
     <div className="rec-coronal-stage">
       <img src={`/api/recordings/atlas/coronal/${index}.png?v=flat1`} alt={`Flat-skull coronal section at AP ${signed(apMm)} mm`} />
       <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="xMidYMid meet">
         {nearby.map((row) => <line key={row.id} x1={row.geometry!.entry_ccf[2] / resolution} y1={row.geometry!.entry_ccf[1] / resolution} x2={row.geometry!.tip_ccf[2] / resolution} y2={row.geometry!.tip_ccf[1] / resolution} className="rec-coronal-other"><title>{`${row.mouse} · ${row.date} · ${row.probe}`}</title></line>)}
-        {ghost.length > 1 && <path d={path(ghost)} className={track?.proposed ? 'rec-coronal-histology' : 'rec-coronal-proposal'} />}
         {shank.slice(1).map((point, order) => {
           const previous = shank[order]
           return <line key={order} x1={previous[2] / resolution} y1={previous[1] / resolution} x2={point[2] / resolution} y2={point[1] / resolution} stroke="#ffffff" className="rec-coronal-shank"><title>{names[order + 1]}</title></line>
@@ -380,11 +379,10 @@ export function AtlasStage({ atlas, atlasError, rows, selected, onSelect, classN
   const [chosenView, setView] = useState<View>('3d')
   const view = fixedView ?? (autoAlign ? '3d' : chosenView)
   const [showRegions, setShowRegions] = useState<Record<Target, boolean>>({ ALM: true, CP: true, ORB: true })
-  const aa = selected.auto_alignment
   const current = view
   return <div className={`rec-stage ${className}`}>
     <div className="rec-stage-bar">
-      {autoAlign || fixedView ? <span className="rec-stage-tag">{view === 'coronal' ? 'Coronal' : view === 'top' ? 'Top' : '3D'}{autoAlign && view === '3d' ? ' · auto-alignment' : ''}</span> : <div className="rec-segmented" role="tablist">
+      {autoAlign || fixedView ? <span className="rec-stage-tag">{view === 'coronal' ? 'Coronal' : view === 'top' ? 'Top' : '3D'}{autoAlign && view === '3d' ? ` · ${alignmentLabel(selected)}` : ''}</span> : <div className="rec-segmented" role="tablist">
         {([['3d', '3D atlas'], ['coronal', 'Coronal']] as Array<[View, string]>).map(([key, label]) =>
           <button key={key} role="tab" aria-selected={current === key} className={current === key ? 'on' : ''} onClick={() => setView(key)}>{label}</button>)}
       </div>}
@@ -394,10 +392,10 @@ export function AtlasStage({ atlas, atlasError, rows, selected, onSelect, classN
     </div>
     {atlasError ? <div className="rec-stage-empty">{atlasError}</div>
       : !atlas ? <div className="rec-stage-empty"><span className="spinner" aria-hidden="true" />Loading Allen atlas…</div>
-        : current === '3d' ? <AtlasScene atlas={atlas} rows={rows} selected={selected} onSelect={onSelect ?? (() => undefined)} showRegions={showRegions} autoAlign={autoAlign} />
+        : current === '3d' ? <AtlasScene atlas={atlas} rows={rows} selected={selected} onSelect={onSelect ?? (() => undefined)} showRegions={showRegions} />
           : current === 'top' ? <TopView atlas={atlas} rows={rows} selected={selected} onSelect={onSelect} />
             : <CoronalView atlas={atlas} rows={rows} selected={selected} autoAlign={autoAlign} />}
-    {current === '3d' && <div className="rec-stage-legend"><span><i className="sel" />{autoAlign && (aa.shank_ccf?.length ?? 0) > 1 ? 'Selected probe (auto-alignment)' : 'Selected probe'}</span><span><i className="same" />Same mouse</span><span><i className="other" />Other mice</span></div>}
+    {current === '3d' && <div className="rec-stage-legend"><span><i className="sel" />{`Selected probe (${alignmentLabel(selected)})`}</span><span><i className="same" />Same mouse</span><span><i className="other" />Other mice</span></div>}
   </div>
 }
 
