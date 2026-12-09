@@ -21,6 +21,15 @@ from sklearn.linear_model import LinearRegression
 # Task sessions need at least this many correct bouts to enter the consecutive-failure analyses.
 MIN_TASK_CORRECT_BOUTS = 50
 
+# Colours of each bout outcome (session timeline bars, replay timeline background).
+BOUT_OUTCOME_COLORS = {
+    "Correct": "#3E9B6E",
+    "Error": "#E39B3B",
+    "Missed": "#D2504C",
+    "Manual reward": "#4F86C6",
+    "Unclassified": "#AEB8C4",
+}
+
 PROTOCOL_LABELS = {
     1: "Training 1",
     2: "Training 2",

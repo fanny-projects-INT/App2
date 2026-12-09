@@ -53,6 +53,16 @@ class BoutDefinitionTests(unittest.TestCase):
         # Manual reward comes from the mask position, not from bout id 0 == False.
         np.testing.assert_array_equal(data["manual"], [0, 0, 0, 0, 1, 0])
 
+    def test_session_timeline_draws_one_coloured_bar_per_bout(self):
+        from dashboard.plots.behavior import BOUT_OUTCOME_COLORS
+        from dashboard.plots.behavior_figures import build_behavior_session_plot
+
+        figure = build_behavior_session_plot(session(), "session_timeline")
+        bars = {trace.name: trace for trace in figure.data}
+        self.assertEqual(set(bars), {"Correct bout", "Error bout", "Missed bout", "Manual reward bout", "Unclassified bout"})
+        self.assertEqual(len(bars["Correct bout"].x), 2)
+        self.assertEqual(bars["Missed bout"].marker.color, BOUT_OUTCOME_COLORS["Missed"])
+
     def test_session_failure_analysis_uses_valid_bouts(self):
         rewards, failures, n_valid = prepare_session_arrays(session(), reward_cut=7)
         np.testing.assert_array_equal(rewards, [2, 3, 6])

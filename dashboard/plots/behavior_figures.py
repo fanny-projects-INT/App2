@@ -18,6 +18,7 @@ from scipy.stats import gaussian_kde
 from sklearn.linear_model import LinearRegression
 
 from dashboard.plots.behavior import (
+    BOUT_OUTCOME_COLORS,
     MIN_TASK_CORRECT_BOUTS,
     PROTOCOL_LABELS,
     compute_failures,
@@ -237,6 +238,15 @@ def build_behavior_replay_payload(row, mouse, date):
     else:
         active_schedule = [{"t": 0.0, "site": 0}]
 
+    # Bout spans (start to last sample of the bout) coloured by outcome in the event timeline.
+    replay_bouts = []
+    timeline = extract_bout_timeline_data(row)
+    if timeline is not None:
+        for start, stop, outcome in zip(timeline["t_start"], timeline["t_end"], timeline["outcome"]):
+            start, stop = float(start - time_origin), float(stop - time_origin)
+            if stop >= 0 and start <= duration:
+                replay_bouts.append({"s": round(max(start, 0.0), 3), "e": round(min(stop, duration), 3), "kind": str(outcome)})
+
     arrivals = []
     for index, arrival in enumerate(arrivals_raw):
         event_time = float(arrival - time_origin) if np.isfinite(arrival) else np.nan
@@ -281,6 +291,8 @@ def build_behavior_replay_payload(row, mouse, date):
         "nonrewardedLicks": np.round(nonrewarded, 3).tolist(),
         "invalidLicks": np.round(invalid, 3).tolist(),
         "switches": switches,
+        "bouts": replay_bouts,
+        "boutColors": BOUT_OUTCOME_COLORS,
         "activeSchedule": active_schedule,
         "summary": {
             "correctBouts": int(correct.sum()),
@@ -743,7 +755,7 @@ def build_behavior_replay_html(payload, behavior_only=False, compact=False):
         function smoothedSpeed(index){let weighted=0,total=0;for(let offset=-2;offset<=2;offset++){const i=Math.max(0,Math.min(D.speed.length-1,index+offset)),weight=3-Math.abs(offset);weighted+=D.speed[i]*weight;total+=weight;}return weighted/total;}
         function drawSpeedTimeline(t){const {ctx,width:w,height:h}=canvasContext(speedTimeline,125),left=TIMELINE_LEFT,right=TIMELINE_RIGHT,top=8,bottom=22,plotW=w-left-right,plotH=h-top-bottom,{start,end}=timelineWindow(t),peak=Math.max(10,D.summary.peakSpeed*1.08);ctx.clearRect(0,0,w,h);ctx.strokeStyle='rgba(116,128,145,.15)';ctx.lineWidth=1;ctx.font='10px Inter, sans-serif';ctx.fillStyle='#8290A0';ctx.textAlign='right';for(let k=0;k<=2;k++){const y=top+plotH*k/2;ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(left+plotW,y);ctx.stroke();ctx.fillText((peak*(1-k/2)).toFixed(0),left-8,y+3);}const i0=Math.max(0,lowerBound(D.time,start)-1),i1=Math.min(D.time.length-1,lowerBound(D.time,end)+1),points=[];for(let i=i0;i<=i1;i++){const x=left+(D.time[i]-start)/(end-start)*plotW,y=top+plotH-smoothedSpeed(i)/peak*plotH;points.push([x,Math.max(top,Math.min(top+plotH,y))]);}if(points.length){const fill=ctx.createLinearGradient(0,top,0,top+plotH);fill.addColorStop(0,'rgba(72,184,208,.30)');fill.addColorStop(1,'rgba(72,184,208,.02)');ctx.beginPath();ctx.moveTo(points[0][0],top+plotH);for(const p of points)ctx.lineTo(p[0],p[1]);ctx.lineTo(points.at(-1)[0],top+plotH);ctx.closePath();ctx.fillStyle=fill;ctx.fill();ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.strokeStyle=COLORS.arrival;ctx.lineWidth=2.2;ctx.stroke();}drawCursor(ctx,t,start,end,left,plotW,top,plotH);drawTimeLabels(ctx,start,end,left,plotW,h);}
         function visibleEvents(events,start,end,objectTimes=false){return events.filter(item=>{const value=objectTimes?item.t:item;return value>=start&&value<=end;});}
-        function drawEventTimeline(t){const {ctx,width:w,height:h}=canvasContext(eventTimeline,135),left=TIMELINE_LEFT,right=TIMELINE_RIGHT,top=4,bottom=19,plotW=w-left-right,plotH=h-top-bottom,{start,end}=timelineWindow(t),lanes=[['Arrival (site entry)',D.arrivals,COLORS.arrival,true],['Rewarded lick',D.rewardedLicks,COLORS.rewarded,false],['Non-rewarded',D.nonrewardedLicks,COLORS.nonrewarded,false],['Invalid lick',D.invalidLicks,COLORS.invalid,false],['Site deactivation',D.switches,COLORS.switched,true]],laneH=plotH/lanes.length;ctx.clearRect(0,0,w,h);lanes.forEach((lane,index)=>{const y=top+index*laneH;ctx.fillStyle=index%2?'rgba(116,128,145,.035)':'rgba(116,128,145,.065)';rounded(ctx,left,y+1,plotW,laneH-2,4).fill();ctx.fillStyle=lane[2];ctx.font='700 9px Inter, sans-serif';ctx.textAlign='right';ctx.fillText(lane[0],left-9,y+laneH*.66);for(const item of visibleEvents(lane[1],start,end,lane[3])){const value=lane[3]?item.t:item,x=left+(value-start)/(end-start)*plotW;ctx.strokeStyle=lane[2];ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x,y+3);ctx.lineTo(x,y+laneH-4);ctx.stroke();}});drawCursor(ctx,t,start,end,left,plotW,top,plotH);drawTimeLabels(ctx,start,end,left,plotW,h);}
+        function drawEventTimeline(t){const {ctx,width:w,height:h}=canvasContext(eventTimeline,135),left=TIMELINE_LEFT,right=TIMELINE_RIGHT,top=4,bottom=19,plotW=w-left-right,plotH=h-top-bottom,{start,end}=timelineWindow(t),lanes=[['Arrival (site entry)',D.arrivals,COLORS.arrival,true],['Rewarded lick',D.rewardedLicks,COLORS.rewarded,false],['Non-rewarded',D.nonrewardedLicks,COLORS.nonrewarded,false],['Invalid lick',D.invalidLicks,COLORS.invalid,false],['Site deactivation',D.switches,COLORS.switched,true]],laneH=plotH/lanes.length;ctx.clearRect(0,0,w,h);const boutColors=D.boutColors||{};for(const bout of (D.bouts||[])){if(bout.e<start||bout.s>end)continue;const x0=left+(Math.max(bout.s,start)-start)/(end-start)*plotW,x1=left+(Math.min(bout.e,end)-start)/(end-start)*plotW;ctx.globalAlpha=.16;ctx.fillStyle=boutColors[bout.kind]||'#AEB8C4';ctx.fillRect(x0,top,Math.max(1,x1-x0),plotH);ctx.globalAlpha=1;}lanes.forEach((lane,index)=>{const y=top+index*laneH;ctx.fillStyle=index%2?'rgba(116,128,145,.035)':'rgba(116,128,145,.065)';rounded(ctx,left,y+1,plotW,laneH-2,4).fill();ctx.fillStyle=lane[2];ctx.font='700 9px Inter, sans-serif';ctx.textAlign='right';ctx.fillText(lane[0],left-9,y+laneH*.66);for(const item of visibleEvents(lane[1],start,end,lane[3])){const value=lane[3]?item.t:item,x=left+(value-start)/(end-start)*plotW;ctx.strokeStyle=lane[2];ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x,y+3);ctx.lineTo(x,y+laneH-4);ctx.stroke();}});drawCursor(ctx,t,start,end,left,plotW,top,plotH);drawTimeLabels(ctx,start,end,left,plotW,h);}
         function drawNeuralTimeline(t){
           neuralViews.forEach(({canvas,activity})=>{
             const {ctx,width:w,height:h}=canvasContext(canvas,145),left=replayShell.classList.contains('compact')?54:TIMELINE_LEFT,right=TIMELINE_RIGHT,top=7,bottom=21,plotW=w-left-right,plotH=h-top-bottom,{start,end}=timelineWindow(t);
@@ -1173,30 +1185,32 @@ def build_behavior_session_plot(row, plot_name):
     if plot_name == "session_timeline":
         data = extract_bout_timeline_data(row)
         if data is None: return None
-        bout_starts = data["t_start"]
-        status = np.asarray(data["outcome"], dtype=str)
+        outcome = np.asarray(data["outcome"], dtype=str)
+        starts = np.asarray(data["t_start"], dtype=float)
+        ends = np.asarray(data["t_end"], dtype=float)
+        counts = np.column_stack((
+            np.nan_to_num(np.asarray(data["rewarded"], dtype=float)),
+            np.nan_to_num(np.asarray(data["non_rewarded"], dtype=float)),
+        ))
         figure = go.Figure()
-        for label, values, color, symbol in (
-            ("Rewarded", data["rewarded"], "#45A77C", "circle"),
-            ("Non-rewarded", data["non_rewarded"], "#D99A48", "square"),
-            ("Manual reward", data["manual"], "#8CB8DF", "diamond"),
-        ):
-            counts = np.nan_to_num(np.asarray(values, dtype=float), nan=0.0)
-            visible = counts > 0
-            custom = np.column_stack((data["bout_id"][visible], status[visible]))
-            figure.add_trace(go.Scattergl(
-                x=bout_starts[visible], y=counts[visible], mode="markers", name=label,
-                marker={"color": color, "symbol": symbol, "size": 10 if label == "Manual reward" else 8,
-                        "opacity": 1 if label == "Manual reward" else .78,
-                        "line": {"color": "#F8FAFB", "width": 1 if label == "Manual reward" else 0}},
-                customdata=custom,
-                hovertemplate="Bout %{customdata[0]} | %{customdata[1]} bout<br>%{y:.0f} " + label.lower() + "<extra></extra>",
+        for label in ("Correct", "Error", "Missed", "Manual reward", "Unclassified"):
+            visible = outcome == label
+            if not visible.any():
+                continue
+            figure.add_trace(go.Bar(
+                x=(starts[visible] + ends[visible]) / 2, y=np.ones(int(visible.sum())),
+                width=np.maximum(ends[visible] - starts[visible], 0.5), name=f"{label} bout",
+                marker={"color": BOUT_OUTCOME_COLORS[label], "line": {"width": 0}, "opacity": 1},
+                customdata=np.column_stack((data["bout_id"][visible], starts[visible], ends[visible], counts[visible])),
+                hovertemplate=("Bout %{customdata[0]} | " + label + " bout<br>%{customdata[1]:.1f}–%{customdata[2]:.1f} s"
+                               "<br>%{customdata[3]:.0f} rewarded, %{customdata[4]:.0f} non-rewarded licks<extra></extra>"),
             ))
-        figure.update_yaxes(title="Count per bout", rangemode="tozero", zeroline=False)
+        figure.update_layout(barmode="overlay", bargap=0)
+        figure.update_yaxes(visible=False, range=[0, 1], fixedrange=True)
         figure.update_xaxes(title="Recording time (s)", showgrid=False)
         figure = _finish_behavior_plot(
             figure, height=350, showlegend=True,
-            margin={"l": 54, "r": 18, "t": 36, "b": 50},
+            margin={"l": 18, "r": 18, "t": 36, "b": 50},
         )
         figure.update_layout(legend={"orientation": "h", "y": 1.02, "x": 0, "xanchor": "left", "yanchor": "bottom"})
         return figure
