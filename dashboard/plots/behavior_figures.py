@@ -205,36 +205,25 @@ def build_behavior_replay_payload(row, mouse, date):
         if np.isfinite(candidate):
             bout_sites[index] = int(np.argmin(np.abs(sites - candidate)))
 
-    switch_times_raw = np.full(bout_count, np.nan)
-    rewarded_by_bout = row.get("Times Rewarded Licks")
-    if rewarded_by_bout is not None:
-        for index, bout_licks in enumerate(
-            np.asarray(rewarded_by_bout, dtype=object).reshape(-1)[:bout_count]
-        ):
-            values = replay_numeric_array(bout_licks)
-            values = values[np.isfinite(values)]
-            if len(values):
-                # The last rewarded lick switches the site off. Subsequent
-                # non-rewarded/invalid licks remain visible in the replay.
-                switch_times_raw[index] = values[-1]
+    # The database has no site-deactivation time yet, so the replay shows none.
+    # The target site switches to the next bout's site when the mouse starts
+    # travelling (start of its Traveling Epochs), a measured time.
+    travel_starts = np.full(bout_count, np.nan)
+    traveling = row.get("Traveling Epochs")
+    if traveling is not None:
+        for index, epoch in enumerate(np.asarray(traveling, dtype=object).reshape(-1)[:bout_count]):
+            values = replay_numeric_array(epoch)
+            if len(values) and np.isfinite(values[0]):
+                travel_starts[index] = values[0]
 
     valid_site_indices = np.flatnonzero(np.isfinite(bout_sites))
-    switches = []
     if len(valid_site_indices):
         active_schedule = [{"t": 0.0, "site": int(bout_sites[valid_site_indices[0]])}]
-        next_valid_by_bout = {
-            int(left): int(right) for left, right in zip(valid_site_indices[:-1], valid_site_indices[1:])
-        }
-        for left in valid_site_indices:
-            right = next_valid_by_bout.get(int(left))
-            from_site = int(bout_sites[left])
-            to_site = int(bout_sites[right]) if right is not None else from_site
-            switch_time = switch_times_raw[left] if left < len(switch_times_raw) else np.nan
-            switch_time = float(switch_time - time_origin) if np.isfinite(switch_time) else np.nan
-            if 0 <= switch_time <= duration:
-                switches.append({"t": round(switch_time, 3), "from": from_site, "to": to_site})
-                if to_site != from_site:
-                    active_schedule.append({"t": round(switch_time, 3), "site": to_site})
+        for left, right in zip(valid_site_indices[:-1], valid_site_indices[1:]):
+            leave = float(travel_starts[left] - time_origin) if np.isfinite(travel_starts[left]) else np.nan
+            to_site = int(bout_sites[right])
+            if 0 <= leave <= duration and to_site != active_schedule[-1]["site"]:
+                active_schedule.append({"t": round(leave, 3), "site": to_site})
     else:
         active_schedule = [{"t": 0.0, "site": 0}]
 
@@ -290,7 +279,6 @@ def build_behavior_replay_payload(row, mouse, date):
         "rewardedLicks": np.round(rewarded, 3).tolist(),
         "nonrewardedLicks": np.round(nonrewarded, 3).tolist(),
         "invalidLicks": np.round(invalid, 3).tolist(),
-        "switches": switches,
         "bouts": replay_bouts,
         "boutColors": BOUT_OUTCOME_COLORS,
         "activeSchedule": active_schedule,
@@ -586,7 +574,7 @@ def build_behavior_replay_html(payload, behavior_only=False, compact=False):
         const TIMELINE_LEFT=140, TIMELINE_RIGHT=14;
         scrubber.max = D.duration;
 
-        const COLORS = { arrival:'#48B8D0', rewarded:'#54A986', nonrewarded:'#E7A85C', invalid:'#E56D78', switched:'#8B75C9' };
+        const COLORS = { arrival:'#48B8D0', rewarded:'#54A986', nonrewarded:'#E7A85C', invalid:'#E56D78' };
         const byId = id => document.getElementById(id);
         const REGION_COLORS=['#8B75C9','#48B8D0','#D17A5C','#54A986','#C08A45','#C45E86'];
         const neuralViews=[], spikeViews=[];
@@ -673,7 +661,6 @@ def build_behavior_replay_html(payload, behavior_only=False, compact=False):
         function flashEvents(from,to) {
           if (to<from) return;
           const candidates=[];
-          const sw=latestCrossed(D.switches,from,to,true); if(sw)candidates.push({t:sw.t,label:'Site deactivation · Site '+String.fromCharCode(65+sw.from)+' → '+String.fromCharCode(65+sw.to),type:'switched'});
           const ar=latestCrossed(D.arrivals,from,to,true); if(ar)candidates.push({t:ar.t,label:'Arrival (site entry) '+(ar.site>=0?String.fromCharCode(65+ar.site):''),type:'arrival'});
           const rw=latestCrossed(D.rewardedLicks,from,to); if(rw!==null)candidates.push({t:rw,label:'Rewarded lick',type:'rewarded'});
           const nr=latestCrossed(D.nonrewardedLicks,from,to); if(nr!==null)candidates.push({t:nr,label:'Non-rewarded lick',type:'nonrewarded'});
@@ -755,7 +742,7 @@ def build_behavior_replay_html(payload, behavior_only=False, compact=False):
         function smoothedSpeed(index){let weighted=0,total=0;for(let offset=-2;offset<=2;offset++){const i=Math.max(0,Math.min(D.speed.length-1,index+offset)),weight=3-Math.abs(offset);weighted+=D.speed[i]*weight;total+=weight;}return weighted/total;}
         function drawSpeedTimeline(t){const {ctx,width:w,height:h}=canvasContext(speedTimeline,125),left=TIMELINE_LEFT,right=TIMELINE_RIGHT,top=8,bottom=22,plotW=w-left-right,plotH=h-top-bottom,{start,end}=timelineWindow(t),peak=Math.max(10,D.summary.peakSpeed*1.08);ctx.clearRect(0,0,w,h);ctx.strokeStyle='rgba(116,128,145,.15)';ctx.lineWidth=1;ctx.font='10px Inter, sans-serif';ctx.fillStyle='#8290A0';ctx.textAlign='right';for(let k=0;k<=2;k++){const y=top+plotH*k/2;ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(left+plotW,y);ctx.stroke();ctx.fillText((peak*(1-k/2)).toFixed(0),left-8,y+3);}const i0=Math.max(0,lowerBound(D.time,start)-1),i1=Math.min(D.time.length-1,lowerBound(D.time,end)+1),points=[];for(let i=i0;i<=i1;i++){const x=left+(D.time[i]-start)/(end-start)*plotW,y=top+plotH-smoothedSpeed(i)/peak*plotH;points.push([x,Math.max(top,Math.min(top+plotH,y))]);}if(points.length){const fill=ctx.createLinearGradient(0,top,0,top+plotH);fill.addColorStop(0,'rgba(72,184,208,.30)');fill.addColorStop(1,'rgba(72,184,208,.02)');ctx.beginPath();ctx.moveTo(points[0][0],top+plotH);for(const p of points)ctx.lineTo(p[0],p[1]);ctx.lineTo(points.at(-1)[0],top+plotH);ctx.closePath();ctx.fillStyle=fill;ctx.fill();ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.strokeStyle=COLORS.arrival;ctx.lineWidth=2.2;ctx.stroke();}drawCursor(ctx,t,start,end,left,plotW,top,plotH);drawTimeLabels(ctx,start,end,left,plotW,h);}
         function visibleEvents(events,start,end,objectTimes=false){return events.filter(item=>{const value=objectTimes?item.t:item;return value>=start&&value<=end;});}
-        function drawEventTimeline(t){const {ctx,width:w,height:h}=canvasContext(eventTimeline,135),left=TIMELINE_LEFT,right=TIMELINE_RIGHT,top=4,bottom=19,plotW=w-left-right,plotH=h-top-bottom,{start,end}=timelineWindow(t),lanes=[['Arrival (site entry)',D.arrivals,COLORS.arrival,true],['Rewarded lick',D.rewardedLicks,COLORS.rewarded,false],['Non-rewarded',D.nonrewardedLicks,COLORS.nonrewarded,false],['Invalid lick',D.invalidLicks,COLORS.invalid,false],['Site deactivation',D.switches,COLORS.switched,true]],laneH=plotH/lanes.length;ctx.clearRect(0,0,w,h);const boutColors=D.boutColors||{};for(const bout of (D.bouts||[])){if(bout.e<start||bout.s>end)continue;const x0=left+(Math.max(bout.s,start)-start)/(end-start)*plotW,x1=left+(Math.min(bout.e,end)-start)/(end-start)*plotW;ctx.globalAlpha=.16;ctx.fillStyle=boutColors[bout.kind]||'#AEB8C4';ctx.fillRect(x0,top,Math.max(1,x1-x0),plotH);ctx.globalAlpha=1;}lanes.forEach((lane,index)=>{const y=top+index*laneH;ctx.fillStyle=index%2?'rgba(116,128,145,.035)':'rgba(116,128,145,.065)';rounded(ctx,left,y+1,plotW,laneH-2,4).fill();ctx.fillStyle=lane[2];ctx.font='700 9px Inter, sans-serif';ctx.textAlign='right';ctx.fillText(lane[0],left-9,y+laneH*.66);for(const item of visibleEvents(lane[1],start,end,lane[3])){const value=lane[3]?item.t:item,x=left+(value-start)/(end-start)*plotW;ctx.strokeStyle=lane[2];ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x,y+3);ctx.lineTo(x,y+laneH-4);ctx.stroke();}});drawCursor(ctx,t,start,end,left,plotW,top,plotH);drawTimeLabels(ctx,start,end,left,plotW,h);}
+        function drawEventTimeline(t){const {ctx,width:w,height:h}=canvasContext(eventTimeline,135),left=TIMELINE_LEFT,right=TIMELINE_RIGHT,top=4,bottom=19,plotW=w-left-right,plotH=h-top-bottom,{start,end}=timelineWindow(t),lanes=[['Arrival (site entry)',D.arrivals,COLORS.arrival,true],['Rewarded lick',D.rewardedLicks,COLORS.rewarded,false],['Non-rewarded',D.nonrewardedLicks,COLORS.nonrewarded,false],['Invalid lick',D.invalidLicks,COLORS.invalid,false]],laneH=plotH/lanes.length;ctx.clearRect(0,0,w,h);const boutColors=D.boutColors||{};for(const bout of (D.bouts||[])){if(bout.e<start||bout.s>end)continue;const x0=left+(Math.max(bout.s,start)-start)/(end-start)*plotW,x1=left+(Math.min(bout.e,end)-start)/(end-start)*plotW;ctx.globalAlpha=.16;ctx.fillStyle=boutColors[bout.kind]||'#AEB8C4';ctx.fillRect(x0,top,Math.max(1,x1-x0),plotH);ctx.globalAlpha=1;}lanes.forEach((lane,index)=>{const y=top+index*laneH;ctx.fillStyle=index%2?'rgba(116,128,145,.035)':'rgba(116,128,145,.065)';rounded(ctx,left,y+1,plotW,laneH-2,4).fill();ctx.fillStyle=lane[2];ctx.font='700 9px Inter, sans-serif';ctx.textAlign='right';ctx.fillText(lane[0],left-9,y+laneH*.66);for(const item of visibleEvents(lane[1],start,end,lane[3])){const value=lane[3]?item.t:item,x=left+(value-start)/(end-start)*plotW;ctx.strokeStyle=lane[2];ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x,y+3);ctx.lineTo(x,y+laneH-4);ctx.stroke();}});drawCursor(ctx,t,start,end,left,plotW,top,plotH);drawTimeLabels(ctx,start,end,left,plotW,h);}
         function drawNeuralTimeline(t){
           neuralViews.forEach(({canvas,activity})=>{
             const {ctx,width:w,height:h}=canvasContext(canvas,145),left=replayShell.classList.contains('compact')?54:TIMELINE_LEFT,right=TIMELINE_RIGHT,top=7,bottom=21,plotW=w-left-right,plotH=h-top-bottom,{start,end}=timelineWindow(t);
@@ -824,15 +811,14 @@ def build_behavior_replay_html(payload, behavior_only=False, compact=False):
         function updateMetrics(t,sample) {
           const active=activeSiteAt(t), sitePos=D.sitePositions[active] ?? NaN, rawDistance=Math.abs(sample.position-sitePos), distance=Number.isFinite(rawDistance)?Math.min(rawDistance,(D.positionMax-D.positionMin)-rawDistance):NaN;
           byId('speedNow').textContent=sample.speed.toFixed(1);byId('speedMean').textContent=rollingSpeed(t).toFixed(1);byId('positionNow').textContent=sample.position.toFixed(1);
-          byId('targetDistance').textContent=Number.isFinite(distance)?distance.toFixed(1)+' cm from active site':'—';
+          byId('targetDistance').textContent=Number.isFinite(distance)?distance.toFixed(1)+' cm from target site':'—';
           byId('boutNow').textContent=sample.bout>0?sample.bout:'—';byId('boutProgress').textContent=Math.round(100*t/D.duration)+'% of session';
-          byId('siteNow').textContent='Site '+String.fromCharCode(65+active);byId('sitePosition').textContent=Number.isFinite(sitePos)?sitePos.toFixed(0)+' cm · active':'—';
+          byId('siteNow').textContent='Site '+String.fromCharCode(65+active);byId('sitePosition').textContent=Number.isFinite(sitePos)?sitePos.toFixed(0)+' cm · target':'—';
           byId('timeNow').textContent=formatTime(t);byId('percentNow').textContent=Math.round(100*t/D.duration)+'% complete';
           let state='Running', color=COLORS.arrival;
           if(eventNear(D.rewardedLicks,t,.24)){state='Rewarded lick';color=COLORS.rewarded;}
           else if(eventNear(D.nonrewardedLicks,t,.24)){state='Non-rewarded lick';color=COLORS.nonrewarded;}
           else if(eventNear(D.invalidLicks,t,.24)){state='Invalid lick';color=COLORS.invalid;}
-          else if(eventNear(D.switches,t,.45,true)){state='Site deactivation';color=COLORS.switched;}
           else if(eventNear(D.arrivals,t,.45,true)){state='Arrival (site entry)';color=COLORS.arrival;}
           else if(Number.isFinite(distance)&&distance<7){state='On site';color='#66798C';}
           else if(sample.speed<1){state='Paused';color='#8290A0';}

@@ -98,7 +98,7 @@ sources:
         aliases: [arrival, site entry, site deactivation, lick time, event time]
         definitions:
           arrival: Entry into a reward-site zone; it is not itself a lick.
-          site_deactivation: Change in reward-site availability; site state and licking are independent and licks may occur after deactivation.
+          site_deactivation: Change in reward-site availability; site state and licking are independent and licks may occur after deactivation. The database has no deactivation timestamp column yet; do not infer it from the last rewarded lick or from Time to Switch Epochs (which ends when the mouse leaves the site, for correct and error bouts alike).
         note: Align timestamps and bout identifiers before calculating per-bout summaries; preserve event-level data for temporal questions.
         references: ["dashboard/plots/behavior_figures.py:build_behavior_replay_payload", "backend/behavior_bridge.py:_mouse_frame"]
     field_groups:
