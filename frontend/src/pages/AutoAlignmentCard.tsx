@@ -138,10 +138,10 @@ function AlignmentChoice({ row, shift, onShift, onSaved }: {
       <button type="button" onClick={() => step(-SHIFT_STEP)} disabled={!!saving || shift <= -SHIFT_MAX} aria-label="Shift the manual alignment 50 µm deeper">−</button>
       <b>{fmtShift(shift)}</b>
       <button type="button" onClick={() => step(SHIFT_STEP)} disabled={!!saving || shift >= SHIFT_MAX} aria-label="Shift the manual alignment 50 µm towards the surface">+</button>
-      {/* Always laid out (hidden when nothing is pending) so − and + never move. */}
-      <span className={`rec-aa-shift-actions ${pending ? '' : 'idle'}`} aria-hidden={!pending}>
-        <button type="button" className="apply" onClick={() => save('manual', shift, 'shift')} disabled={!!saving || !pending} tabIndex={pending ? 0 : -1}>{saving === 'shift' ? 'Saving…' : 'Apply'}</button>
-        <button type="button" className="reset" onClick={() => onShift(savedShift)} disabled={!!saving || !pending} tabIndex={pending ? 0 : -1}>Cancel</button>
+      {/* Always shown (greyed out when nothing is pending) so − and + never move. */}
+      <span className={`rec-aa-shift-actions ${pending ? '' : 'idle'}`}>
+        <button type="button" className="apply" onClick={() => save('manual', shift, 'shift')} disabled={!!saving || !pending}>{saving === 'shift' ? 'Saving…' : 'Apply'}</button>
+        <button type="button" className="reset" onClick={() => onShift(savedShift)} disabled={!!saving || !pending}>Cancel</button>
       </span>
     </div>
     <div className="rec-segmented light" role="radiogroup" aria-label="Alignment used for this probe">

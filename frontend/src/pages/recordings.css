@@ -522,7 +522,8 @@ main:has(.rec-detail) { padding-bottom: 16px; }
 .rec-aa-shift button.apply { border-color: var(--rs-accent); background: var(--rs-accent); color: #fff; font-size: 12px; }
 .rec-aa-shift button.reset { border-color: transparent; background: transparent; color: var(--rs-ink-3); font-size: 12px; }
 .rec-aa-shift-actions { display: inline-flex; align-items: center; gap: 6px; }
-.rec-aa-shift-actions.idle { visibility: hidden; }
+.rec-aa-shift-actions.idle button.apply { border-color: var(--rs-line); background: var(--rs-surface); color: var(--rs-ink-3); opacity: .7; }
+.rec-aa-shift-actions.idle button.reset { color: var(--rs-ink-3); opacity: .5; }
 .rec-aa-shift.pending { border-color: var(--rs-accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--rs-accent) 14%, transparent); }
 .rec-aa-shift.pending b { color: var(--rs-accent); }
 .rec-table col.w-recording { width: 98px; }
