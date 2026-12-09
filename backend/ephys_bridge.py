@@ -147,7 +147,7 @@ def analysis_signature(path: Path, session_dir: str, probe: str) -> tuple:
 
 def _runtime():
     function_names = {
-        "style_detail_figure", "brain_region_color", "load_probe_analysis",
+        "brain_region_color", "load_probe_analysis",
         "build_activity_heatmap", "build_peri_bout_figure", "build_qc_figure",
         "build_qc_selectivity_figure", "load_probe_tracks", "load_obj_mesh",
         "fit_straight_probe", "clip_line_to_brain", "session_color", "build_probe_figure",
@@ -165,7 +165,11 @@ def _runtime():
         elif isinstance(node, ast.FunctionDef) and node.name in function_names:
             node.decorator_list = []
             nodes.append(node)
+    missing = function_names - {node.name for node in nodes if isinstance(node, ast.FunctionDef)}
+    if missing:
+        raise RuntimeError(f"Missing app.py functions for the ephys bridge: {sorted(missing)}")
     namespace = {
+        "style_detail_figure": behavior_figures.style_detail_figure,
         "Path": Path, "np": np, "pd": pd, "json": json, "go": go, "ast": ast,
         "make_subplots": make_subplots, "gaussian_filter1d": gaussian_filter1d,
         "hashlib": hashlib, "casefold_path": casefold_path,
@@ -184,6 +188,9 @@ def _replay_runtime():
     tree = ast.parse((ROOT / "app.py").read_text(encoding="utf-8"))
     names = {"attach_ephys_to_replay", "build_replay_atlas_slices"}
     nodes = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name in names]
+    missing = names - {node.name for node in nodes}
+    if missing:
+        raise RuntimeError(f"Missing app.py functions for the ephys bridge: {sorted(missing)}")
     for node in nodes:
         node.decorator_list = []
     namespace = {"np": np, "pd": pd, "Image": Image, "BytesIO": BytesIO,
