@@ -370,6 +370,20 @@ def build_behavior_replay_html(payload, behavior_only=False, compact=False):
         .neural-timeline { height:145px; }
         #neuralPlots { display:grid; grid-template-columns:minmax(0,1fr); row-gap:34px; min-width:0; }
         .probe-neural { min-width:0; }
+        .event-legend { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; margin:0 0 8px 46px; color:#667384; font-size:10px; }
+        .event-legend .short { display:none; }
+        .compact .event-legend { gap:1px 7px; margin:0 0 4px; font-size:8.5px; line-height:11px; }
+        .compact .event-legend span { gap:3px; }
+        .compact .event-legend .full, .compact .event-legend .sep { display:none; }
+        .compact .event-legend .short { display:inline; }
+        .compact .event-legend .tick { height:9px; }
+        .compact .event-legend .tick.short-tick { height:6px; margin-top:3px; }
+        .compact .event-legend .swatch { width:8px; height:7px; }
+        .event-legend span { display:inline-flex; align-items:center; gap:5px; white-space:nowrap; }
+        .event-legend .tick { width:2px; height:11px; border-radius:1px; }
+        .event-legend .tick.short-tick { height:7px; margin-top:4px; }
+        .event-legend .swatch { width:11px; height:9px; border-radius:2px; }
+        .event-legend .sep { width:1px; height:12px; background:#D8DEE6; }
         .legend { display:flex; align-items:center; justify-content:center; gap:8px; flex-wrap:wrap; color:#667384; font-size:9px; margin:0; }
         .legend i { width:6px; height:6px; border-radius:50%; display:inline-block; margin-right:3px; vertical-align:0; }
         .controls { margin-top:24px; padding:4px 0 0; display:grid; grid-template-columns:auto minmax(180px,1fr) auto auto; gap:14px; align-items:center; background:transparent; border:0; border-radius:0; }
@@ -514,6 +528,7 @@ def build_behavior_replay_html(payload, behavior_only=False, compact=False):
           <div class="timeline-column">
             <div class="timeline-card">
               <div class="trace-title"><strong>Behavioral events</strong></div>
+              <div class="event-legend" id="eventLegend"></div>
               <canvas class="timeline-canvas" id="eventTimeline"></canvas>
             </div>
             <div class="timeline-card">
@@ -571,11 +586,18 @@ def build_behavior_replay_html(payload, behavior_only=False, compact=False):
         const toast = document.getElementById('eventToast');
         let currentTime = 0, previousTime = 0, playing = false, frameStamp = null;
         let toastUntil = 0, lickUntil = 0, lickColor = '#E56D78', direction = 1;
-        const TIMELINE_LEFT=140, TIMELINE_RIGHT=14;
+        const TIMELINE_LEFT=46, TIMELINE_RIGHT=14;
         scrubber.max = D.duration;
 
         const COLORS = { arrival:'#48B8D0', rewarded:'#54A986', nonrewarded:'#E7A85C', invalid:'#E56D78' };
         const byId = id => document.getElementById(id);
+        (function buildEventLegend(){
+          const box=byId('eventLegend'); if(!box) return;
+          const add=(cls,color,label,short,alpha)=>{const item=document.createElement('span'),mark=document.createElement('i');mark.className=cls;mark.style.background=color;if(alpha)mark.style.opacity=alpha;item.appendChild(mark);for(const [text,kind] of [[label,'full'],[short,'short']]){const node=document.createElement('b');node.className=kind;node.style.fontWeight='inherit';node.textContent=text;item.appendChild(node);}box.appendChild(item);};
+          add('tick',COLORS.arrival,'Arrival','Arrival');add('tick short-tick',COLORS.rewarded,'Rewarded lick','Reward');add('tick short-tick',COLORS.nonrewarded,'Non-rewarded','No reward');add('tick short-tick',COLORS.invalid,'Invalid lick','Invalid');
+          const kinds=['Correct','Error','Missed','Manual reward'].filter(kind=>(D.bouts||[]).some(bout=>bout.kind===kind));
+          if(kinds.length){const sep=document.createElement('span');sep.className='sep';box.appendChild(sep);kinds.forEach(kind=>add('swatch',(D.boutColors||{})[kind]||'#AEB8C4',kind+' bout',kind==='Manual reward'?'Manual':kind,'.35'));}
+        })();
         const REGION_COLORS=['#8B75C9','#48B8D0','#D17A5C','#54A986','#C08A45','#C45E86'];
         const neuralViews=[], spikeViews=[];
         const probeActivities=D.probeActivities||[];
@@ -742,7 +764,7 @@ def build_behavior_replay_html(payload, behavior_only=False, compact=False):
         function smoothedSpeed(index){let weighted=0,total=0;for(let offset=-2;offset<=2;offset++){const i=Math.max(0,Math.min(D.speed.length-1,index+offset)),weight=3-Math.abs(offset);weighted+=D.speed[i]*weight;total+=weight;}return weighted/total;}
         function drawSpeedTimeline(t){const {ctx,width:w,height:h}=canvasContext(speedTimeline,125),left=TIMELINE_LEFT,right=TIMELINE_RIGHT,top=8,bottom=22,plotW=w-left-right,plotH=h-top-bottom,{start,end}=timelineWindow(t),peak=Math.max(10,D.summary.peakSpeed*1.08);ctx.clearRect(0,0,w,h);ctx.strokeStyle='rgba(116,128,145,.15)';ctx.lineWidth=1;ctx.font='10px Inter, sans-serif';ctx.fillStyle='#8290A0';ctx.textAlign='right';for(let k=0;k<=2;k++){const y=top+plotH*k/2;ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(left+plotW,y);ctx.stroke();ctx.fillText((peak*(1-k/2)).toFixed(0),left-8,y+3);}const i0=Math.max(0,lowerBound(D.time,start)-1),i1=Math.min(D.time.length-1,lowerBound(D.time,end)+1),points=[];for(let i=i0;i<=i1;i++){const x=left+(D.time[i]-start)/(end-start)*plotW,y=top+plotH-smoothedSpeed(i)/peak*plotH;points.push([x,Math.max(top,Math.min(top+plotH,y))]);}if(points.length){const fill=ctx.createLinearGradient(0,top,0,top+plotH);fill.addColorStop(0,'rgba(72,184,208,.30)');fill.addColorStop(1,'rgba(72,184,208,.02)');ctx.beginPath();ctx.moveTo(points[0][0],top+plotH);for(const p of points)ctx.lineTo(p[0],p[1]);ctx.lineTo(points.at(-1)[0],top+plotH);ctx.closePath();ctx.fillStyle=fill;ctx.fill();ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.strokeStyle=COLORS.arrival;ctx.lineWidth=2.2;ctx.stroke();}drawCursor(ctx,t,start,end,left,plotW,top,plotH);drawTimeLabels(ctx,start,end,left,plotW,h);}
         function visibleEvents(events,start,end,objectTimes=false){return events.filter(item=>{const value=objectTimes?item.t:item;return value>=start&&value<=end;});}
-        function drawEventTimeline(t){const {ctx,width:w,height:h}=canvasContext(eventTimeline,135),left=TIMELINE_LEFT,right=TIMELINE_RIGHT,top=4,bottom=19,plotW=w-left-right,plotH=h-top-bottom,{start,end}=timelineWindow(t),events=[['Invalid lick',D.invalidLicks,COLORS.invalid,false],['Non-rewarded',D.nonrewardedLicks,COLORS.nonrewarded,false],['Rewarded lick',D.rewardedLicks,COLORS.rewarded,false],['Arrival (site entry)',D.arrivals,COLORS.arrival,true]];ctx.clearRect(0,0,w,h);ctx.fillStyle='rgba(116,128,145,.065)';rounded(ctx,left,top,plotW,plotH,4).fill();const boutColors=D.boutColors||{};for(const bout of (D.bouts||[])){if(bout.e<start||bout.s>end)continue;const x0=left+(Math.max(bout.s,start)-start)/(end-start)*plotW,x1=left+(Math.min(bout.e,end)-start)/(end-start)*plotW;ctx.globalAlpha=.16;ctx.fillStyle=boutColors[bout.kind]||'#AEB8C4';ctx.fillRect(x0,top,Math.max(1,x1-x0),plotH);ctx.globalAlpha=1;}const legendStep=Math.min(13,plotH/events.length);ctx.font='700 9px Inter, sans-serif';ctx.textAlign='right';[...events].reverse().forEach((event,index)=>{const y=top+plotH/2+(index-(events.length-1)/2)*legendStep;ctx.fillStyle=event[2];ctx.fillText(event[0],left-20,y+3);ctx.fillRect(left-15,y-3,6,6);});for(const event of events){const isArrival=event[3],y0=isArrival?top+1:top+plotH*.3,y1=top+plotH-1;ctx.strokeStyle=event[2];ctx.lineWidth=isArrival?2.5:2;for(const item of visibleEvents(event[1],start,end,isArrival)){const value=isArrival?item.t:item,x=left+(value-start)/(end-start)*plotW;ctx.beginPath();ctx.moveTo(x,y0);ctx.lineTo(x,y1);ctx.stroke();}}drawCursor(ctx,t,start,end,left,plotW,top,plotH);drawTimeLabels(ctx,start,end,left,plotW,h);}
+        function drawEventTimeline(t){const {ctx,width:w,height:h}=canvasContext(eventTimeline,135),left=TIMELINE_LEFT,right=TIMELINE_RIGHT,top=6,bottom=22,plotW=w-left-right,plotH=h-top-bottom,{start,end}=timelineWindow(t),toX=v=>left+(v-start)/(end-start)*plotW,licks=[[D.invalidLicks,COLORS.invalid],[D.nonrewardedLicks,COLORS.nonrewarded],[D.rewardedLicks,COLORS.rewarded]];ctx.clearRect(0,0,w,h);ctx.save();rounded(ctx,left,top,plotW,plotH,6);ctx.clip();ctx.fillStyle='#F4F6F9';ctx.fillRect(left,top,plotW,plotH);const boutColors=D.boutColors||{};for(const bout of (D.bouts||[])){if(bout.e<start||bout.s>end)continue;const x0=toX(Math.max(bout.s,start)),x1=toX(Math.min(bout.e,end)),color=boutColors[bout.kind]||'#AEB8C4';ctx.globalAlpha=.14;ctx.fillStyle=color;ctx.fillRect(x0,top,Math.max(1,x1-x0),plotH);ctx.globalAlpha=.9;ctx.fillRect(x0,top+plotH-3,Math.max(1,x1-x0),3);}ctx.globalAlpha=1;ctx.lineCap='round';const lickTop=top+plotH*.42,lickBottom=top+plotH-8;for(const [values,color] of licks){ctx.strokeStyle=color;ctx.lineWidth=2;ctx.beginPath();for(const v of visibleEvents(values,start,end,false)){const x=toX(v);ctx.moveTo(x,lickTop);ctx.lineTo(x,lickBottom);}ctx.stroke();}for(const item of visibleEvents(D.arrivals,start,end,true)){const x=toX(item.t);ctx.strokeStyle=COLORS.arrival;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,top+9);ctx.lineTo(x,top+plotH-8);ctx.stroke();ctx.fillStyle=COLORS.arrival;ctx.beginPath();ctx.arc(x,top+7,3.2,0,Math.PI*2);ctx.fill();}ctx.restore();drawCursor(ctx,t,start,end,left,plotW,top,plotH);drawTimeLabels(ctx,start,end,left,plotW,h);}
         function drawNeuralTimeline(t){
           neuralViews.forEach(({canvas,activity})=>{
             const {ctx,width:w,height:h}=canvasContext(canvas,145),left=replayShell.classList.contains('compact')?54:TIMELINE_LEFT,right=TIMELINE_RIGHT,top=7,bottom=21,plotW=w-left-right,plotH=h-top-bottom,{start,end}=timelineWindow(t);
