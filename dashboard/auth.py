@@ -5,12 +5,10 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
-import os
 import secrets
 from dataclasses import dataclass
 from pathlib import Path
 
-import streamlit as st
 
 
 AUTH_VERSION = 1
@@ -97,89 +95,3 @@ def save_user(
         encoding="utf-8",
     )
     temporary.replace(path)
-
-
-def logout() -> None:
-    for key in ("authenticated_user", "auth_failures", "auth_error"):
-        st.session_state.pop(key, None)
-
-
-def require_authentication() -> AuthenticatedUser:
-    """Stop the current Streamlit run until local credentials are verified."""
-    # Used only by the separate localhost-only development launcher. Never set
-    # this variable on the public Streamlit service.
-    if os.getenv("APP_AUTH_BYPASS") == "1" or _is_local_dev_request():
-        return AuthenticatedUser("local-dev", "admin")
-
-    current = st.session_state.get("authenticated_user")
-    if isinstance(current, dict) and current.get("username") and current.get("role"):
-        return AuthenticatedUser(current["username"], current["role"])
-
-    st.html(
-        """
-        <style>
-        .st-key-login_shell {
-            width: min(420px, calc(100vw - 32px));
-            max-width: 420px;
-            margin: 12vh auto 0 auto;
-        }
-        .st-key-login_shell [data-testid="stForm"] {
-            width: 100%;
-        }
-        </style>
-        """
-    )
-    with st.container(key="login_shell"):
-        st.markdown("## Connexion")
-        if not USERS_FILE.is_file():
-            st.error("Aucun compte n'est configuré. Exécutez `python scripts/manage-users.py`. ")
-            st.stop()
-
-        failures = int(st.session_state.get("auth_failures", 0))
-        if failures >= 5:
-            st.error("Trop de tentatives incorrectes. Fermez cet onglet et réessayez plus tard.")
-            st.stop()
-
-        with st.form("login_form", clear_on_submit=False):
-            username = st.text_input("Utilisateur", autocomplete="username")
-            password = st.text_input(
-                "Mot de passe", type="password", autocomplete="current-password"
-            )
-            submitted = st.form_submit_button("Se connecter", type="primary", width="stretch")
-        if st.session_state.pop("auth_error", False):
-            st.error("Identifiants incorrects.")
-        if submitted:
-            user = verify_credentials(username, password)
-            if user is None:
-                st.session_state["auth_failures"] = failures + 1
-                st.session_state["auth_error"] = True
-            else:
-                st.session_state["authenticated_user"] = {
-                    "username": user.username,
-                    "role": user.role,
-                }
-                st.session_state["auth_failures"] = 0
-            st.rerun()
-    st.stop()
-
-
-def _is_local_dev_request() -> bool:
-    """Recognize only the dedicated local development port, never the public app."""
-    try:
-        if int(st.get_option("server.port")) == 8512:
-            return True
-    except Exception:
-        pass
-    try:
-        host = str(st.context.headers.get("Host", "")).lower()
-    except Exception:
-        return False
-    return host in {"127.0.0.1:8512", "localhost:8512", "[::1]:8512"}
-
-
-def render_account_sidebar(user: AuthenticatedUser) -> None:
-    st.caption(f"Connecté : **{user.username}** · {user.role}")
-    if st.button("Se déconnecter", key="auth_logout", width="stretch"):
-        logout()
-        st.rerun()
-

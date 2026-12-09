@@ -1,12 +1,11 @@
 """Bounded, read-only inspection of SpikeGLX recordings (no full decompression)."""
-RAW_QC_VERSION = 6
 
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
 import plotly.graph_objects as go
 from scipy.signal import welch
-import streamlit as st
 
 
 def find_recordings(session_dir, probe):
@@ -48,14 +47,7 @@ def compute_maps(reader, windows=64, window_s=.25, include_rms=True):
                 duration=reader.ns / fs, window_s=n / fs, channels=channels)
 
 
-@st.cache_data(show_spinner=False, max_entries=8)
-def load_maps(path, signature, windows=64, include_rms=True):
-    import spikeglx
-    with spikeglx.Reader(path, sort=False) as reader:
-        return compute_maps(reader, windows=windows, include_rms=include_rms)
-
-
-@st.cache_data(show_spinner=False, max_entries=16)
+@lru_cache(maxsize=16)
 def load_saved_rms(folder, signature):
     folder = Path(folder)
     values = np.load(folder / '_iblqc_ephysTimeRmsAP.rms.npy', allow_pickle=False)
@@ -93,21 +85,3 @@ def heatmap(x, values, title, x_title, units, symmetric=False):
                          xaxis_title=x_title, yaxis_title='Acquisition channel',
                          paper_bgcolor='rgba(0,0,0,0)', font=dict(color='#263548'))
     return figure
-
-
-def render_raw_qc(session_dir, probe):
-    st.markdown('<div class="subplot-title">RMS over time</div>', unsafe_allow_html=True)
-    folder = Path(session_dir) / 'alf' / probe
-    files = [folder / f'_iblqc_ephysTimeRmsAP.{suffix}.npy' for suffix in ('rms', 'timestamps')]
-    if not all(p.exists() for p in files):
-        st.info('Saved RMS is not available for this probe.')
-        return
-    try:
-        signature = tuple((p.name, p.stat().st_size, p.stat().st_mtime_ns) for p in files)
-        times, values = load_saved_rms(str(folder), signature)
-        times, values = prepare_display_rms(times, values)
-        figure = heatmap(times, values, '', 'Time (s)', 'uV RMS')
-        figure.update_layout(title=dict(text=""), margin=dict(l=65, r=60, t=20, b=45))
-        st.plotly_chart(figure, width='stretch', config={'displayModeBar': False})
-    except (OSError, ValueError) as exc:
-        st.warning(f'Saved RMS could not be read: {exc}')

@@ -77,14 +77,15 @@ prefetch_recent_info = _alyx_info.prefetch_recent_info
 load_lab_session_timeline = _alyx_info.load_lab_session_timeline
 from dashboard.ui import dashboard_tabs, render_no_data, data_prefetcher
 from dashboard.agent_view import render_agent_view
-from dashboard.auth import require_authentication
+from dashboard.streamlit_views import require_authentication
 from dashboard import behavior as _behavior_overview
+from dashboard import streamlit_views as _streamlit_views
 if getattr(_behavior_overview, "OVERVIEW_UI_VERSION", 0) < 23:
     import importlib
     _behavior_overview = importlib.reload(_behavior_overview)
-render_behavior_overview = _behavior_overview.render_behavior_overview
-render_behavior_progression_preview = _behavior_overview.render_progression_preview
-render_behavior_session_info = _behavior_overview.render_session_info
+render_behavior_overview = _streamlit_views.render_behavior_overview
+render_behavior_progression_preview = _streamlit_views.render_progression_preview
+render_behavior_session_info = _streamlit_views.render_session_info
 
 from dashboard.plots import behavior as _app_functions
 if getattr(_app_functions, "MIN_TASK_CORRECT_BOUTS", None) != 100:
@@ -7814,11 +7815,8 @@ def render_ephys_view(mouse=None, inventory=None):
                             qc_selectivity, width="stretch", config={"displayModeBar": False}
                         )
 
-                from dashboard import ephys_qc as raw_qc_module
-                if getattr(raw_qc_module, "RAW_QC_VERSION", 0) < 6:
-                    import importlib
-                    raw_qc_module = importlib.reload(raw_qc_module)
-                raw_qc_module.render_raw_qc(selected_row["session_dir"], focus_probe)
+                from dashboard.streamlit_views import render_raw_qc
+                render_raw_qc(selected_row["session_dir"], focus_probe)
 
                 st.markdown('<div class="subplot-title">Probe profile</div>', unsafe_allow_html=True)
                 segments, profile_good, region_summary = prepare_profile(analysis["channels"], units)

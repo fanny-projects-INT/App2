@@ -4,7 +4,6 @@ import html
 import pandas as pd
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
-import streamlit as st
 from dashboard.plots.behavior import PROTOCOL_LABELS
 
 OVERVIEW_UI_VERSION = 23
@@ -75,11 +74,6 @@ def info_cards_markup(values):
         for label, value in values)
 
 
-def render_session_info(values):
-    st.html(STYLES)
-    st.html('<div class="behavior-overview-grid">'+info_cards_markup(values)+'</div>')
-
-
 def summary_markup(mouse_id, frame, additional_values=None):
     latest = recent_sessions(frame, 1)
     date = latest[0]['date'].strftime('%d %b %Y') if latest else '—'
@@ -138,12 +132,6 @@ def timeline_markup(sessions, end_date=None):
             'aria-label="Behavior sessions over the last 30 days, oldest to newest">'+''.join(nodes)+
             '</ol><div class="behavior-session-range"><span>'+start.strftime('%d %b')+
             '</span><span>'+end.strftime('%d %b')+'</span></div></div>')
-
-
-def render_behavior_overview(mouse_id, mouse_frame, additional_values=None):
-    st.html(STYLES)
-    st.html(summary_markup(mouse_id, mouse_frame, additional_values))
-    st.html(timeline_markup(recent_sessions(mouse_frame, limit=None)))
 
 
 def combined_failure_figure(plots):
@@ -263,11 +251,3 @@ def compact_progression_figure(plots):
         font={'family': 'Arial, sans-serif', 'size': 9, 'color': '#536277'},
     )
     return figure
-
-
-def render_progression_preview(plots):
-    st.plotly_chart(
-        compact_progression_figure(plots), width='stretch',
-        key='behavior_overview_progression',
-        config={'displayModeBar': False, 'displaylogo': False, 'scrollZoom': False},
-    )

@@ -131,14 +131,14 @@ FULL_HISTORY_START = "2015-01-01"
 
 class AlyxService:
     def mouse_session_metrics(self, mouse: str, session_id: str) -> dict:
-        from dashboard import alyx
+        from dashboard import alyx_store as alyx
         from dashboard.alyx_normalization import session_to_row
 
-        username, password = alyx._secret_credentials()
+        username, password = alyx.secret_credentials()
         if not username or not password:
             return {"available": False, "reason": "Alyx credentials are not configured."}
         try:
-            client = alyx._server_info_store(username, password).client
+            client = alyx.server_info_store(username, password).client
             detail = client.rest("sessions", "read", id=session_id, no_cache=True)
             if str(detail.get("subject") or "").casefold() != mouse.casefold():
                 return {"available": False, "reason": "Session does not belong to this mouse."}
@@ -161,13 +161,13 @@ class AlyxService:
             return {"available": False, "reason": f"Alyx connection failed: {error}"}
 
     def mouse_session_list(self, mouse: str) -> dict:
-        from dashboard import alyx
+        from dashboard import alyx_store as alyx
 
-        username, password = alyx._secret_credentials()
+        username, password = alyx.secret_credentials()
         if not username or not password:
             return {"available": False, "reason": "Alyx credentials are not configured."}
         try:
-            client = alyx._server_info_store(username, password).client
+            client = alyx.server_info_store(username, password).client
             summaries = client.rest("sessions", "list", lab=alyx.DEFAULT_LAB, subject=mouse, no_cache=True)
             rows = []
             for session in summaries:
@@ -186,15 +186,15 @@ class AlyxService:
             return {"available": False, "reason": f"Alyx connection failed: {error}"}
 
     def mouse_session_detail(self, mouse: str, session_id: str) -> dict:
-        from dashboard import alyx
+        from dashboard import alyx_store as alyx
         from dashboard.alyx_client import _poop_actions
         from dashboard.alyx_normalization import session_to_row
 
-        username, password = alyx._secret_credentials()
+        username, password = alyx.secret_credentials()
         if not username or not password:
             return {"available": False, "reason": "Alyx credentials are not configured."}
         try:
-            client = alyx._server_info_store(username, password).client
+            client = alyx.server_info_store(username, password).client
             detail = client.rest("sessions", "read", id=session_id, no_cache=True)
             if str(detail.get("subject") or "").casefold() != mouse.casefold():
                 return {"available": False, "reason": "Session does not belong to this mouse."}
@@ -218,22 +218,22 @@ class AlyxService:
 
     def invalidate_mouse_cache(self) -> None:
         """Drop per-mouse Alyx data so the next visit reads it again."""
-        from dashboard import alyx
+        from dashboard import alyx_store as alyx
 
-        username, password = alyx._secret_credentials()
+        username, password = alyx.secret_credentials()
         if not username or not password:
             return
-        store = alyx._server_info_store(username, password)
+        store = alyx.server_info_store(username, password)
         with store.lock:
             store.entries.clear()
 
     def lab_profiles(self) -> dict[str, dict]:
-        from dashboard import alyx
+        from dashboard import alyx_store as alyx
 
-        username, password = alyx._secret_credentials()
+        username, password = alyx.secret_credentials()
         if not username or not password:
             return {}
-        client = alyx._server_info_store(username, password).client
+        client = alyx.server_info_store(username, password).client
         subjects = client.rest("subjects", "list", lab=alyx.DEFAULT_LAB, no_cache=True)
         profiles = {}
         for subject in subjects:
@@ -250,13 +250,13 @@ class AlyxService:
         return profiles
 
     def mouse_tracking(self, mouse: str) -> dict:
-        from dashboard import alyx
+        from dashboard import alyx_store as alyx
 
-        username, password = alyx._secret_credentials()
+        username, password = alyx.secret_credentials()
         if not username or not password:
             return {"available": False, "reason": "Alyx credentials are not configured."}
         try:
-            client = alyx._server_info_store(username, password).client
+            client = alyx.server_info_store(username, password).client
             summaries = client.rest("sessions", "list", lab=alyx.DEFAULT_LAB, subject=mouse, no_cache=True)
             rows = [
                 {
@@ -267,19 +267,19 @@ class AlyxService:
                 }
                 for row in summaries
             ]
-            context = alyx._load_mouse_context(client, mouse)
+            context = alyx.load_mouse_context(client, mouse)
             return {"available": True, "tracking_figure": _tracking_figure(context, rows)}
         except Exception as error:
             return {"available": False, "reason": f"Alyx connection failed: {error}"}
 
     def mouse_profile(self, mouse: str) -> dict:
-        from dashboard import alyx
+        from dashboard import alyx_store as alyx
 
-        username, password = alyx._secret_credentials()
+        username, password = alyx.secret_credentials()
         if not username or not password:
             return {"available": False, "reason": "Alyx credentials are not configured."}
         try:
-            client = alyx._server_info_store(username, password).client
+            client = alyx.server_info_store(username, password).client
             subject = client.rest("subjects", "read", id=mouse, no_cache=True)
             summaries = client.rest("sessions", "list", lab=alyx.DEFAULT_LAB, subject=mouse, no_cache=True)
         except Exception as error:
@@ -297,15 +297,15 @@ class AlyxService:
         }
 
     def lab_category_counts(self, fresh: bool = False) -> dict[str, dict[str, int]] | None:
-        from dashboard.alyx import load_lab_session_category_counts
+        from dashboard.alyx_store import load_lab_session_category_counts
 
         if fresh:
-            from dashboard import alyx
+            from dashboard import alyx_store as alyx
             from dashboard.alyx_client import load_session_category_counts
-            username, password = alyx._secret_credentials()
+            username, password = alyx.secret_credentials()
             if not username or not password:
                 return None
-            return load_session_category_counts(alyx._server_info_store(username, password).client, alyx.DEFAULT_LAB)
+            return load_session_category_counts(alyx.server_info_store(username, password).client, alyx.DEFAULT_LAB)
 
         return load_lab_session_category_counts()
 
@@ -343,16 +343,16 @@ class AlyxService:
         The Home timeline offers day / week / month views and Mouse data starts at the
         mouse's first session, so every session is needed. Detail reads are cached per session.
         """
-        from dashboard.alyx import load_lab_session_timeline
+        from dashboard.alyx_store import load_lab_session_timeline
 
         if fresh:
-            from dashboard import alyx
+            from dashboard import alyx_store as alyx
             from dashboard.alyx_client import load_session_timeline
-            username, password = alyx._secret_credentials()
+            username, password = alyx.secret_credentials()
             if not username or not password:
                 return None
             today = pd.Timestamp.now(tz="Europe/Paris").date()
-            rows = load_session_timeline(alyx._server_info_store(username, password).client,
+            rows = load_session_timeline(alyx.server_info_store(username, password).client,
                                          alyx.DEFAULT_LAB, FULL_HISTORY_START, today.isoformat())
         else:
             rows = load_lab_session_timeline(first_day=FULL_HISTORY_START)
@@ -390,13 +390,13 @@ class AlyxService:
 
     def mouse_data(self, mouse: str) -> dict:
         # Import lazily: Streamlit secrets and ONE are only needed for Alyx tabs.
-        from dashboard import alyx
+        from dashboard import alyx_store as alyx
 
-        username, password = alyx._secret_credentials()
+        username, password = alyx.secret_credentials()
         if not username or not password:
             return {"available": False, "reason": "Alyx credentials are not configured."}
         try:
-            cached = alyx._server_info_store(username, password).get(
+            cached = alyx.server_info_store(username, password).get(
                 mouse, refresh=False
             )
         except Exception as error:

@@ -63,7 +63,7 @@ class BehaviorOverviewTests(unittest.TestCase):
     def test_overview_renders_from_local_metadata(self):
         app=AppTest.from_string('''
 import pandas as pd
-from dashboard.behavior import render_behavior_overview
+from dashboard.streamlit_views import render_behavior_overview
 today=pd.Timestamp.now().normalize()
 frame=pd.DataFrame({'Date':[today-pd.Timedelta(days=5),today], 'Version':[1,2], 'Protocol':[1,3]})
 render_behavior_overview('VF101',frame)
@@ -150,7 +150,7 @@ render_behavior_overview('VF101',frame)
 
     def test_compact_preview_renders_as_one_chart(self):
         app=AppTest.from_string('''
-from dashboard.behavior import render_progression_preview
+from dashboard.streamlit_views import render_progression_preview
 render_progression_preview({})
 ''').run()
         self.assertFalse(app.exception)
@@ -193,7 +193,7 @@ render_progression_preview({})
 
     def test_session_info_uses_the_same_compact_cards_as_overview(self):
         app=AppTest.from_string('''
-from dashboard.behavior import render_session_info
+from dashboard.streamlit_views import render_session_info
 render_session_info([('PROTOCOL','Task'),('PROBABILITIES','90/30'),('DURATION','10 min')])
 ''').run()
         self.assertFalse(app.exception)

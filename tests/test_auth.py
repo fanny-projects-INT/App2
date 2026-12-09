@@ -9,10 +9,10 @@ from dashboard.auth import (
     AuthenticatedUser,
     load_users,
     password_record,
-    require_authentication,
     save_user,
     verify_credentials,
 )
+from dashboard.streamlit_views import require_authentication
 
 
 class AuthenticationTests(unittest.TestCase):

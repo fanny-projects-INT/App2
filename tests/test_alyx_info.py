@@ -37,7 +37,7 @@ class AlyxInfoTests(unittest.TestCase):
         app = AppTest.from_string('from dashboard.alyx import render_info_view\nrender_info_view("VF101", __import__("pandas").DataFrame({"Mouse_ID":[f"VF{i}" for i in range(100,108)], "Date":["2026-01-01"]*8}))')
         client = Client()
         with patch("dashboard.alyx._secret_credentials", return_value=("user", "password")), \
-                patch("dashboard.alyx.connect", return_value=client):
+                patch("dashboard.alyx_store.connect", return_value=client):
             app.run()
             self.assertFalse(app.exception)
             calls = list(client.calls)
@@ -82,7 +82,7 @@ class AlyxInfoTests(unittest.TestCase):
     def test_secrets_login_uses_server_account_without_logout(self):
         app = AppTest.from_string('from dashboard.alyx import render_info_view\nrender_info_view("VF101", __import__("pandas").DataFrame({"Mouse_ID":[f"VF{i}" for i in range(100,108)], "Date":["2026-01-01"]*8}))')
         app.secrets["alyx"] = {"username": "configured-user", "password": "test-password"}
-        with patch("dashboard.alyx.connect", return_value=Client()) as connect:
+        with patch("dashboard.alyx_store.connect", return_value=Client()) as connect:
             app.run()
             self.assertFalse(app.exception)
             connect.assert_called_once_with("https://cazettes.iblcore.org", "configured-user", "test-password")
@@ -93,7 +93,7 @@ class AlyxInfoTests(unittest.TestCase):
         app = AppTest.from_string('from dashboard.alyx import render_info_view\nimport streamlit as st\nrender_info_view(st.session_state.get("mouse", "VF100"), __import__("pandas").DataFrame({"Mouse_ID":[f"VF{i}" for i in range(100,108)], "Date":["2026-01-01"]*8}))')
         client = Client()
         with patch("dashboard.alyx._secret_credentials", return_value=("user", "password")), \
-                patch("dashboard.alyx.connect", return_value=client) as connection:
+                patch("dashboard.alyx_store.connect", return_value=client) as connection:
             for i in range(8):
                 app.session_state["mouse"] = f"VF{100+i}"
                 app.run()
@@ -118,8 +118,8 @@ class AlyxInfoTests(unittest.TestCase):
         app = AppTest.from_string('from dashboard.alyx import render_info_view\nimport streamlit as st\nrender_info_view(st.session_state.get("mouse", "VF101"), __import__("pandas").DataFrame({"Mouse_ID":[f"VF{i}" for i in range(100,108)], "Date":["2026-01-01"]*8}))')
         client = Client()
         with patch("dashboard.alyx._secret_credentials", return_value=("user", "password")), \
-                patch("dashboard.alyx.connect", return_value=client) as connection, \
-                patch("dashboard.alyx.monotonic", return_value=0) as clock:
+                patch("dashboard.alyx_store.connect", return_value=client) as connection, \
+                patch("dashboard.alyx_store.monotonic", return_value=0) as clock:
             app.run()
             calls = len(client.calls)
             clock.return_value = 301
@@ -163,7 +163,7 @@ class AlyxInfoTests(unittest.TestCase):
     def test_server_account_reuses_cache_across_browser_sessions(self):
         from dashboard.alyx import _server_info_store
         client = Client()
-        with patch("dashboard.alyx.connect", return_value=client) as connection:
+        with patch("dashboard.alyx_store.connect", return_value=client) as connection:
             first = _server_info_store("server-user", "secret")
             first.set_recent(("VF101",))
             cached = first.get("VF101")
@@ -203,7 +203,7 @@ class AlyxInfoTests(unittest.TestCase):
         self.worker.submit.side_effect = None
         client = Client()
         app = AppTest.from_string('from dashboard.alyx import render_info_view\nimport pandas as pd\nrender_info_view("VF101", pd.DataFrame({"Mouse_ID":[f"VF{i}" for i in range(100,108)], "Date":["2026-01-01"]*8}))')
-        with patch("dashboard.alyx._secret_credentials", return_value=("user", "password")), patch("dashboard.alyx.connect", return_value=client):
+        with patch("dashboard.alyx._secret_credentials", return_value=("user", "password")), patch("dashboard.alyx_store.connect", return_value=client):
             app.run()
             self.assertFalse(app.exception)
             self.assertEqual(set(app.session_state["info_alyx_mouse_cache"]), {"VF101"})
@@ -234,7 +234,7 @@ class AlyxInfoTests(unittest.TestCase):
         app = AppTest.from_string('from dashboard.alyx import render_info_view\nimport streamlit as st\nrender_info_view(st.session_state.get("mouse", "VF101"), __import__("pandas").DataFrame({"Mouse_ID":[f"VF{i}" for i in range(100,108)], "Date":["2026-01-01"]*8}))')
         client = Client()
         with patch("dashboard.alyx._secret_credentials", return_value=("", "")), \
-                patch("dashboard.alyx.connect", return_value=client):
+                patch("dashboard.alyx_store.connect", return_value=client):
             app.run()
             self.assertFalse(app.exception)
             app.text_input[0].input("user")

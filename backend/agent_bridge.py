@@ -6,6 +6,7 @@ from functools import lru_cache
 import os
 from pathlib import Path
 import sys
+import tomllib
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -18,9 +19,8 @@ def _api_key() -> str | None:
     if key:
         return key
     try:
-        import streamlit as st
-        return st.secrets.get("OPENAI_API_KEY")
-    except Exception:
+        return tomllib.loads((ROOT / ".streamlit" / "secrets.toml").read_text(encoding="utf-8")).get("OPENAI_API_KEY")
+    except (OSError, tomllib.TOMLDecodeError):
         return None
 
 

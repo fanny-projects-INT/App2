@@ -1,19 +1,15 @@
-"""Mouse information from Alyx, isolated to the current Streamlit session."""
+"""Legacy Streamlit view of mouse information from Alyx (data access lives in alyx_store)."""
 
 import html
-from contextlib import nullcontext, contextmanager
+from contextlib import nullcontext
 import hashlib
-from threading import RLock, Condition
 import re  # Kept for compatibility with Streamlit sessions running the previous view.
-from time import monotonic
 
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from dashboard.alyx_client import (
-    DEFAULT_LAB, DEFAULT_URL, connect, load_raw_sessions, load_session_category_counts, load_session_timeline,
-)
+from dashboard.alyx_client import DEFAULT_URL
 from dashboard import alyx_normalization as _normalize
 if getattr(_normalize, "NORMALIZE_VERSION", 0) < 5:
     import importlib
@@ -21,13 +17,19 @@ if getattr(_normalize, "NORMALIZE_VERSION", 0) < 5:
 COLUMNS = _normalize.COLUMNS
 NORMALIZE_VERSION = _normalize.NORMALIZE_VERSION
 normalize_sessions = _normalize.normalize_sessions
-from dashboard.plots.behavior import count_licks
-from dashboard.behavior import render_session_info
+from dashboard import alyx_store as _store
+from dashboard.alyx_store import (
+    INFO_CACHE_VERSION,
+    InfoMouseCache,
+    _configured_info_store,
+    _upgrade_info_store,
+    load_lab_session_timeline,
+    server_info_store as _server_info_store,
+)
 from dashboard.ui import render_no_data, data_prefetcher, dashboard_tabs
 
 
 INFO_UI_VERSION = 29
-INFO_CACHE_VERSION = 10
 INFO_CACHE_MAX_MICE = 8
 
 
@@ -315,29 +317,6 @@ def _performance_row_info(row):
         f'<span class="alyx-row-icon">{ICONS["bouts"]}</span>'
         f'<div class="alyx-band-value alyx-performance-metrics">{metrics}</div></div>'
     )
-
-
-def _safe_list(client, endpoint, subject):
-    if endpoint not in client.rest_schemes.endpoints:
-        return []
-    try:
-        return client.rest(endpoint, "list", subject=str(subject), no_cache=True) or []
-    except Exception:
-        try:
-            return client.rest(endpoint, "list", nickname=str(subject), no_cache=True) or []
-        except Exception:
-            return []
-
-
-def _load_mouse_context(client, subject):
-    return {
-        "water_administrations": _safe_list(client, "water-administrations", subject),
-        "water_restrictions": _safe_list(client, "water-restriction", subject),
-        "surgeries": _safe_list(client, "surgeries", subject),
-        "insertions": _safe_list(client, "insertions", subject),
-        "chronic_insertions": _safe_list(client, "chronic-insertions", subject),
-        "weighings": _safe_list(client, "weighings", subject),
-    }
 
 
 def _record_id(value):
@@ -660,177 +639,9 @@ def _has_missing_session_dates(rows):
     return False
 
 
-class InfoMouseCache:
-    """Only the eight newest mice; older visits never enter this cache."""
-    def __init__(self, client):
-        self.client = client
-        self.entries = {}
-        self.pinned = ()
-        self.lock = RLock()
-        self.requests = Condition()
-        self.active_request = False
-        self.foreground_waiters = 0
-
-    def set_recent(self, mice):
-        with self.lock:
-            self.pinned = tuple(mice[:8])
-            self._trim()
-
-    def _trim(self):
-        older = [mouse for mouse in self.entries if mouse not in self.pinned]
-        for mouse in older:
-            self.entries.pop(mouse, None)
-
-    @contextmanager
-    def _request_slot(self, background):
-        # Serialize Alyx access, but let the selected mouse jump the preload queue.
-        with self.requests:
-            if not background:
-                self.foreground_waiters += 1
-            try:
-                self.requests.wait_for(lambda: not self.active_request and
-                                       (not background or not self.foreground_waiters))
-                self.active_request = True
-            finally:
-                if not background:
-                    self.foreground_waiters -= 1
-        try:
-            yield
-        finally:
-            with self.requests:
-                self.active_request = False
-                self.requests.notify_all()
-
-    def get(self, mouse, refresh=False, on_progress=None, _background=False):
-        mouse = str(mouse)
-        with self.lock:
-            cached = self.entries.get(mouse)
-            if (not refresh and cached is not None
-                    and cached.get("version") == INFO_CACHE_VERSION
-                    and cached.get("normalize_version") == NORMALIZE_VERSION):
-                return cached
-        with self._request_slot(_background):
-            cached = self.entries.get(mouse)
-            if (not refresh and cached is not None
-                    and cached.get("version") == INFO_CACHE_VERSION
-                    and cached.get("normalize_version") == NORMALIZE_VERSION):
-                return cached
-            cached = {
-                "mouse": mouse,
-                "version": INFO_CACHE_VERSION,
-                "normalize_version": NORMALIZE_VERSION,
-            }
-            if on_progress:
-                on_progress(f"Lecture du profil Alyx de {mouse}…")
-            try:
-                cached["subject"] = self.client.rest("subjects", "read", id=mouse, no_cache=True)
-            except Exception as error:
-                cached["subject"] = None
-                cached["subject_error"] = str(error)
-            if on_progress:
-                on_progress(f"Récupération des sessions de {mouse}…")
-            try:
-                cached["rows"] = normalize_sessions(load_raw_sessions(self.client, DEFAULT_LAB, subject=mouse))
-            except Exception as error:
-                cached["rows"] = None
-                cached["rows_error"] = str(error)
-            if on_progress:
-                on_progress(f"Récupération du suivi de {mouse}…")
-            cached["context"] = _load_mouse_context(self.client, mouse)
-            cached["loaded_at"] = monotonic()
-            with self.lock:
-                if cached["rows"] is not None and mouse in self.pinned:
-                    self.entries[mouse] = cached
-                    self._trim()
-            return cached
-
-    def warm(self, mice, on_progress=None):
-        for index, mouse in enumerate(mice, start=1):
-            with self.lock:
-                if mouse not in self.pinned:
-                    continue
-            if on_progress and mouse not in self.entries:
-                on_progress(f"Préchargement Alyx : {index}/{len(mice)} souris — {mouse}…")
-            self.get(mouse, _background=True)
-
-
-@st.cache_resource(show_spinner=False, max_entries=4)
-def _configured_info_store(url, username, credential_key, _password):
-    """Shared server account cache, explicitly authorized by the app owner."""
-    return InfoMouseCache(connect(url, username, _password))
-
-
-def _upgrade_info_store(store):
-    """Migrate cached instances after hot reload without reconnecting to Alyx."""
-    with store.lock:
-        if not hasattr(store, "requests"):
-            store.requests = Condition()
-            store.active_request = False
-            store.foreground_waiters = 0
-        for cached in store.entries.values():
-            # Empty results contain no normalized fields and remain valid across
-            # normalizer upgrades. Non-empty legacy rows are fetched again.
-            if cached.get("rows") == []:
-                cached["version"] = INFO_CACHE_VERSION
-                cached["normalize_version"] = NORMALIZE_VERSION
-        if type(store) is not InfoMouseCache:
-            store.__class__ = InfoMouseCache
-            store._trim()
-    return store
-
-
-def _server_info_store(username, password):
-    fingerprint = hashlib.sha256(password.encode("utf-8")).hexdigest()
-    return _upgrade_info_store(_configured_info_store(DEFAULT_URL, username, fingerprint, password))
-
-
-@st.cache_data(show_spinner=False, ttl=300, max_entries=4)
-def _cached_lab_session_timeline(url, lab, username, credential_key, _password, first_day=None):
-    """Cache the Alyx timeline (last 30 days by default), including Task recording metadata."""
-    store = _configured_info_store(url, username, credential_key, _password)
-    today = pd.Timestamp.now(tz="Europe/Paris").date()
-    if first_day is None:
-        first_day = (pd.Timestamp(today) - pd.Timedelta(days=29)).date().isoformat()
-    return load_session_timeline(store.client, lab, first_day, today.isoformat())
-
-
-def load_lab_session_timeline(first_day=None):
-    """Read the configured lab's Alyx session index, or None when unavailable."""
-    username, password = _secret_credentials()
-    if not username or not password:
-        return None
-    fingerprint = hashlib.sha256(password.encode("utf-8")).hexdigest()
-    try:
-        return _cached_lab_session_timeline(
-            DEFAULT_URL, DEFAULT_LAB, username, fingerprint, password, first_day
-        )
-    except Exception:
-        return None
-
-
-@st.cache_data(show_spinner=False, ttl=300, max_entries=4)
-def _cached_lab_session_category_counts(url, lab, username, credential_key, _password):
-    store = _configured_info_store(url, username, credential_key, _password)
-    return load_session_category_counts(store.client, lab)
-
-
-def load_lab_session_category_counts():
-    """Return all-history Alyx category totals per mouse."""
-    username, password = _secret_credentials()
-    if not username or not password:
-        return None
-    fingerprint = hashlib.sha256(password.encode("utf-8")).hexdigest()
-    try:
-        return _cached_lab_session_category_counts(
-            DEFAULT_URL, DEFAULT_LAB, username, fingerprint, password
-        )
-    except Exception:
-        return None
-
-
 def _authenticate(username, password, shared=False):
     try:
-        store = _server_info_store(username, password) if shared else InfoMouseCache(connect(DEFAULT_URL, username, password))
+        store = _server_info_store(username, password) if shared else InfoMouseCache(_store.connect(DEFAULT_URL, username, password))
         client = store.client
     except ImportError:
         st.session_state["info_alyx_error"] = "Install ONE-api and python-dotenv from requirements.txt to connect."
