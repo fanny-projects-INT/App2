@@ -87,7 +87,7 @@ render_behavior_progression_preview = _behavior_overview.render_progression_prev
 render_behavior_session_info = _behavior_overview.render_session_info
 
 from dashboard.plots import behavior as _app_functions
-if not hasattr(_app_functions, "MIN_TASK_CORRECT_BOUTS"):
+if getattr(_app_functions, "MIN_TASK_CORRECT_BOUTS", None) != 100:
     import importlib
     _app_functions = importlib.reload(_app_functions)
 from dashboard.plots.behavior import (
@@ -98,6 +98,7 @@ from dashboard.plots.behavior import (
     build_session_plot_rewards_vs_failures,
     compute_failures,
     count_valid_bouts,
+    count_licked_bouts,
     count_licks,
     count_reward_per_bout,
     extract_bout_timeline_data,
@@ -111,6 +112,7 @@ from dashboard.plots.behavior import (
     prepare_mouse_dataframe,
     prepare_session_arrays,
     valid_bout_mask_from_row,
+    licked_bout_mask_from_row,
 )
 
 
@@ -122,13 +124,12 @@ st.set_page_config(
 
 require_authentication()
 
-DEFAULT_BEHAVIOR_DB = Path(r"F:\full_db_all_rigs.feather")
-DEFAULT_EPHYS_ROOT = Path(r"F:\coregistration_db")
+BEHAVIOR_DB = Path(r"\\SynoINVIBE_Caze\INVIBE_team_Cazettes\data\database\full_db_all_rigs.feather")
+DEFAULT_EPHYS_ROOT = Path(r"\\SynoINVIBE_Caze\INVIBE_team_Cazettes\coregistration_db")
 DEFAULT_OPENFIELD_ROOT = Path(r"F:\Behavior")
 DEFAULT_BEHAVIOR_METRICS_DB = Path(r"F:\behavior_metrics.sqlite")
 DEFAULT_BOMBCELL_CONFIG = Path.home() / "Documents" / "ephys" / "pipeline" / "config.py"
 
-BEHAVIOR_DB = Path(os.getenv("APP_BEHAVIOR_DB", str(DEFAULT_BEHAVIOR_DB)))
 EPHYS_ROOT = Path(os.getenv("APP_EPHYS_ROOT", str(DEFAULT_EPHYS_ROOT)))
 OPENFIELD_ROOT = Path(os.getenv("APP_OPENFIELD_ROOT", str(DEFAULT_OPENFIELD_ROOT)))
 BEHAVIOR_METRICS_DB = Path(
@@ -1399,7 +1400,7 @@ def load_behavior_database(path: str, signature):
     if "Number of Valid Bouts" in dataframe.columns:
         dataframe["Valid Bouts"] = dataframe["Number of Valid Bouts"]
     elif "Valid Bouts" not in dataframe.columns:
-        dataframe["Valid Bouts"] = dataframe.apply(count_valid_bouts, axis=1)
+        dataframe["Valid Bouts"] = dataframe.apply(count_licked_bouts, axis=1)
 
     return dataframe
 
@@ -1422,7 +1423,7 @@ def load_info_behavior_metrics(path: str, signature, mouse_id: str):
     catalog = load_behavior_catalog(path, signature)
     indices = catalog.index[catalog["Mouse_ID"] == str(mouse_id)].to_numpy()
     columns = [
-        "Mouse_ID", "Date", "Version", "Number of Correct Bouts",
+        "Mouse_ID", "Date", "Version", "Number of Correct Bouts", "Number of Error Bouts",
         "Number of Rewarded Licks", "Number of Non Rewarded Licks",
     ]
     if not len(indices):
@@ -1434,8 +1435,12 @@ def load_info_behavior_metrics(path: str, signature, mouse_id: str):
     frame["Mouse_ID"] = frame["Mouse_ID"].astype(str)
     frame["Date"] = pd.to_datetime(frame["Date"], errors="coerce")
     frame["Version"] = frame["Version"].astype(str)
+    # Valid bout = at least one lick = correct + error bouts (2026-12-04).
+    frame["valid_bouts"] = (
+        pd.to_numeric(frame.pop("Number of Correct Bouts"), errors="coerce").fillna(0)
+        + pd.to_numeric(frame.pop("Number of Error Bouts"), errors="coerce").fillna(0)
+    ).astype(int)
     return frame.rename(columns={
-        "Number of Correct Bouts": "valid_bouts",
         "Number of Rewarded Licks": "rewarded_licks",
         "Number of Non Rewarded Licks": "unrewarded_licks",
     })
@@ -1476,7 +1481,7 @@ def prepare_cached_behavior_frame(frame):
     if "Number of Valid Bouts" in frame.columns:
         frame["Valid Bouts"] = frame["Number of Valid Bouts"]
     elif "Valid Bouts" not in frame.columns:
-        frame["Valid Bouts"] = frame.apply(count_valid_bouts, axis=1)
+        frame["Valid Bouts"] = frame.apply(count_licked_bouts, axis=1)
     return frame
 
 
@@ -1519,16 +1524,14 @@ def load_behavior_mouse(path: str, signature, mouse_id: str):
 def load_behavior_session_counts(path: str, signature):
     del signature
     columns = [
-        "Mouse_ID", "Date", "Version", "Correct Bouts", "Bout Start Times",
+        "Mouse_ID", "Date", "Version", "Correct Bouts", "Error Bouts", "Bout Start Times",
         "Onsite Acc Start Time", "Traveling Epochs",
     ]
     dataframe = pd.read_feather(path, columns=columns)
     dataframe["Mouse_ID"] = dataframe["Mouse_ID"].astype(str)
     dataframe["Date"] = pd.to_datetime(dataframe["Date"], errors="coerce").dt.strftime("%Y-%m-%d")
     dataframe["Version"] = dataframe["Version"].astype(str)
-    dataframe["valid_bouts"] = dataframe["Correct Bouts"].apply(
-        lambda values: int(np.asarray(values, dtype=bool).sum()) if values is not None else 0
-    )
+    dataframe["valid_bouts"] = dataframe.apply(count_licked_bouts, axis=1)
     dataframe["bout_start_times"] = dataframe["Bout Start Times"].apply(
         lambda values: np.asarray(values, dtype=float) if values is not None else np.array([])
     )
@@ -1602,14 +1605,12 @@ def load_behavior_lick_bouts(path: str, signature, mouse: str, date: str):
 @st.cache_data(show_spinner=False, max_entries=2)
 def load_behavior_video_index(path: str, signature):
     del signature
-    columns = ["Mouse_ID", "Date", "Version", "Session Dur", "Correct Bouts"]
+    columns = ["Mouse_ID", "Date", "Version", "Session Dur", "Correct Bouts", "Error Bouts"]
     dataframe = pd.read_feather(path, columns=columns)
     dataframe["Mouse_ID"] = dataframe["Mouse_ID"].astype(str)
     dataframe["Date"] = pd.to_datetime(dataframe["Date"], errors="coerce").dt.strftime("%Y-%m-%d")
     dataframe["Version"] = dataframe["Version"].astype(str)
-    dataframe["valid_bouts"] = dataframe["Correct Bouts"].apply(
-        lambda values: int(np.asarray(values, dtype=bool).sum()) if values is not None else 0
-    )
+    dataframe["valid_bouts"] = dataframe.apply(count_licked_bouts, axis=1)
     dataframe["_version_order"] = pd.to_numeric(dataframe["Version"], errors="coerce").fillna(-1)
     return (
         dataframe.dropna(subset=["Date"])
@@ -2300,7 +2301,7 @@ def build_behavior_replay_html(payload, behavior_only=False, compact=False):
         const toast = document.getElementById('eventToast');
         let currentTime = 0, previousTime = 0, playing = false, frameStamp = null;
         let toastUntil = 0, lickUntil = 0, lickColor = '#E56D78', direction = 1;
-        const TIMELINE_LEFT=112, TIMELINE_RIGHT=14;
+        const TIMELINE_LEFT=140, TIMELINE_RIGHT=14;
         scrubber.max = D.duration;
 
         const COLORS = { arrival:'#48B8D0', rewarded:'#54A986', nonrewarded:'#E7A85C', invalid:'#E56D78', switched:'#8B75C9' };
@@ -2340,11 +2341,11 @@ def build_behavior_replay_html(payload, behavior_only=False, compact=False):
           else if(replayShell.classList.contains('compact')) height=height===270?235:100;
           if(replayShell.classList.contains('compact')&&!replayShell.classList.contains('behavior-only')&&canvas.classList.contains('neural-timeline')) height=115;
           const width = Math.max(10, canvas.getBoundingClientRect().width);
-          const ratio = Math.min(window.devicePixelRatio || 1, 2);
+          const ratio = window.devicePixelRatio || 1;
           const wantedW = Math.round(width * ratio), wantedH = Math.round(height * ratio);
           if (canvas.width !== wantedW || canvas.height !== wantedH) { canvas.width = wantedW; canvas.height = wantedH; }
           const ctx = canvas.getContext('2d');
-          ctx.setTransform(ratio,0,0,ratio,0,0);
+          ctx.setTransform(wantedW / width,0,0,wantedH / height,0,0);
           return {ctx,width,height};
         }
         function rounded(ctx,x,y,w,h,r) {
@@ -2449,7 +2450,8 @@ def build_behavior_replay_html(payload, behavior_only=False, compact=False):
           const {ctx,width:w,height:h}=canvasContext(scene,270);
           const bg=ctx.createLinearGradient(0,0,w,h);bg.addColorStop(0,'#0C1624');bg.addColorStop(1,'#172538');ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);
           const margin=28,trackY=h*.50,trackH=104,trackW=w-2*margin,mouseX=w*.47,worldScale=Math.min(7.2,w/125),headX=mouseX+direction*35;
-          ctx.fillStyle='rgba(255,255,255,.025)';rounded(ctx,margin-8,trackY-trackH/2-13,trackW+16,trackH+26,42).fill();ctx.fillStyle='#26384B';rounded(ctx,margin,trackY-trackH/2,trackW,trackH,33).fill();
+          ctx.fillStyle='rgba(255,255,255,.025)';rounded(ctx,margin-8,trackY-trackH/2-13,trackW+16,trackH+26,22).fill();ctx.fillStyle='#26384B';rounded(ctx,margin,trackY-trackH/2,trackW,trackH,14).fill();
+          ctx.save();rounded(ctx,margin,trackY-trackH/2,trackW,trackH,14);ctx.clip();
           const period=D.positionMax-D.positionMin,worldX=p=>headX+(p-sample.worldPosition)*worldScale;
           ctx.strokeStyle='rgba(216,226,237,.13)';ctx.lineWidth=2;const markStart=Math.floor((sample.worldPosition-trackW/worldScale/2)/10)*10,markStop=sample.worldPosition+trackW/worldScale/2;for(let mark=markStart;mark<=markStop;mark+=10){const x=worldX(mark);if(x<margin||x>margin+trackW)continue;ctx.beginPath();ctx.moveTo(x,trackY+30);ctx.lineTo(x+direction*8,trackY+30);ctx.stroke();ctx.fillStyle='#718296';ctx.font='600 9px Inter, sans-serif';ctx.textAlign='center';ctx.fillText(Math.round(wrappedPosition(mark)),x,trackY+48);}
           ctx.strokeStyle='rgba(216,226,237,.14)';ctx.setLineDash([15,17]);ctx.beginPath();ctx.moveTo(margin+12,trackY);ctx.lineTo(margin+trackW-12,trackY);ctx.stroke();ctx.setLineDash([]);
@@ -2462,11 +2464,12 @@ def build_behavior_replay_html(payload, behavior_only=False, compact=False):
           const siteColors={solid:'#4A9FC7',active:'rgba(74,159,199,.34)',inactive:'rgba(74,159,199,.075)'};
           D.sitePositions.forEach((site,index)=>{const bounds=(D.siteBounds&&D.siteBounds[index])||[site-5,site+5],nearestLap=Math.round((sample.worldPosition-site)/period),colors=siteColors;for(let lap=nearestLap-1;lap<=nearestLap+1;lap++){const x1=worldX(bounds[0]+lap*period),x2=worldX(bounds[1]+lap*period),left=Math.min(x1,x2),right=Math.max(x1,x2),isActive=index===active,isLickPulse=lickNow&&index===lickSite;if(right<margin||left>margin+trackW)continue;const roadTop=trackY-trackH/2,roadBottom=trackY+trackH/2;ctx.fillStyle=isActive?colors.active:colors.inactive;ctx.fillRect(left,roadTop,right-left,roadBottom-roadTop);if(isLickPulse){ctx.save();ctx.globalAlpha=.38;ctx.shadowColor=currentLickColor;ctx.shadowBlur=10;ctx.fillStyle=currentLickColor;ctx.fillRect(left,roadTop,right-left,roadBottom-roadTop);ctx.restore();}ctx.strokeStyle=isLickPulse?currentLickColor:(isActive?colors.solid:'rgba(74,159,199,.20)');ctx.lineWidth=isLickPulse?3:(isActive?2.5:1);ctx.beginPath();ctx.moveTo(left,roadTop);ctx.lineTo(left,roadBottom);ctx.moveTo(right,roadTop);ctx.lineTo(right,roadBottom);ctx.stroke();ctx.fillStyle=isActive?colors.solid:'rgba(74,159,199,.42)';ctx.font='750 10px Inter, sans-serif';ctx.textAlign='center';ctx.fillText('SITE '+String.fromCharCode(65+index),(left+right)/2,roadTop-13);}});
           drawMouse(ctx,mouseX,trackY-5,sample.speed,t,false,currentLickColor);
+          ctx.restore();
           const progress=Math.max(0,Math.min(1,t/D.duration));ctx.fillStyle='rgba(255,255,255,.09)';rounded(ctx,margin,h-36,trackW,4,2).fill();ctx.fillStyle='#8B75C9';rounded(ctx,margin,h-36,trackW*progress,4,2).fill();
         }
         function timelineWindow(t){const size=Math.min(6,Math.max(D.duration,1e-6)),start=t-size*.375;return {start,end:start+size};}
-        function drawCursor(ctx,t,start,end,left,width,top,height){const x=left+(t-start)/(end-start)*width;ctx.strokeStyle='#223248';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,top-2);ctx.lineTo(x,top+height+2);ctx.stroke();ctx.fillStyle='#223248';ctx.beginPath();ctx.arc(x,top-2,3,0,Math.PI*2);ctx.fill();}
-        function drawTimeLabels(ctx,start,end,left,width,height){ctx.textAlign='center';ctx.fillStyle='#8290A0';ctx.font='10px Inter, sans-serif';for(let k=0;k<=3;k++){const value=start+(end-start)*k/3;if(value<0||value>D.duration)continue;const x=left+width*k/3;ctx.fillText(formatTime(value),x,height-7);}}
+        function drawCursor(ctx,t,start,end,left,width,top,height){const x=left+(t-start)/(end-start)*width;ctx.strokeStyle='#111111';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,top-2);ctx.lineTo(x,top+height+2);ctx.stroke();}
+        function drawTimeLabels(ctx,start,end,left,width,height){ctx.textAlign='center';ctx.fillStyle='#596A7C';ctx.font='11px Arial, sans-serif';for(let k=0;k<=3;k++){const value=start+(end-start)*k/3;if(value<0||value>D.duration)continue;const x=left+width*k/3;ctx.fillText(formatTime(value),x,height-7);}}
         function smoothedSpeed(index){let weighted=0,total=0;for(let offset=-2;offset<=2;offset++){const i=Math.max(0,Math.min(D.speed.length-1,index+offset)),weight=3-Math.abs(offset);weighted+=D.speed[i]*weight;total+=weight;}return weighted/total;}
         function drawSpeedTimeline(t){const {ctx,width:w,height:h}=canvasContext(speedTimeline,125),left=TIMELINE_LEFT,right=TIMELINE_RIGHT,top=8,bottom=22,plotW=w-left-right,plotH=h-top-bottom,{start,end}=timelineWindow(t),peak=Math.max(10,D.summary.peakSpeed*1.08);ctx.clearRect(0,0,w,h);ctx.strokeStyle='rgba(116,128,145,.15)';ctx.lineWidth=1;ctx.font='10px Inter, sans-serif';ctx.fillStyle='#8290A0';ctx.textAlign='right';for(let k=0;k<=2;k++){const y=top+plotH*k/2;ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(left+plotW,y);ctx.stroke();ctx.fillText((peak*(1-k/2)).toFixed(0),left-8,y+3);}const i0=Math.max(0,lowerBound(D.time,start)-1),i1=Math.min(D.time.length-1,lowerBound(D.time,end)+1),points=[];for(let i=i0;i<=i1;i++){const x=left+(D.time[i]-start)/(end-start)*plotW,y=top+plotH-smoothedSpeed(i)/peak*plotH;points.push([x,Math.max(top,Math.min(top+plotH,y))]);}if(points.length){const fill=ctx.createLinearGradient(0,top,0,top+plotH);fill.addColorStop(0,'rgba(72,184,208,.30)');fill.addColorStop(1,'rgba(72,184,208,.02)');ctx.beginPath();ctx.moveTo(points[0][0],top+plotH);for(const p of points)ctx.lineTo(p[0],p[1]);ctx.lineTo(points.at(-1)[0],top+plotH);ctx.closePath();ctx.fillStyle=fill;ctx.fill();ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.strokeStyle=COLORS.arrival;ctx.lineWidth=2.2;ctx.stroke();}drawCursor(ctx,t,start,end,left,plotW,top,plotH);drawTimeLabels(ctx,start,end,left,plotW,h);}
         function visibleEvents(events,start,end,objectTimes=false){return events.filter(item=>{const value=objectTimes?item.t:item;return value>=start&&value<=end;});}
@@ -2699,7 +2702,7 @@ BEHAVIOR_PLOT_COLORS = {
     "blue": "#278DBB", "violet": "#7654A8", "green": "#31956E",
     "orange": "#D18432", "rose": "#C94E6B", "gray": "#9AA8B6",
 }
-BEHAVIOR_PROTOCOL_COLORS = {1: "#C09B2F", 2: "#318FBB", 3: "#B95662", 4: "#80639A"}
+BEHAVIOR_PROTOCOL_COLORS = {1: "#F4D35E", 2: "#F59E0B", 3: "#CF725E", 4: "#7C3AED"}
 
 
 def _behavior_date_colors(count):
@@ -2736,7 +2739,7 @@ def _finish_behavior_plot(figure, height=390, margin=None, showlegend=False):
 
 def _valid_failure_values(row):
     values = np.asarray(compute_failures(row), dtype=float)
-    valid = valid_bout_mask_from_row(row, target_len=len(values))
+    valid = licked_bout_mask_from_row(row, target_len=len(values))
     values = values[valid]
     return values[np.isfinite(values) & (values > 0)]
 
@@ -2793,7 +2796,7 @@ def build_behavior_plot(path: str, signature, mouse_id: str, plot_name: str, ses
         custom = np.column_stack([dates, mouse_df["Protocol"].fillna(0).astype(int)])
         figure = go.Figure()
         if plot_name == "bout_count_rewards":
-            valid = mouse_df.apply(count_valid_bouts, axis=1)
+            valid = mouse_df.apply(count_licked_bouts, axis=1)
             rewarded = pd.to_numeric(mouse_df["Number of Rewarded Licks"], errors="coerce").fillna(0)
             figure.add_trace(go.Scatter(x=x, y=valid, mode="lines+markers", name="Valid bouts",
                 line={"color": NAVY, "width": 2.5}, marker={"size": 7}, customdata=custom,
@@ -2820,7 +2823,7 @@ def build_behavior_plot(path: str, signature, mouse_id: str, plot_name: str, ses
     if plot_name == "training_outcomes":
         x = mouse_df["SessionIndex"].to_numpy()
         custom = np.column_stack([dates, mouse_df["Protocol"].fillna(0).astype(int)])
-        valid = mouse_df.apply(count_valid_bouts, axis=1).to_numpy(dtype=float)
+        valid = mouse_df.apply(count_licked_bouts, axis=1).to_numpy(dtype=float)
         rewarded = pd.to_numeric(mouse_df["Number of Rewarded Licks"], errors="coerce").fillna(0).to_numpy(dtype=float)
         duration_minutes = pd.to_numeric(
             mouse_df.get("Session Dur"), errors="coerce"
@@ -2889,7 +2892,11 @@ def build_behavior_plot(path: str, signature, mouse_id: str, plot_name: str, ses
         return figure
 
     if plot_name == "histogram_kde_failures":
-        arrays = [_valid_failure_values(row) for _, row in mouse_df.iterrows()]
+        arrays = [
+            _valid_failure_values(row)
+            for _, row in mouse_df[(mouse_df["Protocol"] == 3) & (mouse_df["Proba_val"] == .30)].iterrows()
+            if count_valid_bouts(row) >= MIN_TASK_CORRECT_BOUTS
+        ]
         arrays = [values for values in arrays if len(values)]
         return _failure_distribution_figure(np.concatenate(arrays) if arrays else np.array([]))
 
@@ -2927,7 +2934,7 @@ def build_behavior_plot(path: str, signature, mouse_id: str, plot_name: str, ses
             failures = np.asarray(compute_failures(row), dtype=float)
             rewards = np.asarray(count_reward_per_bout(row), dtype=float)
             count = min(len(failures), len(rewards)); failures, rewards = failures[:count], rewards[:count]
-            keep = valid_bout_mask_from_row(row, target_len=count) & np.isfinite(failures) & np.isfinite(rewards) & (failures > 0) & (failures <= 30) & (rewards <= 7)
+            keep = licked_bout_mask_from_row(row, target_len=count) & np.isfinite(failures) & np.isfinite(rewards) & (failures > 0) & (failures <= 30) & (rewards <= 7)
             if keep.sum() < 2 or len(np.unique(rewards[keep])) < 2: continue
             model = LinearRegression().fit(rewards[keep, None], failures[keep])
             records.append((pd.Timestamp(row["Date"]), correct_bouts, float(model.coef_[0]), float(model.intercept_), float(failures[keep].mean())))
@@ -3013,48 +3020,32 @@ def build_behavior_session_plot(row, plot_name):
     if plot_name == "session_timeline":
         data = extract_bout_timeline_data(row)
         if data is None: return None
-        centers = data["t_start"] + data["duration"] / 2
-        figure = make_subplots(
-            rows=3, cols=1, shared_xaxes=True,
-            subplot_titles=("Rewarded", "Non-rewarded", "Manual reward"),
-            vertical_spacing=.13,
-        )
-        status_text = np.where(data["is_valid"], "Valid", "Invalid")
-        event_rows = [
-            (data["rewarded"], "#45A77C"),
-            (data["non_rewarded"], "#D99A48"),
-            (data["manual"], "#638FB5"),
-        ]
-        if len(centers) > 1:
-            positive_spacing = np.diff(np.sort(np.unique(centers)))
-            positive_spacing = positive_spacing[positive_spacing > 0]
-            bar_width = float(np.nanmedian(positive_spacing) * .28) if len(positive_spacing) else 1.0
-        else:
-            bar_width = max(1.0, float(data["duration"][0]) * .25) if len(centers) else 1.0
-        for row_index, (values, color) in enumerate(event_rows, start=1):
-            values = np.asarray(values, dtype=float)
-            values = np.nan_to_num(values, nan=0.0)
-            custom = np.column_stack((data["bout_id"], status_text))
-            figure.add_trace(go.Bar(
-                x=centers, y=values, width=bar_width,
-                marker={"color": color, "line": {"width": 0}, "cornerradius": 3},
-                customdata=custom, showlegend=False,
-                hovertemplate=(
-                    "Bout %{customdata[0]} · %{customdata[1]}<br>"
-                    "%{y:.0f} licks<extra></extra>"
-                ),
-            ), row=row_index, col=1)
-            figure.update_yaxes(rangemode="tozero", nticks=3, title=None, row=row_index, col=1)
-            figure.update_xaxes(showgrid=False, row=row_index, col=1)
-        figure.update_xaxes(title="Recording time (s)", row=3, col=1)
+        bout_starts = data["t_start"]
+        status = np.where(data["is_valid"], "Valid", "Invalid")
+        figure = go.Figure()
+        for label, values, color, symbol in (
+            ("Rewarded", data["rewarded"], "#45A77C", "circle"),
+            ("Non-rewarded", data["non_rewarded"], "#D99A48", "square"),
+            ("Manual reward", data["manual"], "#8CB8DF", "diamond"),
+        ):
+            counts = np.nan_to_num(np.asarray(values, dtype=float), nan=0.0)
+            visible = counts > 0
+            custom = np.column_stack((data["bout_id"][visible], status[visible]))
+            figure.add_trace(go.Scattergl(
+                x=bout_starts[visible], y=counts[visible], mode="markers", name=label,
+                marker={"color": color, "symbol": symbol, "size": 10 if label == "Manual reward" else 8,
+                        "opacity": 1 if label == "Manual reward" else .78,
+                        "line": {"color": "#F8FAFB", "width": 1 if label == "Manual reward" else 0}},
+                customdata=custom,
+                hovertemplate="Bout %{customdata[0]} | %{customdata[1]}<br>%{y:.0f} " + label.lower() + "<extra></extra>",
+            ))
+        figure.update_yaxes(title="Count per bout", rangemode="tozero", zeroline=False)
+        figure.update_xaxes(title="Recording time (s)", showgrid=False)
         figure = _finish_behavior_plot(
-            figure, height=350, showlegend=False,
-            margin={"l": 48, "r": 18, "t": 34, "b": 50},
+            figure, height=350, showlegend=True,
+            margin={"l": 54, "r": 18, "t": 36, "b": 50},
         )
-        figure.update_annotations(
-            font={"size": 11, "color": "#4B5563"},
-            x=0, xanchor="left",
-        )
+        figure.update_layout(legend={"orientation": "h", "y": 1.02, "x": 0, "xanchor": "left", "yanchor": "bottom"})
         return figure
     raise ValueError(f"Unknown plot: {plot_name}")
 
@@ -3583,23 +3574,28 @@ def load_probe_analysis(
     clock_a = float(alignment.get("a", 1.0))
     clock_b = float(alignment.get("b", 0.0))
 
-    spikes_path = casefold_path(probe_dir, "spikes.times.npy")
     spike_depths_path = casefold_path(probe_dir, "spikes.depths.npy")
-    spike_clusters_path = casefold_path(probe_dir, "spikes.clusters.npy")
+    spikepack_path = casefold_path(session_dir, "spikepack", f"{probe}.zarr")
+    if not spikepack_path.is_dir():
+        raise FileNotFoundError(f"Spikepack unavailable: {spikepack_path}")
+    from spikepack import read_zarr
+    packed_spikes = read_zarr(spikepack_path)
+    if "labels" not in packed_spikes:
+        raise ValueError(f"Spikepack has no cluster labels: {spikepack_path}")
     duration_s = np.nan
     activity_heatmap = None
     peri_bout = None
     regional_activity = None
-    if spikes_path.exists():
-        spike_times = np.load(spikes_path, mmap_mode="r")
+    if len(packed_spikes["times"]):
+        spike_times = packed_spikes["times"]
         if len(spike_times) > 1:
             start_s = float(spike_times[0])
             stop_s = float(spike_times[-1])
             duration_s = stop_s - start_s
             behavior_start_s = clock_a * start_s + clock_b
             behavior_stop_s = clock_a * stop_s + clock_b
-            if spike_clusters_path.exists():
-                spike_clusters = np.load(spike_clusters_path, mmap_mode="r")
+            if len(packed_spikes["labels"]):
+                spike_clusters = packed_spikes["labels"]
                 spike_count = min(len(spike_times), len(spike_clusters))
                 # Bound temporary allocations even for recordings with millions of spikes.
                 computed_spike_counts = np.zeros(len(units), dtype=float)
@@ -5430,8 +5426,8 @@ def home_session_pie(protocol_counts, ephys_count, openfield_count=0, show_legen
     task_total = int(protocol_counts.get(3, 0))
     flexifliping = int(protocol_counts.get(4, 0))
     slices = [
-        ("Training 1", training_1, "#D2A72C", "Training 1"),
-        ("Training 2", training_2, "#428CB3", "Training 2"),
+        ("Training 1", training_1, "#F4D35E", "Training 1"),
+        ("Training 2", training_2, "#F59E0B", "Training 2"),
         ("Task", task_total, "#CF725E", "Task"),
         ("Flexifliping", flexifliping, BEHAVIOR_PROTOCOL_COLORS[4], "Flexifliping"),
     ]
@@ -5487,8 +5483,8 @@ def home_session_pie(protocol_counts, ephys_count, openfield_count=0, show_legen
 
 def home_global_summary(mouse_count, openfield_count, ephys_count, protocol_counts):
     values = [
-        ("Training 1", int(protocol_counts.get(1, 0)), "#D2A72C"),
-        ("Training 2", int(protocol_counts.get(2, 0)), "#428CB3"),
+        ("Training 1", int(protocol_counts.get(1, 0)), "#F4D35E"),
+        ("Training 2", int(protocol_counts.get(2, 0)), "#F59E0B"),
         ("Task", int(protocol_counts.get(3, 0)), "#CF725E"),
         ("Flexifliping", int(protocol_counts.get(4, 0)), BEHAVIOR_PROTOCOL_COLORS[4]),
     ]
@@ -5516,7 +5512,7 @@ def home_global_timeline(events, end_date=None):
     lanes = [
         ("VFT", "#D2A72C"),
         ("Ephys", "#3B9372"),
-        ("Arena", "#80639A"),
+        ("Arena", "#428CB3"),
     ]
     grouped = {}
     today = pd.Timestamp.now(tz="Europe/Paris").date()
@@ -5659,7 +5655,7 @@ def behavior_session_info_values(row):
     """Identical session summaries for Behavior Sessions and Ephys Replay."""
     duration = pd.to_numeric(row.get("Session Dur"), errors="coerce")
     minutes = float(duration) / 60 if pd.notna(duration) else np.nan
-    valid = int(count_valid_bouts(row))
+    valid = int(count_licked_bouts(row))
     total = pd.to_numeric(row.get("Number of Bouts"), errors="coerce")
     total = int(total) if pd.notna(total) else 0
     rewarded = pd.to_numeric(row.get("Number of Rewarded Licks"), errors="coerce")
@@ -5671,7 +5667,7 @@ def behavior_session_info_values(row):
         ("PROBABILITIES", row.get("Probas", "-")),
         ("DURATION", f"{minutes:.1f} min" if np.isfinite(minutes) else "-"),
         ("VALID BOUTS", f"{valid} / {total}"),
-        ("SUCCESS RATE", f"{100 * correct / valid:.1f}%" if valid else "-"),
+        ("ERROR BOUT RATE", f"{100 * (1 - correct / valid):.1f}%" if valid else "-"),
         ("REWARDED LICKS / MIN", f"{rewarded / minutes:.2f}" if minutes > 0 else "-"),
     ]
 
@@ -5755,7 +5751,7 @@ AGENT_DOMAIN_KNOWLEDGE = {
             ),
         },
         "derived_metrics": {
-            "valid_bouts": "Count of True entries in Correct Bouts.",
+            "valid_bouts": "Bouts with at least one lick: True in Correct Bouts or Error Bouts.",
             "total_bouts": "Number of detected bouts before validity filtering.",
             "rewarded_licks": "Count of Times Rewarded Licks.",
             "non_rewarded_licks": "Count of Times Non Rewarded Licks.",
@@ -6029,7 +6025,7 @@ def chatbot_api_key():
 
 def chatbot_behavior_values(dataframe, metric):
     if metric == "valid_bouts":
-        return dataframe.apply(count_valid_bouts, axis=1)
+        return dataframe.apply(count_licked_bouts, axis=1)
     if metric == "total_bouts":
         column = "Number of Bouts"
         if column not in dataframe.columns:
@@ -6212,9 +6208,10 @@ def load_chatbot_ephys_units(mouse, date, probe, locations_path, session_path, s
     for column in CHATBOT_EPHYS_METRICS:
         if column not in units:
             units[column] = np.nan
-    spikes_path = casefold_path(probe_dir, "spikes.times.npy")
-    if units["firing_rate"].isna().all() and spikes_path.exists():
-        spike_times = np.load(spikes_path, mmap_mode="r")
+    spikepack_path = casefold_path(session_dir, "spikepack", f"{probe}.zarr")
+    if units["firing_rate"].isna().all() and spikepack_path.is_dir():
+        from spikepack import read_zarr
+        spike_times = read_zarr(spikepack_path)["times"]
         if len(spike_times) > 1:
             duration_s = float(spike_times[-1]) - float(spike_times[0])
             if duration_s > 0:
@@ -6760,7 +6757,7 @@ def execute_chatbot_tool(name, arguments):
             "protocol_label": PROTOCOL_LABELS.get(int(row["Protocol"]), "Unknown")
                 if pd.notna(row.get("Protocol")) else None,
             "probabilities": str(row.get("Probas", "")),
-            "valid_bouts": int(count_valid_bouts(row)),
+            "valid_bouts": int(count_licked_bouts(row)),
             "total_bouts": int(total_bouts) if pd.notna(total_bouts) else 0,
             "rewarded_licks": int(rewarded_licks) if pd.notna(rewarded_licks) else 0,
             "non_rewarded_licks": int(count_licks(row, "non_rewarded")),

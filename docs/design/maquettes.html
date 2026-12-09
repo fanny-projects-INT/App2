@@ -1,0 +1,493 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cazettes Lab mockups</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+:root {
+  --canvas: #f6f7f9; --surface: #ffffff; --subtle: #f1f3f5; --line: #e4e7eb; --line-strong: #d3d8de;
+  --ink: #16202b; --ink-2: #4a5663; --ink-3: #7b8691;
+  --accent: #1f5f8b; --accent-soft: #e8f0f6; --ok: #2f7d5b;
+  --c-t1: #d9a441; --c-t2: #e08a3c; --c-task: #c9624f; --c-flex: #7563c9; --c-nph: #4fa98d; --c-npr: #23715a; --c-arena: #4f86b8;
+  --r-sm: 6px; --r: 10px;
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px;
+  --f-xs: 11px; --f-sm: 12px; --f-md: 13px; --f-base: 14px; --f-lg: 18px; --f-xl: 24px;
+  font-family: Inter, system-ui, sans-serif; color: var(--ink); background: var(--canvas); -webkit-font-smoothing: antialiased;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-size: var(--f-base); line-height: 1.5; }
+button, input, textarea, select { font: inherit; color: inherit; }
+.num { font-variant-numeric: tabular-nums; }
+.muted { color: var(--ink-3); }
+
+.switcher { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: var(--s1); align-items: center; padding: var(--s2) var(--s4); background: #0f1720; color: #c9d2da; font-size: var(--f-sm); }
+.switcher strong { color: white; font-weight: 500; margin-right: var(--s3); }
+.switcher button { border: 0; background: transparent; color: #c9d2da; padding: 6px 10px; border-radius: var(--r-sm); cursor: pointer; }
+.switcher button.on { background: #243140; color: white; }
+.switcher .sep { width: 1px; height: 16px; background: #2c3a48; margin: 0 var(--s2); }
+
+.app { display: grid; grid-template-columns: 216px minmax(0, 1fr); min-height: calc(100vh - 40px); }
+.side { border-right: 1px solid var(--line); background: var(--surface); padding: var(--s5) var(--s4); display: flex; flex-direction: column; gap: var(--s6); position: sticky; top: 40px; height: calc(100vh - 40px); }
+.brand { display: flex; align-items: center; gap: var(--s3); padding: 0 var(--s2); }
+.brand-mark { width: 28px; height: 28px; border-radius: var(--r-sm); background: var(--ink); color: white; display: grid; place-items: center; font-weight: 600; font-size: var(--f-sm); }
+.brand b { display: block; font-size: var(--f-base); font-weight: 600; letter-spacing: -.01em; }
+.brand small { display: block; color: var(--ink-3); font-size: var(--f-xs); }
+.nav { display: grid; gap: 2px; }
+.nav a { display: flex; align-items: center; gap: var(--s3); padding: 8px var(--s2); border-radius: var(--r-sm); color: var(--ink-2); cursor: pointer; }
+.nav a:hover { background: var(--subtle); color: var(--ink); }
+.nav a.on { background: var(--accent-soft); color: var(--accent); font-weight: 500; }
+.nav svg { width: 18px; height: 18px; flex: none; }
+.side-foot { margin-top: auto; display: grid; gap: var(--s3); font-size: var(--f-sm); color: var(--ink-3); border-top: 1px solid var(--line); padding: var(--s4) var(--s2) 0; }
+.side-foot .row { display: flex; justify-content: space-between; align-items: center; gap: var(--s2); }
+.dot-ok { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); margin-right: 6px; }
+.link { color: var(--accent); cursor: pointer; background: none; border: 0; padding: 0; font-size: var(--f-sm); }
+
+.main { padding: var(--s6) var(--s7) var(--s7); max-width: 1280px; width: 100%; }
+.head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s4); margin-bottom: var(--s5); min-height: 56px; }
+.crumb { font-size: var(--f-sm); color: var(--ink-3); margin-bottom: var(--s1); }
+h1 { font-size: var(--f-xl); font-weight: 600; letter-spacing: -.02em; margin: 0; }
+h2 { font-size: var(--f-base); font-weight: 600; margin: 0; white-space: nowrap; }
+.btn { height: 34px; padding: 0 var(--s3); border: 1px solid var(--line-strong); background: var(--surface); border-radius: var(--r-sm); font-size: var(--f-md); cursor: pointer; display: inline-flex; align-items: center; gap: var(--s2); }
+.btn:hover { border-color: var(--ink-3); }
+.btn.primary { background: var(--ink); border-color: var(--ink); color: white; }
+.select { min-width: 140px; justify-content: space-between; }
+
+.tabs { display: flex; gap: var(--s5); border-bottom: 1px solid var(--line); margin-bottom: var(--s5); overflow-x: auto; scrollbar-width: none; }
+.tabs button { border: 0; background: none; padding: 0 0 var(--s3); font-size: var(--f-base); color: var(--ink-3); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
+.tabs button:hover { color: var(--ink); }
+.tabs button.on { color: var(--ink); border-color: var(--ink); font-weight: 500; }
+.panel { display: none; }
+.panel.on { display: block; }
+
+.facts { display: flex; flex-wrap: wrap; gap: 1px; border: 1px solid var(--line); border-radius: var(--r); background: var(--line); overflow: hidden; margin-bottom: var(--s5); }
+.facts > div { flex: 1 1 140px; padding: var(--s4) var(--s5); background: var(--surface); }
+.facts label { display: block; font-size: var(--f-sm); color: var(--ink-3); margin-bottom: 2px; }
+.facts b { font-weight: 500; }
+.facts.big b { font-size: 22px; font-weight: 600; letter-spacing: -.02em; }
+
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); margin-bottom: var(--s5); }
+.card-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--s2) var(--s5); padding: var(--s4) var(--s5); border-bottom: 1px solid var(--line); }
+.card-head small { color: var(--ink-3); font-size: var(--f-sm); }
+.card-body { padding: var(--s4) var(--s5); }
+.grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--s5); }
+.grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 var(--s5); }
+.split { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: var(--s5); align-items: start; }
+
+.counts { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s6); }
+.counts div { display: flex; align-items: baseline; gap: var(--s2); }
+.counts b { font-size: var(--f-lg); font-weight: 600; }
+.counts span { font-size: var(--f-sm); color: var(--ink-2); }
+.sw { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; }
+
+.heat { display: grid; grid-template-columns: 116px repeat(30, minmax(18px, 1fr)); gap: 3px; font-size: var(--f-xs); align-items: center; min-width: 760px; }
+.heat .lab { color: var(--ink-2); font-size: var(--f-sm); white-space: nowrap; }
+.heat .day { text-align: center; color: var(--ink-3); line-height: 1.2; }
+.heat .day.wk { color: #b0b8c0; }
+.heat .c { height: 22px; border-radius: 4px; background: var(--subtle); display: grid; place-items: center; font-size: var(--f-xs); font-weight: 500; }
+.scroll-x { overflow-x: auto; }
+
+table { width: 100%; border-collapse: collapse; font-size: var(--f-md); }
+th { text-align: left; font-weight: 500; color: var(--ink-3); font-size: var(--f-sm); padding: 10px var(--s4); border-bottom: 1px solid var(--line); background: #fbfcfd; white-space: nowrap; }
+td { padding: 10px var(--s4); border-bottom: 1px solid var(--line); white-space: nowrap; }
+th:first-child, td:first-child { padding-left: var(--s5); }
+th:last-child, td:last-child { padding-right: var(--s5); }
+tr:last-child td { border-bottom: 0; }
+tbody tr:hover { background: #fafbfc; cursor: pointer; }
+td.r, th.r { text-align: right; }
+td.zero { color: #c4cad1; }
+.mouse { font-weight: 500; }
+.heart { color: #c9624f; margin-left: 6px; font-size: var(--f-sm); }
+.tag { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 11px; font-size: var(--f-xs); font-weight: 500; background: var(--subtle); color: var(--ink-2); }
+.tag.np { background: #e3f1ec; color: #1b5a47; }
+.icon-btns { display: flex; gap: 2px; justify-content: flex-end; }
+.icon-btns button { width: 28px; height: 28px; border: 0; background: none; border-radius: var(--r-sm); color: var(--ink-3); cursor: pointer; display: grid; place-items: center; }
+.icon-btns button:hover { background: var(--subtle); color: var(--ink); }
+.icon-btns button[disabled] { opacity: .3; cursor: default; }
+.icon-btns svg { width: 16px; height: 16px; }
+
+.list { padding: var(--s2); display: grid; gap: 2px; max-height: 520px; overflow-y: auto; }
+.list button { text-align: left; border: 0; background: none; padding: 9px var(--s3); border-radius: var(--r-sm); cursor: pointer; display: flex; justify-content: space-between; gap: var(--s2); font-size: var(--f-md); }
+.list button:hover { background: var(--subtle); }
+.list button.on { background: var(--accent-soft); color: var(--accent); }
+.list button span { color: var(--ink-3); font-size: var(--f-sm); }
+.list button.stack { display: grid; gap: 2px; }
+
+.chart { height: 190px; }
+.chart.tall { height: 300px; }
+.chart svg { width: 100%; height: 100%; display: block; }
+.fig-title { font-size: var(--f-md); font-weight: 500; margin: 0 0 var(--s2); }
+.fig { padding: var(--s4) var(--s5); border-top: 1px solid var(--line); }
+.grid-2 .fig:nth-child(-n+2), .grid-3 .fig:nth-child(-n+3) { border-top: 0; }
+.media { height: 300px; border-radius: var(--r-sm); background: #eef1f4; border: 1px solid var(--line); display: grid; place-items: center; color: var(--ink-3); font-size: var(--f-sm); }
+.media.dark { background: #1b2530; border-color: #1b2530; color: #8b98a5; }
+.prose { font-size: var(--f-md); color: var(--ink-2); margin: 0; }
+
+.chat { display: grid; grid-template-rows: 1fr auto; min-height: 520px; margin-bottom: 0; }
+.msgs { padding: var(--s6) var(--s5); display: grid; place-items: center; color: var(--ink-3); font-size: var(--f-md); }
+.composer { border-top: 1px solid var(--line); padding: var(--s4) var(--s5); display: grid; gap: var(--s3); }
+.composer textarea { min-height: 72px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); padding: var(--s3); resize: vertical; }
+.composer .row { display: flex; justify-content: flex-end; gap: var(--s2); }
+
+.page { display: none; }
+.page.on { display: block; }
+.proposal { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: var(--s3); padding: var(--s4) var(--s5); border-top: 1px solid var(--line); }
+.proposal:first-of-type { border-top: 0; }
+.proposal .n { width: 24px; height: 24px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; font-size: var(--f-sm); font-weight: 600; }
+.proposal b { display: block; font-weight: 500; margin-bottom: 2px; }
+.proposal p { margin: 0; font-size: var(--f-md); color: var(--ink-2); }
+.badge { display: inline-block; font-size: var(--f-xs); padding: 2px 8px; border-radius: 10px; background: #fdf3e3; color: #8a5a12; margin-left: var(--s2); vertical-align: 1px; }
+</style>
+</head>
+<body>
+
+<div class="switcher">
+  <strong>Mockups</strong>
+  <button data-go="home" class="on">Home</button>
+  <button data-go="mouse">Mouse data</button>
+  <button data-go="rec">Recordings</button>
+  <button data-go="agent">Agent</button>
+  <span class="sep"></span>
+  <button data-go="system">Design system</button>
+  <button data-go="ideas">Proposals</button>
+</div>
+
+<div class="app">
+  <aside class="side">
+    <div class="brand"><div class="brand-mark">CZ</div><div><b>Cazettes Lab</b><small>INVIBE</small></div></div>
+    <nav class="nav">
+      <a data-go="home" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 11l8-7 8 7v9H4z"/></svg>Home</a>
+      <a data-go="mouse"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5 19V9M12 19V5M19 19v-7"/></svg>Mouse data</a>
+      <a data-go="rec"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 12h4l2-6 4 12 2-6h6"/></svg>Recordings</a>
+      <a data-go="agent"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 5h16v11H9l-5 4z"/></svg>Agent</a>
+    </nav>
+    <div class="side-foot">
+      <div class="row"><span><span class="dot-ok"></span>Data from 14:45</span><button class="link">Refresh</button></div>
+      <div class="row"><span>local-dev</span><button class="link">Sign out</button></div>
+    </div>
+  </aside>
+
+  <main class="main">
+
+    <!-- HOME -->
+    <section class="page on" id="home">
+      <div class="head"><div><div class="crumb">Cazettes Lab</div><h1>Home</h1></div></div>
+      <div class="facts big">
+        <div><label>Mice</label><b class="num">85</b></div>
+        <div><label>Total sessions</label><b class="num">2,364</b></div>
+        <div><label>Local DB last updated</label><b class="num">02/12/2026</b></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>Session history</h2></div>
+        <div class="card-body"><div class="counts" id="home-counts"></div></div>
+        <div class="card-body scroll-x" style="border-top:1px solid var(--line)"><div class="heat" id="home-heat"></div></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>Mice</h2><small>85 mice</small></div>
+        <div class="scroll-x"><table id="home-mice"></table></div>
+      </div>
+    </section>
+
+    <!-- MOUSE DATA -->
+    <section class="page" id="mouse">
+      <div class="head">
+        <div><div class="crumb">Mouse data</div><h1>VF097</h1></div>
+        <button class="btn select">VF097 <span>▾</span></button>
+      </div>
+      <div class="tabs">
+        <button class="on" data-panel="m-overview">Mouse overview</button>
+        <button data-panel="m-vft">VFT sessions</button>
+        <button data-panel="m-arena">Arena sessions</button>
+        <button data-panel="m-viewer">Session viewer</button>
+        <button data-panel="m-analysis">Behavior analysis</button>
+        <button data-panel="m-tracking">Tracking</button>
+      </div>
+
+      <div class="panel on" id="m-overview">
+        <div class="facts">
+          <div><label>Mouse</label><b>VF097</b></div>
+          <div><label>Sex</label><b>Male</b></div>
+          <div><label>Birth date</label><b class="num">2026-08-05</b></div>
+          <div><label>Latest session</label><b class="num">01 Dec 2026</b></div>
+          <div><label>Responsible user</label><b>lucie.jacques</b></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>Session history</h2></div>
+          <div class="card-body"><div class="counts" id="mouse-counts"></div></div>
+          <div class="card-body scroll-x" style="border-top:1px solid var(--line)"><div class="heat" id="mouse-heat"></div></div>
+        </div>
+      </div>
+
+      <div class="panel" id="m-vft">
+        <div class="card"><div class="scroll-x"><table id="vft"></table></div></div>
+      </div>
+
+      <div class="panel" id="m-arena">
+        <div class="card"><table>
+          <thead><tr><th>Date</th><th>Assay</th><th class="r">Duration</th><th>User</th></tr></thead>
+          <tbody>
+            <tr><td class="num">22/07/2026</td><td>SIT</td><td class="r num">0 min</td><td>carole.marchese</td></tr>
+            <tr><td class="num">21/07/2026</td><td>SDT</td><td class="r num">0 min</td><td>carole.marchese</td></tr>
+            <tr><td class="num">20/07/2026</td><td>OFT</td><td class="r num">0 min</td><td>carole.marchese</td></tr>
+            <tr><td class="num">18/06/2026</td><td>SIT</td><td class="r num">0 min</td><td>lucie.jacques</td></tr>
+            <tr><td class="num">17/06/2026</td><td>SDT</td><td class="r num">0 min</td><td>carole.marchese</td></tr>
+            <tr><td class="num">16/06/2026</td><td>OFT</td><td class="r num">0 min</td><td>carole.marchese</td></tr>
+          </tbody></table></div>
+      </div>
+
+      <div class="panel" id="m-viewer">
+        <div class="split">
+          <div class="card"><div class="card-head"><h2>Select a session</h2></div><div class="list" id="viewer-list"></div></div>
+          <div>
+            <div class="facts">
+              <div><label>Protocol</label><b>Task</b></div>
+              <div><label>Probabilities</label><b class="num">90/30</b></div>
+              <div><label>Duration</label><b class="num">58.2 min</b></div>
+              <div><label>Valid bouts</label><b class="num">412</b></div>
+              <div><label>Success rate</label><b class="num">71%</b></div>
+              <div><label>Rewarded licks / min</label><b class="num">22.6</b></div>
+            </div>
+            <div class="card"><div class="card-head"><h2>Replay</h2></div><div class="card-body"><div class="media">Video and position replay</div></div></div>
+            <div class="card grid-2">
+              <div class="fig"><p class="fig-title">Timeline</p><div class="chart" data-chart="steps"></div></div>
+              <div class="fig"><p class="fig-title">Rewards and failures</p><div class="chart" data-chart="bars"></div></div>
+            </div>
+            <div class="card"><div class="card-head"><h2>Electrophysiology</h2></div><div class="card-body"><div class="media dark">Probe activity</div></div></div>
+            <div class="card grid-2">
+              <div class="fig"><p class="fig-title">Neuropixel</p><p class="prose">probe00 · probe01</p></div>
+              <div class="fig"><p class="fig-title">Commentaires</p><p class="prose">Aucun commentaire pour cette session.</p></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel" id="m-analysis">
+        <div class="card grid-3">
+          <div class="fig"><p class="fig-title">Valid bouts</p><div class="chart" data-chart="line"></div></div>
+          <div class="fig"><p class="fig-title">Consecutive failure distribution</p><div class="chart" data-chart="bars"></div></div>
+          <div class="fig"><p class="fig-title">Mean consecutive failures</p><div class="chart" data-chart="down"></div></div>
+          <div class="fig"><p class="fig-title">Rewarded licks / min</p><div class="chart" data-chart="line"></div></div>
+          <div class="fig"><p class="fig-title">Rewards vs consecutive failures</p><div class="chart" data-chart="scatter"></div></div>
+          <div class="fig"><p class="fig-title">Linear slope</p><div class="chart" data-chart="down"></div></div>
+        </div>
+        <p class="muted" style="font-size:12px;margin:-12px 0 0">Earlier → Latest · ┄ All sessions</p>
+      </div>
+
+      <div class="panel" id="m-tracking">
+        <div class="card"><div class="card-head"><h2>Weight and water</h2><div class="counts" style="gap:16px"><span><span class="sw" style="background:var(--accent)"></span>Weight (g)</span><span><span class="sw" style="background:var(--c-nph)"></span>Water administered (mL)</span></div></div>
+          <div class="card-body"><div class="chart tall" data-chart="tracking"></div></div></div>
+        <div class="card"><div class="card-head"><h2>Events</h2><div class="counts" style="gap:16px"><span><span class="sw" style="background:var(--c-task)"></span>Surgery</span><span><span class="sw" style="background:var(--c-t1)"></span>Water restriction</span><span><span class="sw" style="background:var(--c-npr)"></span>Neuropixel insertion</span><span><span class="sw" style="background:var(--ink-3)"></span>Behavior session</span></div></div>
+          <div class="card-body"><div class="chart" style="height:90px" data-chart="events"></div></div></div>
+      </div>
+    </section>
+
+    <!-- RECORDINGS -->
+    <section class="page" id="rec">
+      <div class="head">
+        <div><div class="crumb">Recordings</div><h1>VF087</h1></div>
+        <button class="btn select">VF087 <span>▾</span></button>
+      </div>
+      <div class="tabs">
+        <button class="on" data-panel="r-select">Session selection</button>
+        <button data-panel="r-overview">Overview</button>
+        <button data-panel="r-histo">Histology</button>
+        <button data-panel="r-activity">Activity</button>
+        <button data-panel="r-qc">Quality control</button>
+      </div>
+
+      <div class="panel on" id="r-select">
+        <div class="split">
+          <div class="card"><div class="card-head"><h2>Sessions</h2><small>4</small></div>
+            <div class="list">
+              <button class="stack on"><b class="num">2026-07-17</b><span>probe00 + probe01 · 544 good units</span></button>
+              <button class="stack"><b class="num">2026-07-16</b><span>probe00 + probe01 · 398 good units</span></button>
+              <button class="stack"><b class="num">2026-07-15</b><span>probe00 + probe01</span></button>
+              <button class="stack"><b class="num">2026-07-11</b><span>probe00</span></button>
+            </div></div>
+          <div class="card"><div class="card-head"><h2>Probe trajectories</h2><small>3D atlas view</small></div><div class="card-body"><div class="media dark" style="height:440px">3D brain and probes</div></div></div>
+        </div>
+      </div>
+
+      <div class="panel" id="r-overview">
+        <div class="facts">
+          <div><label>Mouse</label><b>VF087</b></div><div><label>Session</label><b class="num">2026-07-17</b></div><div><label>Probe</label><b>probe00</b></div>
+          <div><label>Source</label><b>alf</b></div><div><label>Units</label><b class="num">812</b></div><div><label>Good units</label><b class="num">302</b></div><div><label>Duration</label><b class="num">58.4 min</b></div>
+        </div>
+        <div class="card"><div class="card-head"><h2>Ephys replay</h2></div><div class="card-body"><div class="media dark">Position and speed replay</div></div></div>
+        <div class="card grid-3">
+          <div class="fig"><p class="fig-title">Behavioral timeline</p><div class="chart" data-chart="steps"></div></div>
+          <div class="fig"><p class="fig-title">Rewards vs consecutive failures</p><div class="chart" data-chart="scatter"></div></div>
+          <div class="fig"><p class="fig-title">Failure distribution</p><div class="chart" data-chart="bars"></div></div>
+        </div>
+      </div>
+
+      <div class="panel" id="r-histo">
+        <div class="split">
+          <div class="card"><div class="card-head"><h2>Slices</h2></div><div class="list" id="slices"></div></div>
+          <div class="card"><div class="card-head"><h2>Histology</h2><small>Slice 12 / 40</small></div><div class="card-body"><div class="media dark" style="height:440px">Histology slice</div></div></div>
+        </div>
+      </div>
+
+      <div class="panel" id="r-activity">
+        <div class="card grid-2">
+          <div class="fig"><p class="fig-title">probe00 · Good-unit activity</p><div class="chart tall" data-chart="heatmap"></div></div>
+          <div class="fig"><p class="fig-title">probe00 · Arrival on site</p><div class="chart tall" data-chart="peri"></div></div>
+          <div class="fig"><p class="fig-title">probe01 · Good-unit activity</p><div class="chart tall" data-chart="heatmap"></div></div>
+          <div class="fig"><p class="fig-title">probe01 · Arrival on site</p><div class="chart tall" data-chart="peri"></div></div>
+        </div>
+      </div>
+
+      <div class="panel" id="r-qc">
+        <div class="card grid-2">
+          <div class="fig"><p class="fig-title">Bombcell classification</p><div class="chart" data-chart="bars"></div></div>
+          <div class="fig"><p class="fig-title">QC criterion selectivity</p><div class="chart" data-chart="hbars"></div></div>
+        </div>
+        <div class="card"><div class="card-head"><h2>Raw data QC</h2><small>AP band RMS (µV)</small></div><div class="card-body"><div class="chart tall" data-chart="heatmap"></div></div></div>
+      </div>
+    </section>
+
+    <!-- AGENT -->
+    <section class="page" id="agent">
+      <div class="head"><div><div class="crumb">Cazettes Lab</div><h1>Agent</h1></div></div>
+      <div class="card chat">
+        <div class="msgs">No messages yet</div>
+        <div class="composer">
+          <textarea placeholder="Message the agent about the laboratory data or repositories."></textarea>
+          <div class="row"><button class="btn">Clear</button><button class="btn primary">Send</button></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- DESIGN SYSTEM -->
+    <section class="page" id="system">
+      <div class="head"><div><div class="crumb">Reference</div><h1>Design system</h1></div></div>
+      <div class="card"><div class="card-head"><h2>Colors</h2><small>One accent, seven session categories, neutral grays</small></div>
+        <div class="card-body" id="palette" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px"></div></div>
+      <div class="card"><div class="card-head"><h2>Type scale</h2><small>Inter · 6 sizes · 3 weights</small></div>
+        <div class="card-body" style="display:grid;gap:10px">
+          <div style="font-size:24px;font-weight:600;letter-spacing:-.02em">Page title · 24</div>
+          <div style="font-size:18px;font-weight:600">Key figure · 18</div>
+          <div style="font-size:14px;font-weight:600">Card title · 14</div>
+          <div style="font-size:14px">Body · 14</div>
+          <div style="font-size:13px">Tables, figure titles · 13</div>
+          <div style="font-size:12px;color:var(--ink-3)">Labels, captions · 12</div>
+        </div></div>
+      <div class="card"><div class="card-head"><h2>Layout rules</h2></div>
+        <div class="card-body prose" style="display:grid;gap:8px">
+          <div>Every page: breadcrumb, title, mouse selector on the right, then tabs.</div>
+          <div>Content sits in white cards with a 1 px border and 10 px corners. No shadows.</div>
+          <div>Lists of sessions or mice are tables, never stacked cards.</div>
+          <div>Key facts (mouse, sex, dates…) use the same "facts" strip on every page.</div>
+          <div>Spacing uses one scale: 4, 8, 12, 16, 24, 32, 48 px.</div>
+          <div>Blue only marks interactive and selected elements. Bright colors are reserved for session categories.</div>
+        </div></div>
+      <div class="card"><div class="card-head"><h2>Shared components</h2></div>
+        <div class="card-body" style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">
+          <button class="btn primary">Primary action</button><button class="btn">Secondary action</button><button class="btn select">VF097 <span>▾</span></button>
+          <span class="tag">Neutral</span><span class="tag np">NP habituation</span><button class="link">Link</button>
+        </div></div>
+    </section>
+
+    <!-- PROPOSALS -->
+    <section class="page" id="ideas">
+      <div class="head"><div><div class="crumb">Not in the current app</div><h1>Proposals</h1></div></div>
+      <div class="card">
+        <div class="card-head"><h2>Optional additions</h2><small>The other screens show only what the app already has</small></div>
+        <div class="proposal"><span class="n">1</span><div><b>Previous / next mouse arrows</b><p>Two small buttons around the mouse selector to move through mice without opening the list.</p></div></div>
+        <div class="proposal"><span class="n">2</span><div><b>Last session column on Home</b><p>Show each mouse's latest session date in the mice table, so idle mice stand out.</p></div></div>
+        <div class="proposal"><span class="n">3</span><div><b>Stacked bar per mouse</b><p>A compact colored bar summarising the seven category counts, next to (or instead of) the numbers.</p></div></div>
+        <div class="proposal"><span class="n">4</span><div><b>Period selector for the timeline</b><p>Switch the 30-day session history between 30 days, 3 months and all time.</p></div></div>
+        <div class="proposal"><span class="n">5</span><div><b>Neuropixel recordings figure on Home</b><p>Add NP recordings and probe count to the top figures.</p></div></div>
+        <div class="proposal"><span class="n">6</span><div><b>Suggested questions in Agent</b><p>A few one-click starter questions above the message box.</p></div></div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<script>
+const cats = ['--c-t1','--c-t2','--c-task','--c-flex','--c-nph','--c-npr','--c-arena'];
+const catNames = ['1st training','2nd training','Task','Flexiflipping','NP habituation','NP recording','Arena'];
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+function counts(id, values, names) {
+  document.getElementById(id).innerHTML = values.map((v, i) => `<div><b class="num">${v.toLocaleString('en')}</b><span><span class="sw" style="background:var(${cats[names ? names[i] : i]})"></span>${names ? ['Training 1','Training 2','Task','Flexiflipping','NP recordings','NP habituation'][i] : catNames[i]}</span></div>`).join('');
+}
+counts('home-counts', [181, 1070, 855, 3, 119, 30, 106]);
+counts('mouse-counts', [2, 6, 14, 0, 0, 8], [0, 1, 2, 3, 5, 4]);
+
+const days = ['W4','T5','F6','S7','S8','M9','T10','W11','T12','F13','S14','S15','M16','T17','W18','T19','F20','S21','S22','M23','T24','W25','T26','F27','S28','S29','M30','T1','W2','T3'];
+function heat(id, rows) {
+  let html = '<div></div>' + days.map((d) => `<div class="day ${d[0] === 'S' ? 'wk' : ''}">${d[0]}<br>${d.slice(1)}</div>`).join('');
+  catNames.forEach((name, i) => {
+    html += `<div class="lab"><span class="sw" style="background:var(${cats[i]})"></span>${name}</div>`;
+    for (let d = 0; d < 30; d++) {
+      const v = (rows[i] || {})[d];
+      html += v ? `<div class="c" style="background:color-mix(in srgb, var(${cats[i]}) ${Math.min(30 + v * 14, 100)}%, white);color:${v > 2 ? 'white' : 'var(--ink)'}">${v}</div>` : '<div class="c"></div>';
+    }
+  });
+  document.getElementById(id).innerHTML = html;
+}
+heat('home-heat', [{}, {0:1,1:1,2:1,8:4,9:4,12:2,13:5,14:3,15:3,16:3,19:3,20:2,21:2,22:2,23:2,26:1,27:1,28:1,29:1},
+  {0:2,1:1,2:2,12:1,13:1,14:3,15:2,16:2,19:3,20:6,21:4,22:4,23:4,26:4,27:2,28:4,29:1}, {}, {1:1,13:2,14:1,16:2,20:2,23:3,27:2,28:2}, {0:1,1:1,2:1}, {}]);
+heat('mouse-heat', [{}, {8:1,9:1}, {12:1,13:2}, {}, {16:1,19:1,20:1,22:2,23:2,26:3,27:2,28:2}, {}, {}]);
+
+const mice = [['VF097',1,[2,6,2,0,8,0,4],0],['VF096',1,[2,19,0,0,0,0,4],0],['VF095',1,[1,5,9,0,1,0,4],0],['VF091',1,[2,23,19,0,0,0,4],0],['VF090',1,[2,12,28,0,0,0,4],0],
+  ['VF094',1,[2,12,7,0,0,0,4],0],['VF093',1,[2,40,1,0,0,0,4],0],['VF092',0,[2,11,13,1,2,6,4],1],['VF085',0,[2,57,11,0,0,0,3],0],['VF088',0,[2,33,15,0,0,0,3],0],['VF087',0,[2,18,6,1,9,6,6],1]];
+const icon = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">${d}</svg>`;
+document.getElementById('home-mice').innerHTML = `<thead><tr><th>Mouse</th>${catNames.map((n, i) => `<th class="r"><span class="sw" style="background:var(${cats[i]})"></span>${n}</th>`).join('')}<th></th></tr></thead><tbody>` +
+  mice.map(([m, fav, v, ephys]) => `<tr><td class="mouse">${m}${fav ? '<span class="heart">♥</span>' : ''}</td>${v.map((x) => `<td class="r num ${x ? '' : 'zero'}">${x}</td>`).join('')}
+  <td><div class="icon-btns"><button title="Open Mouse data">${icon('<path d="M5 19V9M12 19V5M19 19v-7"/>')}</button><button title="Open Recordings" ${ephys ? '' : 'disabled'}>${icon('<path d="M3 12h4l2-6 4 12 2-6h6"/>')}</button></div></td></tr>`).join('') + '</tbody>';
+
+const vft = [['01/12/2026','spontaneous_task','','NP habituation','15 min',0,0,0,0],['01/12/2026','Task','90/30','NP habituation','63.6 min',380,10.9,16.9,1074],['30/11/2026','spontaneous_task','','NP habituation','15.2 min',0,0,0,0],
+  ['30/11/2026','Task','90/30','NP habituation','60.1 min',283,7.2,13.2,792],['27/11/2026','spontaneous_task','','NP habituation','10.4 min',0,0,0,0],['27/11/2026','Task','90/30','NP habituation','40.3 min',208,9.7,15.9,643],
+  ['27/11/2026','Task','90/30','NP habituation','5.5 min',35,8.7,57,313],['26/11/2026','Task','90/30','NP habituation','33.8 min',360,10.9,29,980],['24/11/2026','Task','90/30','None','53.3 min',412,9.7,22.6,1202]];
+document.getElementById('vft').innerHTML = '<thead><tr><th>Date</th><th>Protocol</th><th>Type</th><th class="r">Duration</th><th class="r">Correct bouts</th><th class="r">Bouts / min</th><th class="r">Rew / min</th><th class="r">Total reward</th><th>Rig</th><th>User</th></tr></thead><tbody>' +
+  vft.map(([d, p, prob, t, dur, cb, bm, rm, tr]) => `<tr><td class="num">${d}</td><td>${p} <span class="muted">${prob}</span></td><td>${t === 'None' ? '<span class="muted">None</span>' : `<span class="tag np">${t}</span>`}</td><td class="r num">${dur}</td>
+  <td class="r num ${cb ? '' : 'zero'}">${cb}</td><td class="r num ${bm ? '' : 'zero'}">${bm}</td><td class="r num ${rm ? '' : 'zero'}">${rm}</td><td class="r num ${tr ? '' : 'zero'}">${tr} µL</td><td>Rig1</td><td>lucie.jacques</td></tr>`).join('') + '</tbody>';
+
+const sessions = [['2026-07-13','Task','v1',''],['2026-07-11','Flexifliping','v1','NP recording'],['2026-07-10','Task','v1','NP recording'],['2026-07-09','Task','v1',''],['2026-07-08','Task','v1','NP recording'],['2026-07-07','Task','v1',''],['2026-07-06','Task','v1',''],['2026-07-03','Task','v1',''],['2026-07-02','Task','v1',''],['2026-07-01','Task','v1',''],['2026-06-18','Training 2','v1',''],['2026-06-08','Training 2','v2','']];
+document.getElementById('viewer-list').innerHTML = sessions.map(([d, p, v, np], i) => `<button class="${i === 2 ? 'on' : ''}"><b class="num" style="font-weight:500">${d}</b><span>${p} · ${v}${np ? ' · NP' : ''}</span></button>`).join('');
+document.getElementById('slices').innerHTML = Array.from({ length: 12 }, (_, i) => `<button class="${i === 3 ? 'on' : ''}">Slice ${i + 9}<span>${(i * 0.25 + 1.5).toFixed(2)} mm</span></button>`).join('');
+
+function rnd(seed) { const x = Math.sin(seed) * 10000; return x - Math.floor(x); }
+const charts = {
+  line: (s) => { const n = 16, pts = Array.from({ length: n }, (_, i) => [20 + i * 360 / (n - 1), 160 - (i / n) * 110 - rnd(s + i) * 30]); return axes() + `<polyline points="${pts.map((p) => p.join(',')).join(' ')}" fill="none" stroke="var(--accent)" stroke-width="2"/>` + pts.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.5" fill="white" stroke="var(--accent)" stroke-width="1.5"/>`).join(''); },
+  down: (s) => { const n = 16, pts = Array.from({ length: n }, (_, i) => [20 + i * 360 / (n - 1), 50 + (i / n) * 90 + rnd(s + i) * 20]); return axes() + `<polyline points="${pts.map((p) => p.join(',')).join(' ')}" fill="none" stroke="var(--accent)" stroke-width="2"/><line x1="20" x2="380" y1="60" y2="150" stroke="var(--ink-3)" stroke-dasharray="4 4"/>`; },
+  bars: (s) => axes() + Array.from({ length: 12 }, (_, i) => { const h = 130 * Math.exp(-i / 3) * (0.8 + rnd(s + i) * 0.4); return `<rect x="${24 + i * 30}" y="${170 - h}" width="22" height="${h}" rx="2" fill="var(--accent)" opacity="${1 - i * 0.05}"/>`; }).join(''),
+  hbars: (s) => ['Amplitude','Presence ratio','RPV','Waveform','Drift','SNR'].map((l, i) => `<text x="0" y="${28 + i * 26}" font-size="11" fill="var(--ink-3)">${l}</text><rect x="100" y="${18 + i * 26}" width="${80 + rnd(s + i) * 200}" height="14" rx="2" fill="var(--accent)" opacity=".85"/>`).join(''),
+  scatter: (s) => axes() + Array.from({ length: 40 }, (_, i) => { const x = 30 + rnd(s + i) * 340, y = 160 - (x - 30) / 340 * 100 - rnd(s * 3 + i) * 40; return `<circle cx="${x}" cy="${y}" r="3" fill="var(--accent)" opacity=".55"/>`; }).join('') + '<line x1="30" x2="370" y1="150" y2="60" stroke="var(--c-task)" stroke-width="1.5"/>',
+  steps: (s) => axes() + catNames.slice(0, 4).map((_, r) => Array.from({ length: 10 }, (_, i) => rnd(s + r * 10 + i) > 0.5 ? `<rect x="${24 + i * 36 + rnd(i) * 10}" y="${30 + r * 34}" width="${10 + rnd(s + i) * 18}" height="18" rx="2" fill="var(${cats[r + 1]})"/>` : '').join('')).join(''),
+  heatmap: (s) => Array.from({ length: 18 }, (_, r) => Array.from({ length: 40 }, (_, c) => `<rect x="${c * 10}" y="${r * 10}" width="10" height="10" fill="var(--accent)" opacity="${(0.08 + rnd(s + r * 40 + c) * 0.9 * (c > 16 && c < 24 ? 1 : 0.5)).toFixed(2)}"/>`).join('')).join(''),
+  peri: (s) => axes() + '<line x1="200" x2="200" y1="10" y2="170" stroke="var(--ink-3)" stroke-dasharray="4 4"/>' + [0, 1, 2].map((k) => `<polyline points="${Array.from({ length: 40 }, (_, i) => `${20 + i * 9},${120 - k * 25 - Math.exp(-((i - 20) ** 2) / 18) * (40 + k * 10) - rnd(s + k * 40 + i) * 8}`).join(' ')}" fill="none" stroke="${['var(--accent)','var(--c-task)','var(--c-npr)'][k]}" stroke-width="1.6"/>`).join(''),
+  tracking: () => axes(260) + `<polyline points="${Array.from({ length: 60 }, (_, i) => `${20 + i * 6},${70 + Math.sin(i / 6) * 14 + (i > 30 ? 20 : 0)}`).join(' ')}" fill="none" stroke="var(--accent)" stroke-width="2"/>` + Array.from({ length: 30 }, (_, i) => `<rect x="${200 + i * 6}" y="${250 - 30 - rnd(i) * 30}" width="4" height="${30 + rnd(i) * 30}" fill="var(--c-nph)" opacity=".7"/>`).join(''),
+  events: () => [[60, '--c-task'], [120, '--c-t1'], [210, '--c-npr']].map(([x, c]) => `<rect x="${x}" y="20" width="8" height="40" rx="2" fill="var(${c})"/>`).join('') + Array.from({ length: 24 }, (_, i) => `<rect x="${140 + i * 10}" y="34" width="4" height="12" rx="1" fill="var(--ink-3)" opacity=".6"/>`).join(''),
+};
+function axes(h = 180) { return `<line x1="20" x2="380" y1="${h - 10}" y2="${h - 10}" stroke="var(--line)"/>` + [0.25, 0.5, 0.75].map((f) => `<line x1="20" x2="380" y1="${(h - 10) * f}" y2="${(h - 10) * f}" stroke="#f0f2f4"/>`).join(''); }
+document.querySelectorAll('[data-chart]').forEach((el, i) => {
+  const kind = el.dataset.chart, h = el.classList.contains('tall') ? 260 : kind === 'events' ? 80 : 180;
+  el.innerHTML = `<svg viewBox="0 0 400 ${h}" preserveAspectRatio="none">${charts[kind](i * 7 + 1)}</svg>`;
+});
+
+const palette = [['Ink','--ink'],['Secondary text','--ink-2'],['Muted text','--ink-3'],['Border','--line'],['Canvas','--canvas'],['Accent','--accent'],['Accent soft','--accent-soft'], ...catNames.map((n, i) => [n, cats[i]])];
+document.getElementById('palette').innerHTML = palette.map(([n, v]) => `<div style="display:flex;gap:10px;align-items:center;font-size:12px"><span style="width:32px;height:32px;border-radius:6px;border:1px solid var(--line);background:var(${v})"></span><div><div>${n}</div><div class="muted" style="font-family:'JetBrains Mono',monospace">${css(v)}</div></div></div>`).join('');
+
+const go = (id) => {
+  document.querySelectorAll('.page').forEach((p) => p.classList.toggle('on', p.id === id));
+  document.querySelectorAll('[data-go]').forEach((b) => b.classList.toggle('on', b.dataset.go === id));
+  window.scrollTo(0, 0);
+};
+document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => go(b.dataset.go)));
+document.querySelectorAll('.tabs').forEach((tabs) => tabs.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
+  tabs.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+  const page = tabs.closest('.page');
+  page.querySelectorAll('.panel').forEach((p) => p.classList.toggle('on', p.id === b.dataset.panel));
+})));
+document.querySelectorAll('.list').forEach((list) => list.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  list.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+}));
+</script>
+</body>
+</html>

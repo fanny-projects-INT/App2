@@ -69,9 +69,9 @@ def load_settings(path: str | Path | None = None) -> AppSettings:
     model = os.getenv("LAB_AGENT_MODEL") or data.get("model")
     configured_sources = data.get("data_sources", [])
     env_sources = [
-        {"name": "behavior", "kind": "feather", "path": os.getenv("APP_BEHAVIOR_DB", r"F:\full_db_all_rigs.feather")},
+        {"name": "behavior", "kind": "feather", "path": r"\\SynoINVIBE_Caze\INVIBE_team_Cazettes\data\database\full_db_all_rigs.feather"},
         {"name": "behavior_metrics", "kind": "sqlite", "path": os.getenv("APP_BEHAVIOR_METRICS_DB", r"F:\behavior_metrics.sqlite")},
-        {"name": "ephys", "kind": "directory", "path": os.getenv("APP_EPHYS_ROOT", r"F:\coregistration_db")},
+        {"name": "ephys", "kind": "directory", "path": os.getenv("APP_EPHYS_ROOT", r"\\SynoINVIBE_Caze\INVIBE_team_Cazettes\coregistration_db")},
         {"name": "openfield", "kind": "directory", "path": os.getenv("APP_OPENFIELD_ROOT", r"F:\Behavior")},
     ]
     sources = tuple(configured_sources or env_sources)

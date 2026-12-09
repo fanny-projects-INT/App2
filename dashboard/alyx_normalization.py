@@ -14,11 +14,20 @@ COLUMNS = [
     "mouse_id",
     "date",
     "protocol",
+    "task_protocol",
     "session_time",
     "experimentalist",
     "recording_type",
+    "recording_type_code",
     "training_type",
     "session_probabilities",
+    "block_probabilities",
+    "reward_probability",
+    "switch_probability",
+    "site_color",
+    "vr_type",
+    "corridor_gradient_enabled",
+    "blocks",
     "version",
     "correct_bouts",
     "valid_bouts",
@@ -38,6 +47,7 @@ COLUMNS = [
     "bout_rate_per_min",
     "session_comments",
     "rig_number",
+    "rig_number_canonical",
     "session_id",
 ]
 
@@ -66,6 +76,52 @@ RECORDING_TYPES = {
     "3": "Optogenetics",
     "3.0": "Optogenetics",
 }
+
+PROTOCOL_DISPLAY = {
+    "vf1": "1st training",
+    "1sttraining": "1st training",
+    "vf2": "2nd training",
+    "2ndtraining": "2nd training",
+    "vft": "Task",
+    "task": "Task",
+    "nph": "NPH",
+    "npr": "NPR",
+}
+
+TASK_PROTOCOLS = {
+    "vf1": "1stTraining", "1sttraining": "1stTraining",
+    "vf2": "2ndTraining", "2ndtraining": "2ndTraining",
+    "vft": "Task", "task": "Task", "nph": "Task",
+    "npr": "Flexiflipping", "taskflexiflipping": "Flexiflipping",
+    "spontaneoustask": "spontaneous_task",
+    "oft": "OFT", "sit": "SIT", "sdt": "SDT",
+}
+
+
+def _protocol_display(value):
+    rendered = str(value or "Unspecified").strip()
+    key = re.sub(r"[^a-z0-9]+", "", rendered.lower())
+    return PROTOCOL_DISPLAY.get(key, rendered)
+
+
+def _task_protocol(value):
+    rendered = str(value or "Unspecified").strip()
+    key = re.sub(r"[^a-z0-9]+", "", rendered.lower())
+    return TASK_PROTOCOLS.get(key, rendered)
+
+
+def _recording_code(value):
+    try:
+        code = int(float(value))
+    except (TypeError, ValueError):
+        return 0
+    return code if code in {0, 1, 2} else 0
+
+
+def _rig_canonical(value):
+    rendered = str(value or "").strip().lower()
+    match = re.search(r"(?:rig\s*)?([123])$", rendered)
+    return f"rig{match.group(1)}" if match else None
 
 
 def _dict(value):
@@ -132,12 +188,30 @@ def _probabilities(payload, metadata):
     switch_value = percentage(switch)
     if reward_value is not None and switch_value is not None:
         return f"{reward_value}/{switch_value}"
+    return _block_probabilities(payload, metadata)
+
+
+def _block_probabilities(payload, metadata):
     blocks = _dict(metadata.get("blocks"))
     rewards = blocks.get("reward_probabilities")
     switches = blocks.get("switch_probabilities")
     if rewards and switches:
-        return f"{rewards}/{switches}"
+        def percentage(value):
+            parsed = _number(value)
+            if parsed is None:
+                return "—"
+            parsed = parsed * 100 if abs(parsed) <= 1 else parsed
+            return str(int(round(parsed))) if float(parsed).is_integer() else f"{parsed:.1f}".rstrip("0").rstrip(".")
+        pairs = [f"{percentage(reward)}/{percentage(switch)}" for reward, switch in zip(rewards, switches)]
+        return " · ".join(pairs)
     return None
+
+
+def _probability_fields(payload, metadata):
+    reward = _first(metadata.get("reward_probability"), metadata.get("reward_proba"), payload.get("reward_probability"), payload.get("reward_proba"))
+    switch = _first(metadata.get("switch_probability"), metadata.get("switch_proba"), payload.get("switch_probability"), payload.get("switch_proba"))
+    site_color = _first(metadata.get("site_color"), metadata.get("site_colour"), payload.get("site_color"), payload.get("site_colour"))
+    return reward, switch, site_color
 
 
 def _poop_count(actions):
@@ -201,16 +275,20 @@ def session_to_row(raw: dict) -> dict:
         bout_rate = total_bouts / duration
 
     protocol = _first(raw.get("protocol"), raw.get("session_type"), "Unspecified")
+    task_protocol = _task_protocol(protocol)
     training_raw = metadata.get("training_type")
     training_type = _first(
         TRAINING_TYPES.get(str(training_raw).lower()), training_raw,
         TRAINING_TYPES.get(str(protocol).lower()),
     )
-    recording_type = _first(metadata.get("recording_type"), metadata.get("rec_type"))
-    if recording_type is not None:
-        recording_type = RECORDING_TYPES.get(str(recording_type), str(recording_type))
+    recording_type_raw = _first(metadata.get("recording_type"), metadata.get("rec_type"))
+    recording_type_code = _recording_code(recording_type_raw)
+    recording_type = RECORDING_TYPES.get(str(recording_type_code), "None")
+    reward_probability, switch_probability, site_color = _probability_fields(payload, metadata)
+    blocks = _dict(metadata.get("blocks"))
 
     rig = _first(metadata.get("rig_number"), raw.get("location"), payload.get("rig_number"))
+    rig_canonical = _rig_canonical(rig)
     experimenters = raw.get("experimentalists") or []
     if isinstance(experimenters, str):
         experimenters = [experimenters]
@@ -231,12 +309,21 @@ def session_to_row(raw: dict) -> dict:
     row = {
         "mouse_id": raw.get("mouse_id"),
         "date": start.date().isoformat() if start else None,
-        "protocol": protocol,
+        "protocol": _protocol_display(protocol),
+        "task_protocol": task_protocol,
         "session_time": start.time().replace(microsecond=0).isoformat() if start else None,
         "experimentalist": ", ".join(experimenters),
         "recording_type": recording_type,
+        "recording_type_code": recording_type_code,
         "training_type": training_type,
         "session_probabilities": _probabilities(payload, metadata),
+        "block_probabilities": _block_probabilities(payload, metadata),
+        "reward_probability": reward_probability,
+        "switch_probability": switch_probability,
+        "site_color": site_color,
+        "vr_type": metadata.get("vr_type"),
+        "corridor_gradient_enabled": metadata.get("corridor_gradient_enabled"),
+        "blocks": blocks or None,
         "version": _first(metadata.get("version"), raw.get("session_number")),
         "correct_bouts": correct_bouts,
         "valid_bouts": valid_bouts,
@@ -249,16 +336,17 @@ def session_to_row(raw: dict) -> dict:
         "unrewarded_licks": unrewarded_licks,
         "session_duration_min": duration,
         "reward_rate_per_min": _number(_first(payload.get("reward_rate"), metadata.get("reward_rate"))),
-        "poops_number": _poop_count(raw.get("poop_actions")),
-        "tube": _first(metadata.get("tube"), payload.get("tube")),
-        "headfix": _first(metadata.get("headfix"), payload.get("headfix")),
+        "poops_number": _first(metadata.get("poop_number"), payload.get("poop_number"), _poop_count(raw.get("poop_actions"))),
+        "tube": _first(metadata.get("tube_cooperation"), metadata.get("tube"), payload.get("tube_cooperation"), payload.get("tube")),
+        "headfix": _first(metadata.get("headfix_cooperation"), metadata.get("headfix"), payload.get("headfix_cooperation"), payload.get("headfix")),
         "comfort_on_treadmill": _first(
-            metadata.get("comfort_on_treadmill"), metadata.get("confort_on_treadmill"),
-            payload.get("comfort_on_treadmill"), payload.get("confort_on_treadmill"),
+            metadata.get("treadmill_comfort"), metadata.get("comfort_on_treadmill"), metadata.get("confort_on_treadmill"),
+            payload.get("treadmill_comfort"), payload.get("comfort_on_treadmill"), payload.get("confort_on_treadmill"),
         ),
         "bout_rate_per_min": bout_rate,
         "session_comments": raw.get("narrative") or "",
-        "rig_number": rig,
+        "rig_number": rig_canonical or rig,
+        "rig_number_canonical": rig_canonical,
         "session_id": raw.get("session_id"),
     }
     return {column: row.get(column) for column in COLUMNS}

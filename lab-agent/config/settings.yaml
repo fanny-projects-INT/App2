@@ -5,8 +5,8 @@ search_limit: 8
 repositories:
   - name: current-dashboard
     path: ..
-    include: ["*.py", "*.md", "*.toml", "*.yaml", "*.yml"]
-    exclude: [".git", ".venv", "__pycache__", "node_modules", ".lab-agent", ".streamlit", "lab-agent"]
+    include: ["*.py", "*.md", "*.toml", "*.yaml", "*.yml", "*.ts", "*.tsx", "*.css"]
+    exclude: [".git", ".venv", "__pycache__", "node_modules", ".lab-agent", ".lab-agent-claude", ".streamlit", "lab-agent", ".backup", ".cache", "dist"]
 nas:
   enabled: false
   roots: []

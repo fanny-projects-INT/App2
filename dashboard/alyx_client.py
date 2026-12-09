@@ -46,6 +46,24 @@ def _record_id(record: dict) -> str:
     return str(record.get("url", "")).rstrip("/").rsplit("/", 1)[-1]
 
 
+# Recording type per Alyx session id (2026-12-04). It never changes once recorded, so the
+# full-history timeline and category counts only read each session detail once per process.
+_RECORDING_TYPES: dict[str, object] = {}
+
+
+def _session_recording_type(client, summary):
+    key = _record_id(summary)
+    if key and key in _RECORDING_TYPES:
+        return _RECORDING_TYPES[key]
+    detail = client.rest("sessions", "read", id=key, no_cache=True)
+    payload = detail.get("json") or {}
+    metadata = payload.get("virtual_foraging") or {} if isinstance(payload, dict) else {}
+    value = (metadata.get("recording_type") or metadata.get("rec_type")) if isinstance(metadata, dict) else None
+    if key:
+        _RECORDING_TYPES[key] = value
+    return value
+
+
 def _day(value):
     if not value:
         return None
@@ -57,7 +75,8 @@ def _day(value):
 
 def load_session_timeline(client, lab: str, first_day: str, last_day: str) -> list[dict]:
     """Read recent lab sessions and the recording flag absent from list summaries."""
-    summaries = client.rest("sessions", "list", no_cache=True, lab=lab)
+    summaries = client.rest("sessions", "list", no_cache=True, lab=lab,
+                            date_range=f"{first_day},{last_day}")
     timeline = []
     detail_targets = []
     for summary in summaries:
@@ -82,11 +101,7 @@ def load_session_timeline(client, lab: str, first_day: str, last_day: str) -> li
 
     def recording_type(summary):
         try:
-            detail = client.rest("sessions", "read", id=_record_id(summary), no_cache=True)
-            payload = detail.get("json") or {}
-            metadata = payload.get("virtual_foraging") or {} if isinstance(payload, dict) else {}
-            if isinstance(metadata, dict):
-                return metadata.get("recording_type") or metadata.get("rec_type")
+            return _session_recording_type(client, summary)
         except Exception:
             # A failed detail read must not erase the session from the timeline.
             pass
@@ -98,6 +113,64 @@ def load_session_timeline(client, lab: str, first_day: str, last_day: str) -> li
             for (index, _), value in zip(detail_targets, types):
                 timeline[index]["recording_type"] = value
     return timeline
+
+
+def load_session_category_counts(client, lab: str) -> dict[str, dict[str, int]]:
+    """Count every lab session by Home category across the full Alyx history."""
+    summaries = client.rest("sessions", "list", no_cache=True, lab=lab)
+    counts: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+    detail_targets = []
+
+    def subject_name(summary):
+        subject = summary.get("subject")
+        if isinstance(subject, dict):
+            subject = subject.get("nickname") or subject.get("name") or subject.get("id")
+        return str(subject or "").strip()
+
+    def protocol_key(summary):
+        protocol = summary.get("task_protocol") or summary.get("type")
+        return "".join(character for character in str(protocol or "").upper() if character.isalnum())
+
+    direct = {
+        "VF1": "1st training", "1STTRAINING": "1st training",
+        "VF2": "2nd training", "2NDTRAINING": "2nd training",
+        "NPH": "NP habituation", "NPHABITUATION": "NP habituation",
+        "NPR": "NP recording", "NPRECORDING": "NP recording",
+        "OFT": "Arena", "SDT": "Arena", "SIT": "Arena", "LDT": "Arena",
+    }
+    for summary in summaries:
+        mouse = subject_name(summary)
+        key = protocol_key(summary)
+        if not mouse or not key:
+            continue
+        if key in direct:
+            counts[mouse][direct[key]] += 1
+        elif key in {"VFT", "TASK", "FLEXIFLIPPING", "FLEXIFLIPING"}:
+            detail_targets.append((mouse, key, summary))
+
+    def classify(target):
+        mouse, key, summary = target
+        recording_type = None
+        try:
+            recording_type = _session_recording_type(client, summary)
+        except Exception:
+            pass
+        recording_key = str(recording_type or "").strip()
+        if recording_key in {"1", "1.0"}:
+            category = "NP habituation"
+        elif recording_key in {"2", "2.0"}:
+            category = "NP recording"
+        elif key in {"FLEXIFLIPPING", "FLEXIFLIPING"}:
+            category = "Flexiflipping"
+        else:
+            category = "Task"
+        return mouse, category
+
+    if detail_targets:
+        with ThreadPoolExecutor(max_workers=min(6, len(detail_targets))) as pool:
+            for mouse, category in pool.map(classify, detail_targets):
+                counts[mouse][category] += 1
+    return {mouse: dict(values) for mouse, values in counts.items()}
 
 
 def _poop_actions(client, lab: str, subject: str | None = None) -> dict[tuple[str, str], list[dict]]:

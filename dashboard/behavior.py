@@ -8,7 +8,7 @@ import streamlit as st
 from dashboard.plots.behavior import PROTOCOL_LABELS
 
 OVERVIEW_UI_VERSION = 23
-PROTOCOL_COLORS = {1:"#D2A72C", 2:"#428CB3", 3:"#CF725E", 4:"#80639A"}
+PROTOCOL_COLORS = {1:"#F4D35E", 2:"#F59E0B", 3:"#CF725E", 4:"#7C3AED"}
 STYLES = """
 <style>
 .behavior-overview-grid {display:flex;flex-wrap:wrap;align-items:flex-start;gap:10px;margin:6px 0 24px;}

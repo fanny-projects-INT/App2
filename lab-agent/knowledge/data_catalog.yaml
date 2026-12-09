@@ -53,18 +53,24 @@ sources:
         conversion: Divide Session Dur by 60 for minutes.
         references: ["app.py:5403"]
       valid_bouts:
+        fields: [Correct Bouts, Error Bouts]
+        aliases: [valid bout, licked bout, bout with lick, error rate, error bout rate]
+        definition: A valid bout is a bout with at least one lick, i.e. Correct Bouts OR Error Bouts (boolean masks per bout). Missed bouts contain no lick; Manual Reward Bouts are excluded.
+        formula: valid = count(Correct Bouts | Error Bouts); error_rate = 1 - correct / valid (lab convention since 2026-12-04, shown as Error bout rate / Error rate in the dashboard).
+        references: ["dashboard/plots/behavior.py:licked_bout_mask_from_row", "dashboard/plots/behavior.py:count_licked_bouts", "backend/behavior_analysis_figure.py:session_valid_rates"]
+      correct_bouts:
         fields: [Correct Bouts, Number of Correct Bouts]
-        aliases: [valid bout, correct bout, success rate, bout success]
-        definition: Dashboard valid-bout counts are calculated by counting True entries in Correct Bouts.
-        note: Number of Valid Bouts or Number of Correct Bouts may also be stored. Check scalar values against the mask when they disagree; different display paths may use stored scalar columns.
-        references: ["app.py:5495", "dashboard/plots/behavior.py:937"]
+        aliases: [correct bout, success, bout success]
+        definition: Number of True entries in Correct Bouts. Consecutive-failure analyses use Correct Bouts only and keep Task sessions with at least MIN_TASK_CORRECT_BOUTS = 50 correct bouts.
+        note: The helper count_valid_bouts in dashboard/plots/behavior.py keeps its historical name but counts CORRECT bouts; count_licked_bouts counts valid bouts.
       bout_outcomes:
         fields: [Correct Bouts, Error Bouts, Missed Bouts, Manual Reward Bouts, Number of Bouts]
         aliases: [bout outcome, total bouts, success, failure, miss]
         definitions:
           total_bouts: Number of detected bouts before validity filtering, commonly Number of Bouts.
-          displayed_success_rate: Behavior session summary divides its Correct Bouts count by its valid-bout count.
-        note: Both displayed counts currently derive from Correct Bouts, so the resulting percentage may be 100% for every non-empty mask; validate the intended denominator before interpreting it as an independent performance rate. The pipeline defines the bout and its correctness. Do not treat every arrival at a reward site as a lick or a successful bout.
+          valid_bouts: Correct or Error bouts (at least one lick).
+          error_rate: 1 - correct / valid.
+        note: The pipeline defines the bout and its correctness. Do not treat every arrival at a reward site as a lick or a successful bout. Alyx valid_bouts equals correct + error bouts.
         references: ["app.py:5371", "app.py:5404", "dashboard/plots/behavior.py:253"]
       lick_outcomes:
         fields: [Number of Rewarded Licks, Number of Non Rewarded Licks, Number of Invalid Licks, Times Rewarded Licks, Times Non Rewarded Licks, Times Invalid Licks]

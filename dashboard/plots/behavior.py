@@ -34,8 +34,8 @@ plt.rcParams.update({
 
 # Protocol colors
 YELLOW = "#F4D35E"
-BLUE = "#8EC5FF"
-RED = "#F29A8E"
+BLUE = "#F4D35E"
+RED = "#CF725E"
 
 # Dashboard palette
 BLUE_MAIN = "#2563EB"
@@ -63,17 +63,17 @@ COLORS = {
 MIN_TASK_CORRECT_BOUTS = 50
 
 PROTOCOL_COLORS = {
-    1: (0.96, 0.88, 0.42),
-    2: (0.56, 0.77, 1.00),
-    3: (0.95, 0.63, 0.58),
-    4: (0.50, 0.39, 0.60),
+    1: (0.96, 0.83, 0.37),
+    2: (0.96, 0.62, 0.04),
+    3: (0.81, 0.45, 0.37),
+    4: (0.49, 0.23, 0.93),
 }
 
 PROTOCOL_HEX = {
-    1: YELLOW,
-    2: BLUE,
+    1: BLUE,
+    2: "#F59E0B",
     3: RED,
-    4: "#80639A",
+    4: "#7C3AED",
 }
 
 PROTOCOL_LABELS = {
@@ -263,7 +263,30 @@ def valid_bout_mask_from_row(row, target_len=None):
     return out
 
 
+def licked_bout_mask_from_row(row, target_len=None):
+    """Valid bout (2026-12-04 definition): at least one lick at a site during the bout.
+
+    In the pipeline output this is exactly Correct Bouts | Error Bouts: Missed Bouts never
+    contain a rewarded or non-rewarded lick. Manual reward bouts are not counted.
+    This is the bout set of every consecutive-failure analysis. ``target_len`` pads with
+    False or truncates, like :func:`valid_bout_mask_from_row`.
+    """
+    correct = ensure_array(row.get("Correct Bouts")).astype(bool)
+    error = ensure_array(row.get("Error Bouts")).astype(bool)
+    size = max(len(correct), len(error)) if target_len is None else int(target_len)
+    mask = np.zeros(size, dtype=bool)
+    mask[:min(len(correct), size)] |= correct[:size]
+    mask[:min(len(error), size)] |= error[:size]
+    return mask
+
+
+def count_licked_bouts(row):
+    """Number of valid bouts: bouts with at least one lick (correct + error bouts)."""
+    return int(np.sum(licked_bout_mask_from_row(row)))
+
+
 def count_valid_bouts(row):
+    # NB: despite its name this counts CORRECT bouts (True in "Correct Bouts").
     valid_bouts = ensure_array(row.get("Correct Bouts")).astype(bool)
     if len(valid_bouts) == 0:
         return 0
@@ -632,15 +655,22 @@ def plot_stacked_lick_counts(df, mouse):
 
 
 def plot_histogram_kde_failures(df, mouse):
-    df_session = df[df["Mouse_ID"] == mouse].copy()
+    # Same sessions as the per-session KDE and the regression: protocol 3 at p = 0.30.
+    df_session = df[
+        (df["Mouse_ID"] == mouse) &
+        (df["Protocol"] == 3) &
+        (df["Proba_val"] == 0.30)
+    ].copy()
     if df_session.empty:
         return None
 
     valid_failures = []
 
     for _, row in df_session.iterrows():
+        if count_valid_bouts(row) < MIN_TASK_CORRECT_BOUTS:
+            continue
         failures = np.asarray(compute_failures(row), dtype=float)
-        valid_mask = valid_bout_mask_from_row(row, target_len=len(failures))
+        valid_mask = licked_bout_mask_from_row(row, target_len=len(failures))
         failures = failures[valid_mask]
         failures = failures[np.isfinite(failures)]
         failures = failures[failures > 0]
@@ -728,7 +758,7 @@ def plot_kde_failures_by_session(df, mouse, session_cmap, bandwidth_factor=0.8):
         if count_valid_bouts(row) < MIN_TASK_CORRECT_BOUTS:
             continue
         failures = np.array(compute_failures(row), dtype=float)
-        valid_mask = valid_bout_mask_from_row(row, target_len=len(failures))
+        valid_mask = licked_bout_mask_from_row(row, target_len=len(failures))
         failures = failures[valid_mask]
         failures = failures[np.isfinite(failures)]
         failures = failures[failures > 0]
@@ -802,7 +832,7 @@ def plot_regression_rewards_failures_and_slope(
         failures = failures[:n0]
         rewards = rewards[:n0]
 
-        valid_mask = valid_bout_mask_from_row(row, target_len=n0)
+        valid_mask = licked_bout_mask_from_row(row, target_len=n0)
 
         failures = failures[valid_mask]
         rewards = rewards[valid_mask]

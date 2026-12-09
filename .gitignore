@@ -5,5 +5,22 @@ __pycache__/
 !.streamlit/secrets.example.toml
 logs/
 *.pyc
+frontend/node_modules/
+frontend/dist/
+frontend/*.tsbuildinfo
 
 .cache/raw_qc/
+.cache/snapshots/
+.cache/behavior/
+
+# Claude lab assistant runtime (sessions, CLI state)
+/.lab-agent-claude/
+
+# Local backups and scratch files
+/.backup/
+/.claude/tmp/
+/.claude/settings.local.json
+
+# One-off Alyx audit outputs (regenerate with scripts/audit_alyx_values.py)
+/alyx_*.csv
+/alyx_value_inventory.json

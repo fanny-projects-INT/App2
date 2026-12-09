@@ -12,7 +12,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from dashboard.alyx_client import (
-    DEFAULT_LAB, DEFAULT_URL, connect, load_raw_sessions, load_session_timeline,
+    DEFAULT_LAB, DEFAULT_URL, connect, load_raw_sessions, load_session_category_counts, load_session_timeline,
 )
 from dashboard import alyx_normalization as _normalize
 if getattr(_normalize, "NORMALIZE_VERSION", 0) < 5:
@@ -124,6 +124,8 @@ INFO_STYLES = """
     border-radius:13px; background:var(--category-bg);
     box-shadow:0 3px 12px rgba(43,61,78,.07);
 }
+.alyx-category-card.alyx-session-card .alyx-category-fields { display:flex; flex-direction:column; }
+.alyx-category-card.alyx-session-card .alyx-category-field { display:flex; flex-direction:column; align-items:flex-start; gap:2px; padding:5px 0; }
 .alyx-category-head {
     display:flex; align-items:center; gap:8px; margin-bottom:7px;
     color:var(--category-color); font-size:.91rem; font-weight:760;
@@ -215,13 +217,14 @@ def _protocol_label(value):
     rendered = _text(value)
     key = re.sub(r"[^a-z0-9]+", "", rendered.lower())
     return {
-        "vf1": "Training 1",
-        "vf2": "Training 2",
+        "vf1": "1st training",
+        "vf2": "2nd training",
         "vft": "Task",
-        "2ndtraining": "Training 2",
+        "1sttraining": "1st training",
+        "2ndtraining": "2nd training",
         "task": "Task",
-        "nph": "NP habituation",
-        "npr": "NP recording",
+        "nph": "Task",
+        "npr": "Flexiflipping",
     }.get(key, rendered)
 
 
@@ -270,7 +273,7 @@ def _profile_values(mouse_id, subject):
     ]
 
 
-def _category_card(title, icon, color, items, records=None, footer=None, background="#F3F7F9"):
+def _category_card(title, icon, color, items, records=None, footer=None, background="#F3F7F9", card_class=""):
     fields = "".join(
         '<div class="alyx-category-field">'
         f'<span>{html.escape(label)}</span><strong>{html.escape(_display_value(value))}</strong></div>'
@@ -281,7 +284,7 @@ def _category_card(title, icon, color, items, records=None, footer=None, backgro
     )
     footer_html = f'<div class="alyx-detail-id">{html.escape(footer)}</div>' if footer else ""
     return (
-        f'<section class="alyx-category-card" style="--category-color:{color};--category-bg:{background}">'
+        f'<section class="alyx-category-card {html.escape(card_class)}" style="--category-color:{color};--category-bg:{background}">'
         f'<div class="alyx-category-head"><span class="alyx-section-icon">{ICONS[icon]}</span>'
         f'{html.escape(title)}</div><div class="alyx-category-fields">{fields}{record_html}</div>'
         f'{footer_html}</section>'
@@ -348,44 +351,6 @@ def _for_session(records, session_id):
     return [record for record in records if _record_id(record.get("session")) == wanted]
 
 
-def _enrich_behavior_counts(data, behavior_data, mouse_id):
-    """Add lick counts from the local behavior database when Alyx omits them."""
-    if behavior_data is None or behavior_data.empty or "Mouse_ID" not in behavior_data:
-        return data
-    local = behavior_data[behavior_data["Mouse_ID"].astype(str) == str(mouse_id)].copy()
-    if local.empty or "Date" not in local:
-        return data
-    local["_info_date"] = pd.to_datetime(local["Date"], errors="coerce").dt.strftime("%Y-%m-%d")
-    for index, session in data.iterrows():
-        matches = local[local["_info_date"] == str(session.get("date"))]
-        version = session.get("version")
-        if len(matches) > 1 and "Version" in matches and pd.notna(version):
-            local_versions = pd.to_numeric(matches["Version"], errors="coerce")
-            alyx_version = pd.to_numeric(version, errors="coerce")
-            exact = matches[local_versions == alyx_version] if pd.notna(alyx_version) else matches[
-                matches["Version"].astype(str) == str(version)
-            ]
-            if not exact.empty:
-                matches = exact
-        if matches.empty:
-            continue
-        source = matches.iloc[-1]
-        local_valid = source.get("valid_bouts")
-        if pd.isna(session.get("valid_bouts")) and pd.notna(local_valid):
-            data.at[index, "valid_bouts"] = local_valid
-        local_rewarded = source.get("rewarded_licks")
-        if pd.isna(session.get("rewarded_licks")):
-            data.at[index, "rewarded_licks"] = (
-                local_rewarded if pd.notna(local_rewarded) else count_licks(source, "rewarded")
-            )
-        local_unrewarded = source.get("unrewarded_licks")
-        if pd.isna(session.get("unrewarded_licks")):
-            data.at[index, "unrewarded_licks"] = (
-                local_unrewarded if pd.notna(local_unrewarded) else count_licks(source, "non_rewarded")
-            )
-    return data
-
-
 def _bout_distribution(row):
     correct = pd.to_numeric(row.get("correct_bouts"), errors="coerce")
     valid = pd.to_numeric(row.get("valid_bouts"), errors="coerce")
@@ -417,7 +382,6 @@ def _render_session_details(row, subject, context):
             ("Valid / total", f'{_number(row.get("valid_bouts"))} / {_number(row.get("total_bouts"))}'),
             ("Bout rate / min", _compact_number(row.get("bout_rate_per_min"), decimals=1)),
             ("Reward rate / min", _compact_number(row.get("reward_rate_per_min"), decimals=1)),
-            ("Duration", _compact_number(row.get("session_duration_min"), " min", 1)),
             ("Reward", _compact_number(row.get("reward_ul"), " µL", 1)),
             ("Total reward", _compact_number(row.get("total_reward_ul"), " µL", 1)),
         ], background="#E5F4EC"),
@@ -425,11 +389,12 @@ def _render_session_details(row, subject, context):
             ("Recording", row.get("recording_type")), ("Training", row.get("training_type")),
             ("Probabilities", row.get("session_probabilities")), ("Version", row.get("version")),
             ("Experimentalist", row.get("experimentalist")), ("Rig", _rig_number(row.get("rig_number"))),
+            ("Duration", _compact_number(row.get("session_duration_min"), " min", 1)),
             ("Manual reward", _number(row.get("manual_reward_ul"), " µL")),
             ("Protocol", row.get("protocol")),
         ], records=[
             f'<b>Comments</b><br>{html.escape(_text(row.get("session_comments"), "No comments"))}'
-        ], background="#E7F3F9"),
+        ], background="#E7F3F9", card_class="alyx-session-card"),
         _category_card("Animal welfare", "welfare", "#80639A", [
             ("Alive", subject.get("alive")),
             ("Water restricted", subject.get("water_restricted")),
@@ -820,15 +785,16 @@ def _server_info_store(username, password):
 
 
 @st.cache_data(show_spinner=False, ttl=300, max_entries=4)
-def _cached_lab_session_timeline(url, lab, username, credential_key, _password):
-    """Cache the recent Alyx timeline, including Task recording metadata."""
+def _cached_lab_session_timeline(url, lab, username, credential_key, _password, first_day=None):
+    """Cache the Alyx timeline (last 30 days by default), including Task recording metadata."""
     store = _configured_info_store(url, username, credential_key, _password)
     today = pd.Timestamp.now(tz="Europe/Paris").date()
-    first_day = (pd.Timestamp(today) - pd.Timedelta(days=29)).date()
-    return load_session_timeline(store.client, lab, first_day.isoformat(), today.isoformat())
+    if first_day is None:
+        first_day = (pd.Timestamp(today) - pd.Timedelta(days=29)).date().isoformat()
+    return load_session_timeline(store.client, lab, first_day, today.isoformat())
 
 
-def load_lab_session_timeline():
+def load_lab_session_timeline(first_day=None):
     """Read the configured lab's Alyx session index, or None when unavailable."""
     username, password = _secret_credentials()
     if not username or not password:
@@ -836,6 +802,26 @@ def load_lab_session_timeline():
     fingerprint = hashlib.sha256(password.encode("utf-8")).hexdigest()
     try:
         return _cached_lab_session_timeline(
+            DEFAULT_URL, DEFAULT_LAB, username, fingerprint, password, first_day
+        )
+    except Exception:
+        return None
+
+
+@st.cache_data(show_spinner=False, ttl=300, max_entries=4)
+def _cached_lab_session_category_counts(url, lab, username, credential_key, _password):
+    store = _configured_info_store(url, username, credential_key, _password)
+    return load_session_category_counts(store.client, lab)
+
+
+def load_lab_session_category_counts():
+    """Return all-history Alyx category totals per mouse."""
+    username, password = _secret_credentials()
+    if not username or not password:
+        return None
+    fingerprint = hashlib.sha256(password.encode("utf-8")).hexdigest()
+    try:
+        return _cached_lab_session_category_counts(
             DEFAULT_URL, DEFAULT_LAB, username, fingerprint, password
         )
     except Exception:
@@ -981,7 +967,7 @@ def _render_info_section(data, subject, context, behavior_data, mouse_id, sectio
             ["date", "session_time"], ascending=False, na_position="last"
         )
         with st.container(border=False, key="info_sessions_list"):
-            _render_session_list(session_data, subject, context, behavior_data)
+            _render_session_list(session_data, subject, context, None)
     elif section == "arena":
         arena_data = arena_data.sort_values(
             ["date", "session_time"], ascending=False, na_position="last"

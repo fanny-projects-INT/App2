@@ -95,6 +95,22 @@ class NormalizeSessionTests(unittest.TestCase):
         )
         self.assertEqual(_probabilities({}, {"probas": "90/30; 45/15"}), "90/30 · 45/15")
         self.assertEqual(_probabilities({}, {"probas": "90/00 -blue"}), "90/00 · Blue")
+    def test_current_virtual_foraging_welfare_and_blocks_are_preserved(self):
+        row = session_to_row({
+            "protocol": "Task",
+            "session_json": {"virtual_foraging": {
+                "blocks": {"reward_probabilities": ["0.9", "0.45"], "switch_probabilities": ["0.1", "0.15"]},
+                "poop_number": 0, "tube_cooperation": "high", "headfix_cooperation": "high",
+                "treadmill_comfort": "high", "vr_type": "1", "corridor_gradient_enabled": False,
+            }},
+        })
+        self.assertEqual(row["session_probabilities"], "90/10 · 45/15")
+        self.assertEqual(row["poops_number"], 0)
+        self.assertEqual(row["tube"], "high")
+        self.assertEqual(row["headfix"], "high")
+        self.assertEqual(row["comfort_on_treadmill"], "high")
+        self.assertEqual(row["vr_type"], "1")
+        self.assertFalse(row["corridor_gradient_enabled"])
 
 
 if __name__ == "__main__":

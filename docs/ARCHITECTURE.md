@@ -5,15 +5,17 @@ The global navigation includes an **Agent** view implemented by
 connects its read-only repository tools, local SQLite search index and OpenAI
 Agents SDK orchestration to the main Streamlit session.
 
-`dashboard/auth.py` blocks the application before page orchestration and verifies
-local PBKDF2 password records stored in the Git-ignored `.streamlit/users.json`.
+`dashboard/auth.py` supplies the PBKDF2 credential verification shared by
+FastAPI and Streamlit. Accounts remain in the Git-ignored `.streamlit/users.json`.
 `scripts/manage-users.py` is the interactive account-management entry point.
 
-The project uses a shallow layout: `app.py` is the Streamlit entry point and
-the `dashboard` package contains the reusable application code.
+React + FastAPI is the main application. `app.py` remains the legacy Streamlit
+entry point and `dashboard` contains reusable scientific code.
 
 ```text
-app.py                         Streamlit entry point and page orchestration
+frontend/                      React + TypeScript application
+backend/                       FastAPI API and production web entry point
+app.py                         Legacy Streamlit entry point
 dashboard/                     Domain logic and UI helpers
 lab-agent/                     Local-first scientific agent MVP
 dashboard/plots/               Reusable figure builders
@@ -54,7 +56,9 @@ the populated `secrets.toml` file.
 ## Commands
 
 ```powershell
-.\.venv\Scripts\python.exe -m streamlit run app.py
+.\START_LOCAL_DEV.cmd
+.\START_PUBLIC_APP.cmd
+.\START_STREAMLIT_LEGACY.cmd
 .\.venv\Scripts\python.exe -m unittest discover -s tests
 ```
 

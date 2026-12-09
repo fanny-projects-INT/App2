@@ -15,5 +15,8 @@ imageio-ffmpeg
 ONE-api>=3.5,<4
 python-dotenv>=1.0,<2
 tifffile
+fastapi>=0.115,<1
+uvicorn[standard]>=0.34,<1
+spikepack[zarr] @ git+https://github.com/int-brain-lab/spikepack.git@30ab06ff7794d89cab17cb54338db869ad90d036
 
 ibl-neuropixel>=1.14,<2

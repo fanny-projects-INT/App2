@@ -1,6 +1,11 @@
 # INVIBE behavior & electrophysiology dashboard
 
-The Streamlit app reads the behavioral Feather database directly. Its
+> React + FastAPI in `frontend/` and `backend/` is the main application.
+> Streamlit remains intact as the legacy fallback.
+> See [docs/REACT_FASTAPI_MIGRATION.md](docs/REACT_FASTAPI_MIGRATION.md) for
+> setup, launch commands, API scope, and validation commands.
+
+The FastAPI backend reuses the Python scientific logic and reads the behavioral Feather database directly. Its
 electrophysiology view discovers final IBL GUI channel locations for each mouse
 and displays all selected sessions in an interactive 3D atlas-space view.
 
@@ -9,14 +14,17 @@ and displays all selected sessions in an interactive 3D atlas-space view.
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m streamlit run app.py
+Set-Location frontend
+npm install
+Set-Location ..
+.\START_LOCAL_DEV.cmd
 ```
 
 See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the repository layout.
 
 ## Local user login
 
-The whole Streamlit application is protected by a login form before dashboard
+The public React/FastAPI application is protected by a login form before dashboard
 data or the Agent UI is rendered. Accounts are stored locally in
 `.streamlit/users.json`; passwords are never stored directly and are derived
 with PBKDF2-HMAC-SHA256. The file is ignored by Git.
@@ -28,34 +36,37 @@ Create or replace a user interactively:
 .\.venv\Scripts\python.exe scripts\manage-users.py admin --role admin
 ```
 
-Users are logged out when their Streamlit session ends or when they select
-**Se déconnecter**. Five failed attempts lock the current browser session.
+Sessions expire after 12 hours of inactivity or when users select
+**Déconnexion**. Five failed attempts temporarily lock the client address.
 
 ### Local development without repeated login
 
-For visual testing, run [`START_LOCAL_DEV.cmd`](START_LOCAL_DEV.cmd). It opens a
-separate server at `http://127.0.0.1:8512`, does not start Cloudflare Tunnel and
+For visual testing, run [`START_LOCAL_DEV.cmd`](START_LOCAL_DEV.cmd). It opens
+React at `http://127.0.0.1:5173` and FastAPI on port `8000`, does not start Cloudflare Tunnel, and
 uses a development-only authentication bypass. Keep the public launcher
 `START_PUBLIC_APP.cmd` for the protected version at port 8501; never set
 `APP_AUTH_BYPASS=1` on that public process.
 
+The public launcher builds React, serves it from FastAPI on port `8501`, then
+uses the existing Cloudflare tunnel. `START_STREAMLIT_LEGACY.cmd` keeps the
+former Streamlit interface available locally when needed.
+
 Default sources:
 
-- behavior: `F:\full_db_all_rigs.feather`
-- ephys/Brainreg root: `F:\coregistration_db`
+- behavior: `\\SynoINVIBE_Caze\INVIBE_team_Cazettes\data\database\full_db_all_rigs.feather`
+- ephys/Brainreg root: `\\SynoINVIBE_Caze\INVIBE_team_Cazettes\coregistration_db`
 - open field root: `F:\Behavior`
 
 They can be overridden without changing the code:
 
 ```powershell
-$env:APP_BEHAVIOR_DB = "D:\data\full_db_all_rigs.feather"
 $env:APP_EPHYS_ROOT = "D:\ephys"
 $env:APP_OPENFIELD_ROOT = "D:\behavior"
 $env:APP_ATLAS_DIR = "C:\Users\me\.brainglobe\allen_mouse_25um_v1.2"
 $env:OPENAI_API_KEY = "your-project-api-key"
 # Optional server-wide override; otherwise the UI selects Sol or Terra
 $env:OPENAI_CHAT_MODEL = "gpt-5.6-sol"
-.\.venv\Scripts\python.exe -m streamlit run app.py
+.\START_PUBLIC_APP.cmd
 ```
 
 The **Agent** tab embeds the local-first project in [`lab-agent/`](lab-agent/README.md).

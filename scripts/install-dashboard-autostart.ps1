@@ -23,7 +23,7 @@ Register-ScheduledTask `
     -Action $action `
     -Trigger $trigger `
     -Settings $settings `
-    -Description "Starts the Cazette Streamlit dashboard on local port 8501." `
+    -Description "Starts the Cazette React and FastAPI dashboard on local port 8501." `
     -Force | Out-Null
 
 Write-Host "Automatic startup configured: $taskName" -ForegroundColor Green

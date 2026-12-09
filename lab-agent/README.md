@@ -26,7 +26,7 @@ Le connecteur Alyx réutilise aussi automatiquement la section `[alyx]` du fichi
 `.streamlit/secrets.toml` déjà utilisé par le dashboard. Les credentials ne sont
 jamais renvoyés comme sortie d'outil.
 
-Les sources de données par défaut reprennent les chemins du dashboard (`APP_BEHAVIOR_DB`,
+Les sources de données par défaut reprennent les chemins du dashboard (
 `APP_BEHAVIOR_METRICS_DB`, `APP_EPHYS_ROOT` et `APP_OPENFIELD_ROOT`). Les outils de données
 de l'agent sont `list_sources`, `describe_source`, `search_data_catalog`, `query_data` et
 `aggregate_data`. Ils couvrent Alyx, Feather, SQLite et les fichiers

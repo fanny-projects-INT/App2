@@ -9,7 +9,7 @@ import pandas as pd
 import pyarrow as pa
 import pyarrow.feather as feather
 import streamlit as st
-from dashboard.plots.behavior import compute_failures, count_reward_per_bout, flatten_nested_times, prepare_mouse_dataframe, count_valid_bouts
+from dashboard.plots.behavior import compute_failures, count_reward_per_bout, flatten_nested_times, prepare_mouse_dataframe, count_valid_bouts, count_licked_bouts
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -61,7 +61,7 @@ class LoadingPerformanceTests(unittest.TestCase):
         tree = ast.parse((ROOT / 'app.py').read_text(encoding='utf-8'))
         nodes = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in names]
         ns = dict(st=st, pd=pd, pa=pa, feather=feather, prepare_mouse_dataframe=prepare_mouse_dataframe,
-                  count_valid_bouts=count_valid_bouts, is_visible_mouse=lambda mouse: mouse not in {"VF000", "VF001"})
+                  count_valid_bouts=count_valid_bouts, count_licked_bouts=count_licked_bouts, is_visible_mouse=lambda mouse: mouse not in {"VF000", "VF001"})
         exec(compile(ast.Module(body=nodes, type_ignores=[]), str(ROOT/'app.py'), 'exec'), ns)
         with tempfile.TemporaryDirectory() as tmp:
             p = Path(tmp)/'data.feather'
