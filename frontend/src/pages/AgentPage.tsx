@@ -200,7 +200,7 @@ export function AgentPage() {
         <div className="as-scroll" ref={scroller} onScroll={(event) => { const el = event.currentTarget; pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80 }}>
           <div className="as-column">
             {!turns.length && status && !status.configured && (
-              <p className="as-warning">Not configured yet: add <code>ANTHROPIC_API_KEY</code> to <code>.streamlit/secrets.toml</code>.</p>
+              <p className="as-warning">Not configured yet: add <code>ANTHROPIC_API_KEY</code> to <code>.secrets/secrets.toml</code>.</p>
             )}
             {conversation && turns.map((turn, index) => turn.role === 'user'
               ? <div className="as-user" key={index}><div>{turn.text}</div></div>

@@ -78,6 +78,7 @@ load_lab_session_timeline = _alyx_info.load_lab_session_timeline
 from dashboard.ui import dashboard_tabs, render_no_data, data_prefetcher
 from dashboard.agent_view import render_agent_view
 from dashboard.streamlit_views import require_authentication
+from dashboard.app_config import load_secrets
 from dashboard import behavior as _behavior_overview
 from dashboard import streamlit_views as _streamlit_views
 if getattr(_behavior_overview, "OVERVIEW_UI_VERSION", 0) < 23:
@@ -3673,9 +3674,10 @@ def chatbot_api_key():
     if key:
         return key
     try:
-        return st.secrets.get("OPENAI_API_KEY")
+        key = st.secrets.get("OPENAI_API_KEY")
     except Exception:
-        return None
+        key = None
+    return key or load_secrets().get("OPENAI_API_KEY")
 
 
 def chatbot_behavior_values(dataframe, metric):

@@ -9,7 +9,6 @@ import csv
 import json
 from pathlib import Path
 import sys
-import tomllib
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -17,6 +16,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from dashboard.alyx_client import DEFAULT_LAB, DEFAULT_URL, connect  # noqa: E402
+from dashboard.app_config import alyx_credentials  # noqa: E402
 
 
 def scalar_leaves(value, path="json"):
@@ -35,9 +35,8 @@ def record_id(record):
 
 
 def main():
-    secrets = tomllib.loads((ROOT / ".streamlit" / "secrets.toml").read_text(encoding="utf-8"))
-    credentials = secrets["alyx"]
-    client = connect(DEFAULT_URL, credentials["username"], credentials["password"])
+    username, password = alyx_credentials()
+    client = connect(DEFAULT_URL, username, password)
     summaries = client.rest("sessions", "list", no_cache=True, lab=DEFAULT_LAB)
 
     def read(summary):

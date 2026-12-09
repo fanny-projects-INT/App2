@@ -6,7 +6,7 @@ connects its read-only repository tools, local SQLite search index and OpenAI
 Agents SDK orchestration to the main Streamlit session.
 
 `dashboard/auth.py` supplies the PBKDF2 credential verification shared by
-FastAPI and Streamlit. Accounts remain in the Git-ignored `.streamlit/users.json`.
+FastAPI and Streamlit. Accounts live in the Git-ignored `.secrets/users.json`.
 `scripts/manage-users.py` is the interactive account-management entry point.
 
 React + FastAPI is the main application. `app.py` remains the legacy Streamlit
@@ -46,11 +46,14 @@ docs/                          Maintainer documentation
 ## Local-only directories
 
 - `.venv/` contains the recreatable Python environment.
-- `.streamlit/secrets.toml` contains local credentials and is ignored by Git.
+- `.secrets/` holds `secrets.toml` (API keys, Alyx account) and `users.json`
+  (dashboard accounts); it is ignored by Git except the example file.
+  `dashboard/app_config.py` is the only place that knows these paths
+  (override the folder with `APP_CONFIG_DIR`).
 - `logs/` is created by the Windows launcher and may be deleted when the app is
   stopped.
 
-Use `.streamlit/secrets.example.toml` as the credential template. Never commit
+Use `.secrets/secrets.example.toml` as the credential template. Never commit
 the populated `secrets.toml` file.
 
 ## Commands

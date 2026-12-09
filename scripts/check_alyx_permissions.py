@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from pathlib import Path
 import sys
-import tomllib
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -12,12 +11,12 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from dashboard.alyx_client import DEFAULT_URL, connect  # noqa: E402
+from dashboard.app_config import alyx_credentials  # noqa: E402
 
 
 def main():
-    secrets = tomllib.loads((ROOT / ".streamlit" / "secrets.toml").read_text(encoding="utf-8"))
-    username = secrets["alyx"]["username"]
-    client = connect(DEFAULT_URL, username, secrets["alyx"]["password"])
+    username, password = alyx_credentials()
+    client = connect(DEFAULT_URL, username, password)
     user = client.rest("users", "read", id=username, no_cache=True)
     safe_fields = [
         "username", "email", "first_name", "last_name", "is_active", "is_staff",

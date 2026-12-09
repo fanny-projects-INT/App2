@@ -5,7 +5,7 @@ $pythonExecutable = Join-Path $appDirectory ".venv\Scripts\python.exe"
 $streamlitExecutable = Join-Path $appDirectory ".venv\Scripts\streamlit.exe"
 $frontendDirectory = Join-Path $appDirectory "frontend"
 $logDirectory = Join-Path $appDirectory "logs"
-$usersFile = Join-Path $appDirectory ".streamlit\users.json"
+$usersFile = Join-Path $appDirectory ".secrets\users.json"
 $healthUrl = "http://127.0.0.1:8501/api/health"
 $publicUrl = "https://cazettes-lab.com"
 

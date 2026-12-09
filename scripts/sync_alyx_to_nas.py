@@ -1,7 +1,7 @@
 """Manually export Alyx records for the configured laboratory.
 
 Run: python scripts/sync_alyx_to_nas.py
-Credentials come from environment variables, .streamlit/secrets.toml, or a prompt.
+Credentials come from environment variables, .secrets/secrets.toml, or a prompt.
 Only successful copies replace existing files.
 """
 
@@ -15,13 +15,13 @@ import json
 import os
 from pathlib import Path
 import sys
-import tomllib
 from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from dashboard.alyx_client import DEFAULT_LAB, DEFAULT_URL, connect  # noqa: E402
+from dashboard.app_config import alyx_credentials  # noqa: E402
 
 DEFAULT_DESTINATION = Path(r"\\SynoINVIBE_Caze\INVIBE_team_Cazettes\alyx")
 SUBJECT_ENDPOINTS = (
@@ -105,10 +105,9 @@ def main() -> int:
     parser.add_argument("--endpoint", action="append", help="Copy only this endpoint; repeat as needed")
     args = parser.parse_args()
 
-    secrets_path = ROOT / ".streamlit" / "secrets.toml"
-    configured = tomllib.loads(secrets_path.read_text(encoding="utf-8")).get("alyx", {}) if secrets_path.is_file() else {}
-    username = os.getenv("ALYX_USERNAME") or configured.get("username") or input("Alyx username: ").strip()
-    password = os.getenv("ALYX_PASSWORD") or configured.get("password") or getpass.getpass("Alyx password: ")
+    configured_username, configured_password = alyx_credentials()
+    username = os.getenv("ALYX_USERNAME") or configured_username or input("Alyx username: ").strip()
+    password = os.getenv("ALYX_PASSWORD") or configured_password or getpass.getpass("Alyx password: ")
     client = connect(args.url, username, password)
     schema = client.get("/api/schema", clobber=True, expires=True)
     available = endpoints_from_schema(schema)

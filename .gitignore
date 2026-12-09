@@ -1,8 +1,9 @@
 .venv/
 .env
 __pycache__/
-.streamlit/*
-!.streamlit/secrets.example.toml
+.streamlit/
+/.secrets/*
+!/.secrets/secrets.example.toml
 logs/
 *.pyc
 frontend/node_modules/

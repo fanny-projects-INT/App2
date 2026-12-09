@@ -23,7 +23,7 @@ données et n'exécute aucun code généré sur l'hôte.
 - analyses Python libres dans une sandbox Docker isolée, sans exécution de code sur l'hôte.
 
 Le connecteur Alyx réutilise aussi automatiquement la section `[alyx]` du fichier
-`.streamlit/secrets.toml` déjà utilisé par le dashboard. Les credentials ne sont
+`.secrets/secrets.toml` déjà utilisé par le dashboard. Les credentials ne sont
 jamais renvoyés comme sortie d'outil.
 
 Les sources de données par défaut reprennent les chemins du dashboard (
@@ -137,7 +137,7 @@ repositories:
 Les chemins relatifs sont résolus depuis la racine de `lab-agent`. Chaque accès est vérifié
 après résolution du chemin afin d'empêcher `../` de sortir d'un repo autorisé. Les fichiers
 supérieurs à `max_file_bytes` et les motifs exclus ne sont pas indexés. Les emplacements et
-fichiers sensibles courants (`.env`, `.streamlit`, `.aws`, `.ssh`, clés PEM, fichiers de
+fichiers sensibles courants (`.env`, `.secrets`, `.streamlit`, `.aws`, `.ssh`, clés PEM, fichiers de
 credentials) sont refusés par le code même si la configuration les autorise par erreur.
 
 Attention : l'indexation est locale, mais lorsqu'une clé API est configurée, les extraits

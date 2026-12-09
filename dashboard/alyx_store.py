@@ -8,10 +8,8 @@ from __future__ import annotations
 
 import copy
 import hashlib
-import tomllib
 from contextlib import contextmanager
 from functools import wraps
-from pathlib import Path
 from threading import Condition, Lock, RLock
 from time import monotonic
 
@@ -21,19 +19,15 @@ from dashboard.alyx_client import (
     DEFAULT_LAB, DEFAULT_URL, connect, load_raw_sessions, load_session_category_counts, load_session_timeline,
 )
 from dashboard.alyx_normalization import NORMALIZE_VERSION, normalize_sessions
+from dashboard.app_config import alyx_credentials
 
-SECRETS_FILE = Path(__file__).resolve().parents[1] / ".streamlit" / "secrets.toml"
 INFO_CACHE_VERSION = 10
 LAB_CACHE_SECONDS = 300
 
 
 def secret_credentials() -> tuple[str, str]:
-    """Server Alyx account from the [alyx] section of the secrets file, or empty strings."""
-    try:
-        config = tomllib.loads(SECRETS_FILE.read_text(encoding="utf-8")).get("alyx", {})
-    except (OSError, tomllib.TOMLDecodeError):
-        return "", ""
-    return str(config.get("username", "")).strip(), str(config.get("password", ""))
+    """Server Alyx account configured in .secrets/secrets.toml, or empty strings."""
+    return alyx_credentials()
 
 
 def _safe_list(client, endpoint, subject):

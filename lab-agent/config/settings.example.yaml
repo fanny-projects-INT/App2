@@ -17,6 +17,7 @@ repositories:
       - "__pycache__"
       - "node_modules"
       - ".lab-agent"
+      - ".secrets"
       - ".streamlit"
       - "lab-agent"
 

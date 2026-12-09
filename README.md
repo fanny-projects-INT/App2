@@ -26,7 +26,7 @@ See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the repository layout.
 
 The public React/FastAPI application is protected by a login form before dashboard
 data or the Agent UI is rendered. Accounts are stored locally in
-`.streamlit/users.json`; passwords are never stored directly and are derived
+`.secrets/users.json`; passwords are never stored directly and are derived
 with PBKDF2-HMAC-SHA256. The file is ignored by Git.
 
 Create or replace a user interactively:
@@ -98,7 +98,8 @@ Sign in there with your Alyx account to see its general profile and visual
 session cards. Refresh reloads the selected mouse; Log out clears the connection
 and fetched records from the browser session. Credentials
 can be entered interactively and the authentication token is not cached on disk.
-For automatic login, fill in the local `.streamlit/secrets.toml` file (ignored by Git):
+For automatic login, fill in the local `.secrets/secrets.toml` file (ignored by Git;
+start from `.secrets/secrets.example.toml`):
 
 ```toml
 [alyx]
@@ -106,7 +107,7 @@ username = "your-alyx-username"
 password = "your-alyx-password"
 ```
 
-Restart Streamlit after editing this file. The configured Alyx account is used
+The file is read again on each request, so no restart is needed. The configured Alyx account is used
 for all visitors to the app; Log out disconnects only the current browser session.
 The connection uses `ALYX_URL` and `ALYX_LAB` from the environment or the supplied
 handoff defaults. Install `requirements.txt` to include ONE-api and python-dotenv.

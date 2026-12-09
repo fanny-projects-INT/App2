@@ -25,6 +25,8 @@ import threading
 import time
 from typing import Any, Iterator
 
+from dashboard.app_config import load_secrets
+
 
 ROOT = Path(__file__).resolve().parents[1]
 LAB_AGENT = ROOT / "lab-agent"
@@ -47,13 +49,8 @@ def api_key() -> str | None:
     key = os.getenv("ANTHROPIC_API_KEY")
     if key:
         return key
-    try:
-        import tomllib
-        secrets = tomllib.loads((ROOT / ".streamlit" / "secrets.toml").read_text(encoding="utf-8"))
-        value = secrets.get("ANTHROPIC_API_KEY")
-        return str(value) if value else None
-    except Exception:
-        return None
+    value = load_secrets().get("ANTHROPIC_API_KEY")
+    return str(value) if value else None
 
 
 @lru_cache(maxsize=1)
@@ -341,7 +338,7 @@ def stream(prompt: str, session_id: str | None = None) -> Iterator[str]:
         return f"data: {json.dumps(payload, ensure_ascii=False, default=str)}\n\n"
 
     if not api_key():
-        yield sse({"type": "error", "message": "The assistant is not configured: add ANTHROPIC_API_KEY to .streamlit/secrets.toml, then restart the app."})
+        yield sse({"type": "error", "message": "The assistant is not configured: add ANTHROPIC_API_KEY to .secrets/secrets.toml, then restart the app."})
         return
     if not _slots.acquire(blocking=False):
         yield sse({"type": "error", "message": "The assistant is busy with other questions. Try again in a minute."})

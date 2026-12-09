@@ -10,7 +10,7 @@ import yaml
 
 DEFAULT_INCLUDE = ("*.py", "*.md", "*.toml", "*.yaml", "*.yml", "*.txt")
 DEFAULT_EXCLUDE = (
-    ".git", ".venv", "__pycache__", "node_modules", ".lab-agent", ".streamlit",
+    ".git", ".venv", "__pycache__", "node_modules", ".lab-agent", ".secrets", ".streamlit",
 )
 
 

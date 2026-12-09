@@ -10,7 +10,7 @@ from config.settings import RepositorySettings
 
 # These patterns are always denied, even if a repository configuration omits them.
 _SENSITIVE_PATTERNS = (
-    ".env", ".env.*", ".aws", ".ssh", ".streamlit", "secrets.*", "credentials*",
+    ".env", ".env.*", ".aws", ".ssh", ".secrets", ".streamlit", "secrets.*", "credentials*",
     "*.pem", "*.key", "id_rsa", "id_ed25519",
 )
 

@@ -9,11 +9,12 @@ import secrets
 from dataclasses import dataclass
 from pathlib import Path
 
+from dashboard.app_config import USERS_FILE
+
 
 
 AUTH_VERSION = 1
 PBKDF2_ITERATIONS = 600_000
-USERS_FILE = Path(__file__).resolve().parents[1] / ".streamlit" / "users.json"
 _DUMMY_SALT = bytes.fromhex("a15fc104457bc8212efbfcc6319b76da")
 _DUMMY_HASH = hashlib.pbkdf2_hmac(
     "sha256", b"invalid-password", _DUMMY_SALT, PBKDF2_ITERATIONS

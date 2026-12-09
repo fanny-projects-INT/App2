@@ -6,7 +6,8 @@ from functools import lru_cache
 import os
 from pathlib import Path
 import sys
-import tomllib
+
+from dashboard.app_config import load_secrets
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -18,10 +19,7 @@ def _api_key() -> str | None:
     key = os.getenv("OPENAI_API_KEY")
     if key:
         return key
-    try:
-        return tomllib.loads((ROOT / ".streamlit" / "secrets.toml").read_text(encoding="utf-8")).get("OPENAI_API_KEY")
-    except (OSError, tomllib.TOMLDecodeError):
-        return None
+    return load_secrets().get("OPENAI_API_KEY")
 
 
 @lru_cache(maxsize=1)
@@ -43,7 +41,7 @@ class AgentService:
             if status == 401:
                 message = (
                     "Agent unavailable: the OpenAI API key configured in "
-                    ".streamlit/secrets.toml is invalid. Replace OPENAI_API_KEY "
+                    ".secrets/secrets.toml is invalid. Replace OPENAI_API_KEY "
                     "with a valid project key, then restart the app."
                 )
             elif status == 429:

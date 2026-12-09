@@ -45,7 +45,8 @@ class AlyxConnector(ReadOnlyDataConnector):
         password = os.getenv("ALYX_PASSWORD", "")
         if username and password:
             return username, password
-        secret_path = Path(__file__).resolve().parents[2] / ".streamlit" / "secrets.toml"
+        config_dir = os.getenv("APP_CONFIG_DIR") or Path(__file__).resolve().parents[2] / ".secrets"
+        secret_path = Path(config_dir) / "secrets.toml"
         try:
             with secret_path.open("rb") as handle:
                 config = tomllib.load(handle).get("alyx", {})

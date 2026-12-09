@@ -670,9 +670,10 @@ def _logout():
 def _secret_credentials():
     try:
         config = st.secrets.get("alyx", {})
-        return str(config.get("username", "")).strip(), str(config.get("password", ""))
+        username, password = str(config.get("username", "")).strip(), str(config.get("password", ""))
     except (FileNotFoundError, st.errors.StreamlitSecretNotFoundError):
-        return "", ""
+        username, password = "", ""
+    return (username, password) if username and password else _store.secret_credentials()
 
 
 def prefetch_recent_info(behavior_data):
@@ -708,7 +709,7 @@ def render_info_view(mouse_id, behavior_data=None, on_progress=None, behavior_de
         if profile_values_out is not None:
             return
         if configured_credentials:
-            st.caption("Using the Alyx account configured in `.streamlit/secrets.toml`.")
+            st.caption("Using the Alyx account configured in `.secrets/secrets.toml`.")
             if st.button("Retry Alyx connection", type="primary"):
                 _authenticate(username, password, shared=True)
                 st.rerun()
