@@ -593,3 +593,11 @@ main:has(.rec-detail) { padding-bottom: 16px; }
 .neural-label.good { background: #3E9B6E; }
 .neural-label.non_soma_good { background: #8FCBAA; }
 .rec-session-replay { height: 100%; min-height: 0; overflow: hidden; }
+.neural-panel.wide { grid-column: 1 / -1; }
+.neural-expand { margin-left: 10px; width: 24px; height: 22px; border: 1px solid var(--rs-line); border-radius: 6px; background: #fff; color: var(--rs-ink); font-size: 13px; line-height: 1; cursor: pointer; vertical-align: middle; }
+.neural-expand:hover { border-color: var(--rs-accent); color: var(--rs-accent); }
+.neural-overlay { position: fixed; inset: 0; z-index: 1000; display: flex; padding: 24px; background: rgb(15 23 42 / 62%); }
+.neural-overlay-box { flex: 1 1 auto; display: flex; flex-direction: column; gap: 10px; min-width: 0; min-height: 0; padding: 14px 16px; border-radius: 12px; background: var(--rs-surface, #fff); box-shadow: 0 20px 60px rgb(0 0 0 / 35%); }
+.neural-overlay-head { flex: none; display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--rs-ink); }
+.neural-overlay-head span { color: var(--rs-ink-3); }
+.neural-overlay-head button { margin-left: auto; width: 30px; height: 28px; border: 1px solid var(--rs-line); border-radius: 7px; background: #fff; font: inherit; cursor: pointer; }

@@ -337,7 +337,8 @@ class EphysService:
         if data is None:
             return None
         result = neural.population(data, event)
-        figures = neural.population_figures(result)
+        # Correct bouts only for now (the error and missed responses are still computed).
+        figures = neural.population_figures(result, outcomes=("Correct",))
         return {"event": event, "events": [{"key": key, "label": label} for key, (label, _) in neural.EVENTS.items()],
                 "trials": result["trials"], "total_trials": result["total_trials"], "good_units": int(len(result["units"])),
                 "regions": [{"region": item["region"], "units": item["units"]} for item in result["regions"]],
@@ -382,14 +383,15 @@ class EphysService:
             raise FileNotFoundError("No raw AP recording (rec/<probe>/*.ap.cbin) for this probe")
         return found[0]
 
-    def raw_snippet(self, mouse: str, date: str, probe: str, start_s: float) -> tuple[bytes, dict] | None:
+    def raw_snippet(self, mouse: str, date: str, probe: str, start_s: float, columns: int = neural.RAW_COLUMNS) -> tuple[bytes, dict] | None:
         cbin = self.raw_cbin(mouse, date, probe)
         if cbin is None:
             return None
-        key = (str(cbin), round(float(start_s), 2))
+        columns = int(min(max(columns, 200), 3000))
+        key = (str(cbin), round(float(start_s), 2), columns)
         cached = self._raw_cache.get(key)
         if cached is None:
-            cached = neural.raw_snippet_png(str(cbin), start_s)
+            cached = neural.raw_snippet_png(str(cbin), start_s, columns=columns)
             self._raw_cache[key] = cached
             while len(self._raw_cache) > 24:
                 self._raw_cache.pop(next(iter(self._raw_cache)))

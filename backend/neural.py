@@ -182,8 +182,8 @@ def _axis_title(label: str) -> str:
     return f"Time from {label[0].lower()}{label[1:]} (s)"
 
 
-def population_figures(result: dict) -> dict:
-    """Region × outcome response grid and the depth-sorted heatmap of every good unit."""
+def population_figures(result: dict, outcomes: tuple[str, ...] = OUTCOMES) -> dict:
+    """Region × outcome response grid (``outcomes`` only) and the depth-sorted heatmap of every good unit."""
     centers, label = result["time_s"], result["label"]
     regions = result["regions"]
     grid = None
@@ -194,7 +194,7 @@ def population_figures(result: dict) -> dict:
                              subplot_titles=[f"{item['region']} · {item['units']} units" for item in regions])
         for index, item in enumerate(regions):
             row, column = index // columns + 1, index % columns + 1
-            for name in OUTCOMES:
+            for name in outcomes:
                 values = result["z_by"][name][item["rows"]]
                 values = values[np.isfinite(values).all(axis=1)]
                 if not len(values):
@@ -210,7 +210,7 @@ def population_figures(result: dict) -> dict:
                                row=row, col=column)
             grid.add_vline(x=0, line={"color": "#94A3B8", "width": 1, "dash": "dot"}, row=row, col=column)
         style_detail_figure(grid, height=240 * rows + 60)
-        grid.update_layout(showlegend=True, margin={"l": 50, "r": 16, "t": 52, "b": 46},
+        grid.update_layout(showlegend=len(outcomes) > 1, margin={"l": 50, "r": 16, "t": 52, "b": 46},
                            legend={"orientation": "h", "x": 1, "xanchor": "right", "y": 1.0, "yanchor": "bottom", "yref": "container", "font": {"size": 11}})
         grid.update_annotations(font={"size": 12, "color": "#172033"})
         grid.update_xaxes(range=[centers[0], centers[-1]], fixedrange=True)

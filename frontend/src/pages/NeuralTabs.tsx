@@ -1,9 +1,10 @@
 /**
  * Activity and Units tabs of a recording, aligned on the arrival on site. Each fits on one screen:
- * Activity shows the response by region, every good unit by depth, the RMS and a raw-data view;
+ * Activity shows the response by region (correct bouts), the RMS and a raw-data view that opens full screen;
  * Units lists the spikepack units and shows the selected one.
  */
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { api } from '../api'
 import { ErrorState, LoadingState } from '../components/AsyncState'
 import { PlotlyFigure, type PlotlyFigureJson } from '../components/PlotlyFigure'
@@ -26,8 +27,8 @@ function useFetch<T>(key: string, load: (signal: AbortSignal) => Promise<T>) {
 }
 
 /** A card whose plot fills the card (the page is a fixed grid, nothing scrolls). */
-function Panel({ title, note, children }: { title: string; note?: ReactNode; children: ReactNode }) {
-  return <section className="rec-card neural-panel">
+function Panel({ title, note, children, className = '' }: { title: string; note?: ReactNode; children: ReactNode; className?: string }) {
+  return <section className={`rec-card neural-panel ${className}`}>
     <div className="rec-card-head"><h3>{title}</h3>{note && <span>{note}</span>}</div>
     <div className="neural-panel-body">{children}</div>
   </section>
@@ -51,11 +52,8 @@ export function ActivityView({ row }: { row: RecordingRow }) {
   const body = (content: (data: PopulationResponse) => ReactNode) => population.error ? <ErrorState error={population.error} />
     : shown ? content(shown) : <LoadingState label="Loading spikes and bouts…" />
   return <div className="neural-grid">
-    <Panel title="Response to the arrival on site" note={shown ? <TrialCounts trials={shown.trials} /> : undefined}>
+    <Panel title="Response to the arrival on site" note={shown ? <><TrialCounts trials={{ Correct: shown.trials.Correct ?? 0 }} /> bouts · z-score vs before −0.5 s</> : undefined}>
       {body((data) => <Fill figure={data.regions_figure} empty="No region has at least 3 good units." />)}
-    </Panel>
-    <Panel title="Every good unit, by depth" note={shown ? `${shown.good_units} good units · z-score vs before −0.5 s` : undefined}>
-      {body((data) => <Fill figure={data.units_figure} empty="No good unit on this probe." />)}
     </Panel>
     <Panel title="RMS over time" note="AP band, per channel">
       {rms.error ? <div className="empty-state">{rms.error}</div> : rms.dataKey === row.id && rms.data ? <Fill figure={rms.data.figure} empty="No saved RMS." /> : <LoadingState label="Loading RMS…" />}
@@ -64,34 +62,59 @@ export function ActivityView({ row }: { row: RecordingRow }) {
   </div>
 }
 
-/** Raw AP band (high-passed, destriped), one second at a time, like IBL's viewephys. */
+/** Raw AP band (high-passed, destriped), one second at a time, like IBL's viewephys; opens full screen. */
 function RawView({ row }: { row: RecordingRow }) {
   const duration = Math.max(1, Math.floor((row.duration_min ?? 60) * 60) - 1)
   const [start, setStart] = useState(() => Math.floor(duration / 2))
+  const [large, setLarge] = useState(false)
+  useEffect(() => { setStart(Math.floor(duration / 2)); setLarge(false) }, [row.id, duration])
+  const go = (value: number) => setStart(Math.max(0, Math.min(duration, value)))
+  const note = `${start} – ${start + 1} s · destriped AP band · ±100 µV`
+  return <Panel title="Raw data" className="wide" note={<>{note}<button type="button" className="neural-expand" onClick={() => setLarge(true)} title="Open full screen" aria-label="Open the raw data full screen">⤢</button></>}>
+    <RawPicture row={row} start={start} duration={duration} onGo={go} columns={1000} />
+    {large && createPortal(<RawOverlay title={`${row.mouse} · ${row.date} · ${row.probe} · ${note}`} onClose={() => setLarge(false)}>
+      <RawPicture row={row} start={start} duration={duration} onGo={go} columns={2400} />
+    </RawOverlay>, document.body)}
+  </Panel>
+}
+
+function RawPicture({ row, start, duration, onGo, columns }: { row: RecordingRow; start: number; duration: number; onGo: (value: number) => void; columns: number }) {
   const [draft, setDraft] = useState(start)
   const [state, setState] = useState<{ loading: boolean; error: string }>({ loading: true, error: '' })
-  useEffect(() => { const middle = Math.floor(duration / 2); setStart(middle); setDraft(middle) }, [row.id, duration])
-  const src = `/api/mice/${encodeURIComponent(row.mouse)}/ephys/sessions/${row.date}/${encodeURIComponent(row.probe)}/raw.png?t=${start}`
+  useEffect(() => setDraft(start), [start])
+  const src = `/api/mice/${encodeURIComponent(row.mouse)}/ephys/sessions/${row.date}/${encodeURIComponent(row.probe)}/raw.png?t=${start}&w=${columns}`
   useEffect(() => setState({ loading: true, error: '' }), [src])
-  const go = (value: number) => { const next = Math.max(0, Math.min(duration, value)); setStart(next); setDraft(next) }
-  return <Panel title="Raw data" note={`${start} – ${start + 1} s · destriped AP band · ±100 µV`}>
-    <div className="neural-raw">
-      <div className="neural-raw-image">
-        {state.error ? <div className="empty-state">{state.error}</div> : <img src={src} alt={`Raw AP band from ${start} s`}
-          onLoad={() => setState({ loading: false, error: '' })}
-          onError={() => setState({ loading: false, error: 'The raw recording (rec/<probe>/*.ap.cbin) is not available.' })} />}
-        {state.loading && !state.error && <span className="neural-raw-loading">Loading…</span>}
-        <span className="neural-raw-axis top">surface</span><span className="neural-raw-axis bottom">tip</span>
-      </div>
-      <div className="neural-raw-controls">
-        <button type="button" onClick={() => go(start - 1)} disabled={start <= 0} aria-label="One second back">‹</button>
-        <input type="range" min={0} max={duration} step={1} value={draft} aria-label="Time in the recording (s)"
-          onChange={(event) => setDraft(Number(event.target.value))}
-          onPointerUp={() => go(draft)} onKeyUp={() => go(draft)} />
-        <button type="button" onClick={() => go(start + 1)} disabled={start >= duration} aria-label="One second forward">›</button>
-      </div>
+  return <div className="neural-raw">
+    <div className="neural-raw-image">
+      {state.error ? <div className="empty-state">{state.error}</div> : <img src={src} alt={`Raw AP band from ${start} s`}
+        onLoad={() => setState({ loading: false, error: '' })}
+        onError={() => setState({ loading: false, error: 'The raw recording (rec/<probe>/*.ap.cbin) is not available.' })} />}
+      {state.loading && !state.error && <span className="neural-raw-loading">Loading…</span>}
+      <span className="neural-raw-axis top">surface</span><span className="neural-raw-axis bottom">tip</span>
     </div>
-  </Panel>
+    <div className="neural-raw-controls">
+      <button type="button" onClick={() => onGo(start - 1)} disabled={start <= 0} aria-label="One second back">‹</button>
+      <input type="range" min={0} max={duration} step={1} value={draft} aria-label="Time in the recording (s)"
+        onChange={(event) => setDraft(Number(event.target.value))}
+        onPointerUp={() => onGo(draft)} onKeyUp={() => onGo(draft)} />
+      <button type="button" onClick={() => onGo(start + 1)} disabled={start >= duration} aria-label="One second forward">›</button>
+    </div>
+  </div>
+}
+
+/** Full-screen layer; Escape or the backdrop closes it (without leaving the recording). */
+function RawOverlay({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); onClose() } }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [onClose])
+  return <div className="neural-overlay" role="dialog" aria-modal="true" aria-label="Raw data" onClick={(event) => { if (event.target === event.currentTarget) onClose() }}>
+    <div className="neural-overlay-box">
+      <div className="neural-overlay-head"><strong>Raw data</strong><span>{title}</span><button type="button" onClick={onClose} aria-label="Close">✕</button></div>
+      {children}
+    </div>
+  </div>
 }
 
 type SortKey = 'unit_id' | 'region' | 'depth_um' | 'firing_rate' | 'snr' | 'amplitude_median'
