@@ -1,19 +1,13 @@
-"""Read-only bridge to the current Streamlit Mouse data implementation.
+"""Read-only bridge serving the Mouse data behavior views to the API.
 
-The Plotly builders are loaded from ``app.py`` with their decorators removed,
-without importing or executing the Streamlit application. This deliberately
-keeps one source of truth for scientific calculations, labels and colors while
-the migration is progressive.
+Figures and replay payloads come from ``dashboard.plots.behavior_figures``.
 """
 
 from __future__ import annotations
 
-import ast
 import base64
 from functools import lru_cache
-import html
 import json
-import os
 import re
 from pathlib import Path
 
@@ -23,41 +17,26 @@ import pyarrow as pa
 import pyarrow.feather as feather
 import plotly.graph_objects as go
 import plotly.io as pio
-from matplotlib.colors import LinearSegmentedColormap, to_hex
-from plotly.subplots import make_subplots
 from scipy.ndimage import gaussian_filter1d
-from scipy.stats import gaussian_kde
 from sklearn.linear_model import LinearRegression
 
 from backend.behavior_analysis_figure import behavior_analysis_figure, behavior_analysis_panels, stage_legend
 from backend.data_cache import mirror_path
-from dashboard.behavior import compact_progression_figure, recent_sessions
+from dashboard.behavior import recent_sessions
+from dashboard.plots import behavior_figures
+from dashboard.plots.behavior_figures import NAVY
 from dashboard.plots.behavior import (
-    MIN_TASK_CORRECT_BOUTS,
     PROTOCOL_LABELS,
     compute_failures,
-    count_licks,
     count_reward_per_bout,
-    count_valid_bouts,
-    count_licked_bouts,
     extract_bout_timeline_data,
-    fit_exponential_trend_with_band,
-    prepare_mouse_dataframe,
-    prepare_session_arrays,
-    valid_bout_mask_from_row,
     licked_bout_mask_from_row,
+    prepare_mouse_dataframe,
 )
 
 
 ROOT = Path(__file__).resolve().parents[1]
 CATALOG_COLUMNS = ["Mouse_ID", "Date", "Version", "Protocol"]
-NAVY = "#263548"
-PANEL_BG = "#F8FAFB"
-BEHAVIOR_PLOT_COLORS = {
-    "blue": "#278DBB", "violet": "#7654A8", "green": "#31956E",
-    "orange": "#D18432", "rose": "#C94E6B", "gray": "#9AA8B6",
-}
-BEHAVIOR_PROTOCOL_COLORS = {1: "#F4D35E", 2: "#F59E0B", 3: "#CF725E", 4: "#7C3AED"}
 
 
 def source_signature(path: Path) -> tuple[int, int]:
@@ -89,50 +68,8 @@ def load_behavior_mouse(path: str, signature, mouse_id: str) -> pd.DataFrame:
     return _mouse_frame(path, tuple(signature), str(mouse_id)).copy()
 
 
-def _load_streamlit_builders() -> dict[str, object]:
-    names = {
-        "style_detail_figure", "_behavior_date_colors", "_finish_behavior_plot",
-        "_valid_failure_values", "_failure_distribution_figure",
-        "build_behavior_plot", "build_behavior_session_plot",
-        "behavior_session_info_values",
-        "replay_numeric_array", "arrivals_from_traveling_epochs",
-        "replay_event_times", "infer_replay_sites",
-        "build_behavior_replay_payload", "build_behavior_replay_html",
-    }
-    tree = ast.parse((ROOT / "app.py").read_text(encoding="utf-8"))
-    nodes = []
-    for node in tree.body:
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name in names:
-            node.decorator_list = []
-            nodes.append(node)
-    missing = names - {node.name for node in nodes}
-    if missing:
-        raise RuntimeError(f"Missing Streamlit bridge functions: {sorted(missing)}")
-    namespace = {
-        "np": np, "pd": pd, "go": go, "make_subplots": make_subplots,
-        "html": html, "json": json,
-        "LinearSegmentedColormap": LinearSegmentedColormap, "to_hex": to_hex,
-        "gaussian_filter1d": gaussian_filter1d, "gaussian_kde": gaussian_kde,
-        "LinearRegression": LinearRegression, "NAVY": NAVY, "PANEL_BG": PANEL_BG,
-        "BEHAVIOR_PLOT_COLORS": BEHAVIOR_PLOT_COLORS,
-        "BEHAVIOR_PROTOCOL_COLORS": BEHAVIOR_PROTOCOL_COLORS,
-        "MIN_TASK_CORRECT_BOUTS": MIN_TASK_CORRECT_BOUTS,
-        "PROTOCOL_LABELS": PROTOCOL_LABELS, "compute_failures": compute_failures,
-        "count_licks": count_licks, "count_reward_per_bout": count_reward_per_bout,
-        "count_valid_bouts": count_valid_bouts,
-        "count_licked_bouts": count_licked_bouts,
-        "extract_bout_timeline_data": extract_bout_timeline_data,
-        "fit_exponential_trend_with_band": fit_exponential_trend_with_band,
-        "prepare_session_arrays": prepare_session_arrays,
-        "valid_bout_mask_from_row": valid_bout_mask_from_row,
-        "licked_bout_mask_from_row": licked_bout_mask_from_row,
-        "load_behavior_mouse": load_behavior_mouse,
-    }
-    exec(compile(ast.Module(body=nodes, type_ignores=[]), str(ROOT / "app.py"), "exec"), namespace)
-    return namespace
-
-
-BUILDERS = _load_streamlit_builders()
+def build_behavior_plot(path: str, signature, mouse_id: str, plot_name: str, session_key=None):
+    return behavior_figures.build_behavior_plot(load_behavior_mouse(path, signature, mouse_id), plot_name, session_key)
 
 
 def figure_json(figure: go.Figure | None) -> dict | None:
@@ -394,7 +331,7 @@ class BehaviorService:
     def analysis(self, mouse: str) -> dict | None:
         signature = self._signature()
         plots = {
-            name: BUILDERS["build_behavior_plot"](str(self.database), signature, mouse, name)
+            name: build_behavior_plot(str(self.database), signature, mouse, name)
             for name in ("training_outcomes", "histogram_kde_failures", "kde_failures_by_session", "regression")
         }
         return figure_json(behavior_analysis_figure(plots, self.frame(mouse)))
@@ -403,7 +340,7 @@ class BehaviorService:
         """Card layout: one small figure per panel plus the stage colours for the shared legend."""
         signature = self._signature()
         plots = {
-            name: BUILDERS["build_behavior_plot"](str(self.database), signature, mouse, name)
+            name: build_behavior_plot(str(self.database), signature, mouse, name)
             for name in ("training_outcomes", "histogram_kde_failures", "kde_failures_by_session", "regression")
         }
         panels = behavior_analysis_panels(plots, self.frame(mouse))
@@ -423,16 +360,16 @@ class BehaviorService:
         if rows.empty:
             return None
         row = rows.iloc[0]
-        values = BUILDERS["behavior_session_info_values"](row)
+        values = behavior_figures.behavior_session_info_values(row)
         signature = self._signature()
         figures = {
-            name: figure_json(BUILDERS["build_behavior_plot"](
+            name: figure_json(build_behavior_plot(
                 str(self.database), signature, mouse, name, (date, str(version))
             ))
             for name in ("session_timeline", "session_rewards_failures", "session_failure_distribution")
         }
         figures["session_strategy_slope"] = figure_json(strategy_slope_figure(row))
-        replay_payload = BUILDERS["build_behavior_replay_payload"](row, mouse, date)
+        replay_payload = behavior_figures.build_behavior_replay_payload(row, mouse, date)
         replay_duration = float(replay_payload.get("duration", 0)) if replay_payload is not None else 0
         if replay_duration > 0:
             origin = float(replay_payload["timeOrigin"])
@@ -449,7 +386,7 @@ class BehaviorService:
             strategy_layout["margin"] = {"l": 44, "r": 18, "t": 6, "b": 30}
         replay_html = None
         if replay_payload is not None:
-            replay_html = BUILDERS["build_behavior_replay_html"](
+            replay_html = behavior_figures.build_behavior_replay_html(
                 replay_payload, behavior_only=True, compact=True,
             )
             if replay_html:

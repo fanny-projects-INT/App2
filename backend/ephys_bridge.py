@@ -19,7 +19,8 @@ from PIL import Image
 from plotly.subplots import make_subplots
 from scipy.ndimage import gaussian_filter1d
 
-from backend.behavior_bridge import BUILDERS as BEHAVIOR_BUILDERS, BehaviorService, figure_json
+from backend.behavior_bridge import BehaviorService, figure_json
+from dashboard.plots import behavior_figures
 from backend.config import Settings
 from dashboard.plots.probe import PROFILE_METRICS, build_profile_figure, prepare_profile
 from dashboard.histology import native_histology_info, native_histology_slice
@@ -224,7 +225,7 @@ class EphysService:
         if selected.empty:
             return {"data": None, "reason": "Behavior session is unavailable."}
         row = selected.iloc[0]
-        payload = BEHAVIOR_BUILDERS["build_behavior_replay_payload"](row, mouse, date)
+        payload = behavior_figures.build_behavior_replay_payload(row, mouse, date)
         if payload is None:
             return {"data": None, "reason": "Behavior signals are unavailable for alignment."}
         items = []
@@ -377,10 +378,10 @@ class EphysService:
             behavior_rows = behavior_frame[behavior_frame["Date"].dt.strftime("%Y-%m-%d") == date]
             if not behavior_rows.empty:
                 behavior_row = behavior_rows.iloc[-1]
-                first_lick = BEHAVIOR_BUILDERS["replay_numeric_array"](behavior_row.get("Time First Lick"))
-                values = BEHAVIOR_BUILDERS["arrivals_from_traveling_epochs"](behavior_row.get("Traveling Epochs"), len(first_lick))
+                first_lick = behavior_figures.replay_numeric_array(behavior_row.get("Time First Lick"))
+                values = behavior_figures.arrivals_from_traveling_epochs(behavior_row.get("Traveling Epochs"), len(first_lick))
                 if not np.isfinite(values).any():
-                    values = BEHAVIOR_BUILDERS["replay_numeric_array"](behavior_row.get("Onsite Acc Start Time"))
+                    values = behavior_figures.replay_numeric_array(behavior_row.get("Onsite Acc Start Time"))
                 arrivals = tuple(float(value) for value in values if np.isfinite(value))
         except Exception:
             behavior_row = None
