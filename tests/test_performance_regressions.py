@@ -53,7 +53,7 @@ class PerformanceRegressionTests(unittest.TestCase):
         np.testing.assert_array_equal(actual, expected)
 
     def test_analysis_preserves_counts_and_activity(self):
-        ns = functions('casefold_child', 'casefold_path', 'load_probe_analysis')
+        from dashboard.ephys import load_probe_analysis
         with tempfile.TemporaryDirectory() as tmp:
             session = Path(tmp)
             probe = session / 'alf' / 'probe00'
@@ -68,7 +68,7 @@ class PerformanceRegressionTests(unittest.TestCase):
             times = np.linspace(0, 100, len(clusters))
             np.save(probe / 'spikes.times.npy', times)
             np.save(probe / 'spikes.clusters.npy', clusters)
-            result = ns['load_probe_analysis'](str(locations), (), on_site_arrival_times=[20., 40.])
+            result = load_probe_analysis(str(locations), (), on_site_arrival_times=[20., 40.])
             expected = np.bincount(clusters[(clusters >= 0) & (clusters < 12)], minlength=12)
             np.testing.assert_array_equal(result['units']['num_spikes'], expected)
             np.testing.assert_allclose(result['units']['firing_rate'], expected/100)

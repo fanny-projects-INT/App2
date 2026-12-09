@@ -1,25 +1,20 @@
-"""Electrophysiology API using the current Python analysis functions."""
+"""Electrophysiology API on top of dashboard.ephys (probe analysis and figures)."""
 
 from __future__ import annotations
 
-import ast
-import base64
 from io import BytesIO
 from functools import lru_cache
-import hashlib
 import json
 from pathlib import Path
 import re
 
 import numpy as np
 import pandas as pd
-import plotly.graph_objects as go
-import plotly.io as pio
 from PIL import Image
-from plotly.subplots import make_subplots
-from scipy.ndimage import gaussian_filter1d
 
 from backend.behavior_bridge import BehaviorService, figure_json
+from dashboard import ephys
+from dashboard.ephys import casefold_path
 from dashboard.plots import behavior_figures
 from backend.config import Settings
 from dashboard.plots.probe import PROFILE_METRICS, build_profile_figure, prepare_profile
@@ -28,24 +23,6 @@ from dashboard.ephys_qc import heatmap as raw_qc_heatmap, load_saved_rms, prepar
 
 
 ROOT = Path(__file__).resolve().parents[1]
-NAVY = "#263548"
-PANEL_BG = "#F8FAFB"
-MUTED = "#748091"
-ALLEN_BREGMA_MLAPDV_UM = np.array([5739.0, 5400.0, 332.0])
-
-
-def casefold_child(parent: Path, name: str) -> Path:
-    direct = parent / name
-    if direct.exists() or not parent.is_dir():
-        return direct
-    return next((child for child in parent.iterdir() if child.name.casefold() == name.casefold()), direct)
-
-
-def casefold_path(base: Path, *parts) -> Path:
-    value = Path(base)
-    for part in parts:
-        value = casefold_child(value, str(part))
-    return value
 
 
 ALIGNMENT_CHOICES = ("manual", "auto")
@@ -145,66 +122,9 @@ def analysis_signature(path: Path, session_dir: str, probe: str) -> tuple:
     return tuple((str(item), item.stat().st_mtime_ns, item.stat().st_size) for item in watched if item.exists())
 
 
-def _runtime():
-    function_names = {
-        "brain_region_color", "load_probe_analysis",
-        "build_activity_heatmap", "build_peri_bout_figure", "build_qc_figure",
-        "build_qc_selectivity_figure", "load_probe_tracks", "load_obj_mesh",
-        "fit_straight_probe", "clip_line_to_brain", "session_color", "build_probe_figure",
-        "source_signature", "load_bombcell_mua_thresholds", "format_bombcell_threshold",
-    }
-    assignment_names = {
-        "BRAIN_REGION_COLORS", "BRAIN_REGION_PALETTE", "QC_COLORS", "SESSION_PALETTE",
-        "DEFAULT_BOMBCELL_MUA_THRESHOLDS", "BOMBCELL_CRITERION_LABELS",
-    }
-    tree = ast.parse((ROOT / "app.py").read_text(encoding="utf-8"))
-    nodes = []
-    for node in tree.body:
-        if isinstance(node, ast.Assign) and any(isinstance(target, ast.Name) and target.id in assignment_names for target in node.targets):
-            nodes.append(node)
-        elif isinstance(node, ast.FunctionDef) and node.name in function_names:
-            node.decorator_list = []
-            nodes.append(node)
-    missing = function_names - {node.name for node in nodes if isinstance(node, ast.FunctionDef)}
-    if missing:
-        raise RuntimeError(f"Missing app.py functions for the ephys bridge: {sorted(missing)}")
-    namespace = {
-        "style_detail_figure": behavior_figures.style_detail_figure,
-        "Path": Path, "np": np, "pd": pd, "json": json, "go": go, "ast": ast,
-        "make_subplots": make_subplots, "gaussian_filter1d": gaussian_filter1d,
-        "hashlib": hashlib, "casefold_path": casefold_path,
-        "Image": Image, "ALLEN_BREGMA_MLAPDV_UM": ALLEN_BREGMA_MLAPDV_UM,
-        "BOMBCELL_CONFIG": Path.home() / "Documents" / "ephys" / "pipeline" / "config.py",
-        "NAVY": NAVY, "PANEL_BG": PANEL_BG, "MUTED": MUTED,
-    }
-    exec(compile(ast.Module(body=nodes, type_ignores=[]), str(ROOT / "app.py"), "exec"), namespace)
-    return namespace
-
-
-RUNTIME = _runtime()
-
-
-def _replay_runtime():
-    tree = ast.parse((ROOT / "app.py").read_text(encoding="utf-8"))
-    names = {"attach_ephys_to_replay", "build_replay_atlas_slices"}
-    nodes = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name in names]
-    missing = names - {node.name for node in nodes}
-    if missing:
-        raise RuntimeError(f"Missing app.py functions for the ephys bridge: {sorted(missing)}")
-    for node in nodes:
-        node.decorator_list = []
-    namespace = {"np": np, "pd": pd, "Image": Image, "BytesIO": BytesIO,
-                 "base64": base64, "brain_region_color": RUNTIME["brain_region_color"]}
-    exec(compile(ast.Module(body=nodes, type_ignores=[]), str(ROOT / "app.py"), "exec"), namespace)
-    return namespace
-
-
-REPLAY_RUNTIME = _replay_runtime()
-
-
 @lru_cache(maxsize=8)
 def _atlas_slices(annotation: str, structures: str, regions: tuple[str, ...]) -> dict:
-    return REPLAY_RUNTIME["build_replay_atlas_slices"](
+    return ephys.build_replay_atlas_slices(
         annotation, None, structures, None, regions, 264.0,
     )
 
@@ -238,7 +158,7 @@ class EphysService:
         items = []
         for probe_row in rows.itertuples(index=False):
             path = Path(probe_row.path)
-            data = RUNTIME["load_probe_analysis"](
+            data = ephys.load_probe_analysis(
                 str(path), analysis_signature(path, probe_row.session_dir, probe_row.probe),
                 probe_row.source, probe_row.session_dir, probe_row.probe, (), include_activity=True,
             )
@@ -252,7 +172,7 @@ class EphysService:
                           "alignment": alignment})
         if not items:
             return {"data": None, "reason": "No probe is aligned to this behavior session."}
-        payload = REPLAY_RUNTIME["attach_ephys_to_replay"](payload, items)
+        payload = ephys.attach_ephys_to_replay(payload, items)
         active_regions = tuple(dict.fromkeys(
             region for item in items for region in (item.get("regional_activity") or {}).get("regions", {})
         ))
@@ -321,13 +241,13 @@ class EphysService:
         available_probes = session_rows["probe"].astype(str).tolist()
         selected_probe = selected_probe if selected_probe in available_probes else available_probes[0]
         records = frame[["mouse", "date", "probe", "path", "session_dir", "source"]].to_dict("records")
-        tracks = RUNTIME["load_probe_tracks"](records, ())
+        tracks = ephys.load_probe_tracks(records, ())
         atlas = self.settings.atlas_dir
         brain_path = atlas / "meshes" / "997.obj"
         if not brain_path.is_file():
             return {"figure": None, "reason": f"Allen atlas mesh not found: {brain_path}", "sessions": self._session_cards(frame, tracks)}
         try:
-            brain_mesh = RUNTIME["load_obj_mesh"](str(brain_path), ())
+            brain_mesh = ephys.load_obj_mesh(str(brain_path), ())
         except OSError as error:
             return {"figure": None, "reason": f"Unable to read Allen atlas mesh: {error}", "sessions": self._session_cards(frame, tracks)}
         region_meshes = {}
@@ -341,11 +261,11 @@ class EphysService:
             path = atlas / "meshes" / f"{structure_id}.obj"
             if path.is_file():
                 try:
-                    region_meshes[region] = RUNTIME["load_obj_mesh"](str(path), ())
+                    region_meshes[region] = ephys.load_obj_mesh(str(path), ())
                 except OSError:
                     continue
         annotation = atlas / "annotation.tiff"
-        figure = RUNTIME["build_probe_figure"](
+        figure = ephys.build_probe_figure(
             tracks, brain_mesh, region_meshes=region_meshes,
             selected_session=selected_date, selected_probe=selected_probe,
             annotation_path=str(annotation) if annotation.is_file() else None,
@@ -392,21 +312,21 @@ class EphysService:
                 arrivals = tuple(float(value) for value in values if np.isfinite(value))
         except Exception:
             behavior_row = None
-        data = RUNTIME["load_probe_analysis"](
+        data = ephys.load_probe_analysis(
             str(path), analysis_signature(path, row["session_dir"], probe), row["source"],
             row["session_dir"], probe, arrivals, include_activity=include_activity,
         )
         units = data["units"]
         channels = data["channels"]
         labels = units["bombcell_label"].astype(str).value_counts().to_dict() if not units.empty else {}
-        quality = RUNTIME["build_qc_figure"](units) if not units.empty else None
-        selectivity = RUNTIME["build_qc_selectivity_figure"](units) if not units.empty else None
-        activity = RUNTIME["build_activity_heatmap"](data["activity_heatmap"], height=430) if data.get("activity_heatmap") is not None else None
-        peri = RUNTIME["build_peri_bout_figure"](data["peri_bout"], height=430) if data.get("peri_bout") is not None else None
+        quality = ephys.build_qc_figure(units) if not units.empty else None
+        selectivity = ephys.build_qc_selectivity_figure(units) if not units.empty else None
+        activity = ephys.build_activity_heatmap(data["activity_heatmap"], height=430) if data.get("activity_heatmap") is not None else None
+        peri = ephys.build_peri_bout_figure(data["peri_bout"], height=430) if data.get("peri_bout") is not None else None
         segments, profile_good, region_summary = prepare_profile(channels, units)
         available = [name for name in PROFILE_METRICS if name in profile_good and pd.to_numeric(profile_good[name], errors="coerce").notna().any()]
         metric = profile_metric if profile_metric in available or profile_metric == "good_units" else (available[0] if available else "good_units")
-        profile = build_profile_figure(segments, profile_good, RUNTIME["brain_region_color"], metric=metric, region_summary=region_summary)
+        profile = build_profile_figure(segments, profile_good, ephys.brain_region_color, metric=metric, region_summary=region_summary)
         columns = [column for column in ["unit_id", "bombcell_label", "brain_region", "depth_um", "num_spikes", "firing_rate", "snr", "presence_ratio", "rp_contamination", "amplitude_median", "drift_ptp"] if column in units]
         unit_rows = units[columns].replace({np.nan: None}).head(500).to_dict("records")
         raw_qc = None

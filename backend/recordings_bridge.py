@@ -23,8 +23,9 @@ import numpy as np
 import pandas as pd
 from PIL import Image
 
+from dashboard import ephys
 from backend.ephys_bridge import (
-    ALIGNMENT_CHOICES, RUNTIME, alignment_choice_path, alignment_in_use, casefold_path, manual_shift_of, manual_shifted_path,
+    ALIGNMENT_CHOICES, alignment_choice_path, alignment_in_use, casefold_path, manual_shift_of, manual_shifted_path,
     proposed_locations_path, read_alignment_choice,
 )
 
@@ -214,7 +215,7 @@ def _atlas_meshes(atlas_dir: str) -> dict:
         path = atlas / "meshes" / f"{int(item['id'])}.obj"
         if not path.is_file():
             return None
-        vertices, faces = RUNTIME["load_obj_mesh"](str(path), ())
+        vertices, faces = ephys.load_obj_mesh(str(path), ())
         vertices, faces = _decimate(np.asarray(vertices, dtype=float), np.asarray(faces), cell_um)
         vertices = to_flat_skull(vertices)
         red, green, blue = item.get("rgb_triplet", [200, 200, 200])
@@ -565,10 +566,10 @@ def _segments(axial: np.ndarray, regions: list[str], atlas: AllenAtlas, position
 def _geometry(points_ccf: np.ndarray, annotation: Image.Image | None, frame_cache: dict) -> dict | None:
     if len(points_ccf) < 2 or not np.isfinite(points_ccf).all():
         return None
-    fitted, rmse = RUNTIME["fit_straight_probe"](points_ccf)
+    fitted, rmse = ephys.fit_straight_probe(points_ccf)
     if annotation is not None:
         try:
-            clipped, entry = RUNTIME["clip_line_to_brain"](fitted, annotation, frame_cache)
+            clipped, entry = ephys.clip_line_to_brain(fitted, annotation, frame_cache)
         except (OSError, ValueError, IndexError):
             clipped, entry = fitted, fitted[np.argmin(fitted[:, 1])]
     else:
