@@ -152,6 +152,10 @@ def strategy_slope_figure(row: pd.Series) -> go.Figure | None:
     return figure
 
 
+# Raw session folder suffix for each DB protocol code.
+SESSION_FOLDER_SUFFIX = {1: "1stTraining", 2: "2ndTraining", 3: "Task", 4: "Task_flexiflipping"}
+
+
 class BehaviorService:
     def __init__(self, database: Path, video_root: Path | None = None, ephys_root: Path | None = None):
         self.source_database = database
@@ -203,6 +207,17 @@ class BehaviorService:
             session_dir for session_dir in mouse_root.iterdir()
             if session_dir.is_dir() and session_dir.name.casefold().startswith(prefix.casefold())
         ]
+        # Several folders can share date and version (e.g. 2026-12-04_1_Task and
+        # 2026-12-04_1_spontaneous_task): take the one of the session's protocol.
+        expected = SESSION_FOLDER_SUFFIX.get(self._session_protocol(mouse, date, version))
+
+        def folder_rank(session_dir: Path) -> int:
+            suffix = session_dir.name[len(prefix):].casefold()
+            if expected is not None and suffix == expected.casefold():
+                return 0
+            return 2 if "spontaneous" in suffix else 1
+
+        matching_dirs.sort(key=folder_rank)
         for session_dir in matching_dirs:
             if not session_dir.is_dir() or not session_dir.name.casefold().startswith(prefix.casefold()):
                 continue
@@ -220,6 +235,18 @@ class BehaviorService:
             if candidates:
                 return next((path for path in candidates if path.suffix.casefold() == ".mp4"), candidates[0])
         return None
+
+    def _session_protocol(self, mouse: str, date: str, version: str) -> int | None:
+        try:
+            frame = self.frame(mouse)
+        except (FileNotFoundError, OSError):
+            return None
+        if frame.empty:
+            return None
+        rows = frame[(frame["Date"].dt.strftime("%Y-%m-%d") == date) & (frame["Version"].astype(str) == str(version))]
+        if rows.empty or pd.isna(rows.iloc[0]["Protocol"]):
+            return None
+        return int(rows.iloc[0]["Protocol"])
 
     def video_sync(self, video_path: Path | None, row, replay_origin: float) -> dict | None:
         if video_path is None:
