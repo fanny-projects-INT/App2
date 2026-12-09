@@ -1,8 +1,6 @@
-import ast
 import tempfile
 import unittest
 from pathlib import Path
-from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
@@ -11,31 +9,9 @@ import pandas as pd
 class ArenaVideoOverlayTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        tree = ast.parse(Path("app.py").read_text(encoding="utf-8"))
-        selected = [
-            node for node in tree.body
-            if (
-                isinstance(node, ast.Assign)
-                and any(isinstance(target, ast.Name) and target.id == "OPENFIELD_SKELETON_CORE_POINTS"
-                        for target in node.targets)
-            ) or (
-                isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
-                and node.name in {
-                    "load_openfield_skeleton_overlay",
-                    "build_openfield_video_overlay_html",
-                }
-            )
-        ]
-        cache_data = lambda *args, **kwargs: (lambda function: function)
-        namespace = {
-            "np": np,
-            "pd": pd,
-            "json": __import__("json"),
-            "st": SimpleNamespace(cache_data=cache_data),
-        }
-        exec(compile(ast.Module(body=selected, type_ignores=[]), "app.py", "exec"), namespace)
-        cls.load_overlay = staticmethod(namespace["load_openfield_skeleton_overlay"])
-        cls.build_html = staticmethod(namespace["build_openfield_video_overlay_html"])
+        from dashboard.arena_overlay import build_openfield_video_overlay_html, load_openfield_skeleton_overlay
+        cls.load_overlay = staticmethod(load_openfield_skeleton_overlay)
+        cls.build_html = staticmethod(build_openfield_video_overlay_html)
 
     def test_tracking_is_sampled_and_low_confidence_points_are_hidden(self):
         with tempfile.TemporaryDirectory() as temporary:

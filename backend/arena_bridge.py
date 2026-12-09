@@ -1,19 +1,16 @@
-"""Read-only Arena tests service using the current Python metric pipeline."""
+"""Read-only Arena tests service on top of dashboard.arena and dashboard.arena_overlay."""
 
 from __future__ import annotations
 
-import ast
-import html
-import json
 from pathlib import Path
 import re
 import sqlite3
 
-import numpy as np
 import pandas as pd
 
 from backend.config import Settings
 from dashboard import arena as arena_metrics
+from dashboard import arena_overlay
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -23,35 +20,6 @@ ASSAYS = {
     "SIT": {"table": "sit_sessions", "date": "sit_date", "color": "#D99A48"},
 }
 VIDEO_SUFFIXES = {".mp4", ".avi", ".mov", ".mkv", ".webm"}
-OPENFIELD_SKELETON_CORE_POINTS = ("nose", "neck", "torso", "tail_base")
-OPENFIELD_BEHAVIOR_COLORS = {
-    "Static": "#6C7890", "Walking": "#4D9FC7", "Running": "#2B7FA8",
-    "Rearing": "#80639A", "Wall Rearing": "#B06A9A", "Grooming": "#4F9D7D",
-    "Freezing": "#D99A48",
-}
-
-
-def _load_overlay_builders():
-    names = {
-        "load_openfield_skeleton_overlay", "build_openfield_video_overlay_html",
-        "load_openfield_behavior_sidecar", "build_openfield_behavior_sidecar_html",
-    }
-    tree = ast.parse((ROOT / "app.py").read_text(encoding="utf-8"))
-    nodes = []
-    for node in tree.body:
-        if isinstance(node, ast.FunctionDef) and node.name in names:
-            node.decorator_list = []
-            nodes.append(node)
-    namespace = {
-        "np": np, "pd": pd, "html": html, "json": json,
-        "OPENFIELD_SKELETON_CORE_POINTS": OPENFIELD_SKELETON_CORE_POINTS,
-        "OPENFIELD_BEHAVIOR_COLORS": OPENFIELD_BEHAVIOR_COLORS,
-    }
-    exec(compile(ast.Module(body=nodes, type_ignores=[]), str(ROOT / "app.py"), "exec"), namespace)
-    return namespace
-
-
-OVERLAY = _load_overlay_builders()
 
 
 def _visible(mouse: str) -> bool:
@@ -183,14 +151,14 @@ class ArenaService:
         effective_fps = float(fps) if pd.notna(fps) else 50.0
         if tracking and tracking.is_file():
             stat = tracking.stat()
-            payload = OVERLAY["load_openfield_skeleton_overlay"](str(tracking), stat.st_size, stat.st_mtime_ns, effective_fps)
+            payload = arena_overlay.load_openfield_skeleton_overlay(str(tracking), stat.st_size, stat.st_mtime_ns, effective_fps)
             if payload:
-                overlay_html = OVERLAY["build_openfield_video_overlay_html"](payload, f"{mouse}-{assay}-{date}")
+                overlay_html = arena_overlay.build_openfield_video_overlay_html(payload, f"{mouse}-{assay}-{date}")
         if prediction and prediction.is_file():
             stat = prediction.stat()
-            payload = OVERLAY["load_openfield_behavior_sidecar"](str(prediction), stat.st_size, stat.st_mtime_ns, effective_fps)
+            payload = arena_overlay.load_openfield_behavior_sidecar(str(prediction), stat.st_size, stat.st_mtime_ns, effective_fps)
             if payload:
-                sidecar_html = OVERLAY["build_openfield_behavior_sidecar_html"](payload)
+                sidecar_html = arena_overlay.build_openfield_behavior_sidecar_html(payload)
         return {
             "cards": [
                 {"label": "Test", "value": assay}, {"label": "Date", "value": date},
