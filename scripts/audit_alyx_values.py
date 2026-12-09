@@ -18,6 +18,8 @@ if str(ROOT) not in sys.path:
 from dashboard.alyx_client import DEFAULT_LAB, DEFAULT_URL, connect  # noqa: E402
 from dashboard.app_config import alyx_credentials  # noqa: E402
 
+REPORTS = ROOT / "reports" / "alyx"
+
 
 def scalar_leaves(value, path="json"):
     if isinstance(value, dict):
@@ -107,9 +109,10 @@ def main():
         },
         "records": sorted(records, key=lambda row: (row["date"] or "", row["subject"] or "", row["session_id"] or "")),
     }
-    destination = ROOT / "alyx_value_inventory.json"
+    REPORTS.mkdir(parents=True, exist_ok=True)
+    destination = REPORTS / "alyx_value_inventory.json"
     destination.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
-    csv_destination = ROOT / "alyx_session_inventory.csv"
+    csv_destination = REPORTS / "alyx_session_inventory.csv"
     with csv_destination.open("w", newline="", encoding="utf-8-sig") as stream:
         writer = csv.DictWriter(stream, fieldnames=list(records[0]) if records else [])
         writer.writeheader()

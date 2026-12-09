@@ -10,8 +10,9 @@ import re
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "alyx_session_inventory.csv"
-DESTINATION = ROOT / "alyx_harmonization_corrections.csv"
+REPORTS = ROOT / "reports" / "alyx"
+SOURCE = REPORTS / "alyx_session_inventory.csv"
+DESTINATION = REPORTS / "alyx_harmonization_corrections.csv"
 
 TASK_PROTOCOLS = {
     "VF-1": "1stTraining",

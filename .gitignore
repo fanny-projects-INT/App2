@@ -22,6 +22,5 @@ frontend/*.tsbuildinfo
 /.claude/tmp/
 /.claude/settings.local.json
 
-# One-off Alyx audit outputs (regenerate with scripts/audit_alyx_values.py)
-/alyx_*.csv
-/alyx_value_inventory.json
+# Generated reports (Alyx audit: scripts/audit_alyx_values.py, build_alyx_harmonization_report.py)
+/reports/
