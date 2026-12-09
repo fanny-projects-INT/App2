@@ -156,6 +156,25 @@ class ManualShiftTests(unittest.TestCase):
         self.assertEqual([up160[f"channel_{n}"]["brain_region"] for n in range(20)], [same[f"channel_{n + 8}"]["brain_region"] for n in range(20)])
         self.assertNotEqual({value["brain_region"] for key, value in same.items() if key.startswith("channel_")}, {"x"})
 
+    def test_context_beyond_the_probe_matches_what_a_shift_brings_in(self):
+        from backend.recordings_bridge import (AllenAtlas, _channel_table, _shank, shift_manual_locations,
+                                               track_context, track_direction)
+
+        atlas = AllenAtlas(ATLAS_DIR)
+        locations = _straight_probe(top_dv=-1500.0)
+        picks = np.array([[1500.0, -1000.0, 0.0], [1500.0, -1000.0, -4500.0]])
+        shank = _shank(_channel_table(locations))
+        depths, acronyms, _ = track_context(shank, track_direction(picks), atlas.annotation_path, atlas)
+        context = dict(zip(np.round(depths, 1), acronyms))
+        top, tip = shank["axial"].max(), shank["axial"].min()
+        self.assertEqual((min(depths), max(depths)), (tip - 3000, top + 3000))
+        # Shifted 200 µm up, the top channel sits where the context 200 µm above the top is (and the tip 200 µm below it).
+        up = shift_manual_locations(locations, 200, atlas.annotation_path, atlas, picks)
+        down = shift_manual_locations(locations, -200, atlas.annotation_path, atlas, picks)
+        top_channel = next(key for key, value in locations.items() if key.startswith("channel_") and value["axial"] == top)
+        self.assertEqual(up[top_channel]["brain_region"], context[round(top + 200, 1)])
+        self.assertEqual(down["channel_0"]["brain_region"], context[round(tip - 200, 1)])
+
     def test_service_saves_the_shift_and_the_shifted_table(self):
         import pandas as pd
         from backend.recordings_bridge import RecordingsService

@@ -174,7 +174,11 @@ export type RecordingsAtlas = {
 
 /* Auto-alignment card (Recording viewer › Summary) */
 export type CosmosSegment = { acronym: string; color: string; from_um: number; to_um: number }
-export type AlignmentPlacement = { segments: RecordingSegment[]; cosmos: CosmosSegment[] }
+export type AlignmentPlacement = {
+  segments: RecordingSegment[]; cosmos: CosmosSegment[]
+  /** Regions along the straight track beyond both probe ends (< 0 below the tip, above the top site), for shift previews. */
+  context?: { segments: RecordingSegment[]; cosmos: CosmosSegment[] } | null
+}
 export type DecoderProfile = {
   label: string; segments: CosmosSegment[]; confidence: Array<[number, number]>
   /** Mean log-probability per channel, auto minus current (> 0: prefers the auto-alignment). */

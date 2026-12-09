@@ -435,6 +435,47 @@ def track_direction(points: np.ndarray) -> np.ndarray | None:
     return direction if direction[2] >= 0 else -direction
 
 
+def allen_regions_at(xyz: np.ndarray, annotation_path: Path, atlas: AllenAtlas) -> tuple[np.ndarray, list[str]]:
+    """Allen annotation id and acronym at IBL (x=ML, y=AP, z=DV) µm positions; ``void`` outside the brain."""
+    xyz = np.asarray(xyz, float).reshape(-1, 3)
+    # Annotation frames are coronal sections along AP.
+    ccf = np.column_stack([BREGMA_APDVML[0] - xyz[:, 1], BREGMA_APDVML[1] - xyz[:, 2], BREGMA_APDVML[2] + xyz[:, 0]])
+    voxel = np.round(ccf / 25.0).astype(int)
+    ids = np.zeros(len(voxel), dtype=np.int64)
+    with Image.open(annotation_path) as image:
+        for frame in np.unique(voxel[:, 0]):
+            if not 0 <= frame < image.n_frames:
+                continue
+            image.seek(int(frame))
+            labels = np.asarray(image)
+            rows = np.flatnonzero(voxel[:, 0] == frame)
+            dv, ml = voxel[rows, 1], voxel[rows, 2]
+            ok = (dv >= 0) & (dv < labels.shape[0]) & (ml >= 0) & (ml < labels.shape[1])
+            ids[rows[ok]] = labels[dv[ok], ml[ok]]
+    by_id = atlas.structures["by_id"]
+    acronyms = ["void" if not value else str(by_id.get(int(value), {}).get("acronym", "root")) for value in ids]
+    return ids, acronyms
+
+
+def track_context(shank: pd.DataFrame, direction: np.ndarray, annotation_path: Path, atlas: AllenAtlas,
+                  reach_um: float = MANUAL_SHIFT_MAX_UM, step_um: float = 20.0) -> tuple[np.ndarray, list[str], np.ndarray]:
+    """Regions along the straight track beyond both ends of the probe, up to ``reach_um`` away.
+
+    Same geometry as ``shift_manual_locations``: positions continue from the tip and from the top
+    site along ``direction`` (towards the surface). Returns axial µm (< 0 below the tip, > top above),
+    acronyms and (AP, ML) positions.
+    """
+    axial = shank["axial"].to_numpy(float)
+    xyz = shank[["ml", "ap", "dv"]].to_numpy(float)
+    steps = np.arange(step_um, reach_um + step_um / 2, step_um)
+    below = xyz[0] - steps[:, None] * direction
+    above = xyz[-1] + steps[:, None] * direction
+    positions = np.vstack([below[::-1], above])
+    depths = np.concatenate([axial[0] - steps[::-1], axial[-1] + steps])
+    _, acronyms = allen_regions_at(positions, annotation_path, atlas)
+    return depths, acronyms, positions[:, [1, 0]]
+
+
 def shift_manual_locations(locations: dict, shift_um: float, annotation_path: Path, atlas: AllenAtlas,
                            picks: np.ndarray | None = None) -> dict:
     """Manual channel locations moved by ``shift_um`` along the probe track (> 0: towards the surface).
@@ -453,23 +494,7 @@ def shift_manual_locations(locations: dict, shift_um: float, annotation_path: Pa
     if direction is None:
         raise ValueError("Cannot find the direction of the probe track")
     moved = current + float(shift_um) * direction
-
-    # Allen region of every moved channel (annotation frames are coronal sections along AP).
-    ccf = np.column_stack([BREGMA_APDVML[0] - moved[:, 1], BREGMA_APDVML[1] - moved[:, 2], BREGMA_APDVML[2] + moved[:, 0]])
-    voxel = np.round(ccf / 25.0).astype(int)
-    ids = np.zeros(len(voxel), dtype=np.int64)
-    with Image.open(annotation_path) as image:
-        for frame in np.unique(voxel[:, 0]):
-            if not 0 <= frame < image.n_frames:
-                continue
-            image.seek(int(frame))
-            labels = np.asarray(image)
-            rows = np.flatnonzero(voxel[:, 0] == frame)
-            dv, ml = voxel[rows, 1], voxel[rows, 2]
-            ok = (dv >= 0) & (dv < labels.shape[0]) & (ml >= 0) & (ml < labels.shape[1])
-            ids[rows[ok]] = labels[dv[ok], ml[ok]]
-    by_id = atlas.structures["by_id"]
-    acronyms = ["void" if not value else str(by_id.get(int(value), {}).get("acronym", "root")) for value in ids]
+    ids, acronyms = allen_regions_at(moved, annotation_path, atlas)
 
     shifted = {key: value for key, value in locations.items() if not str(key).startswith("channel_")}
     for order, channel in enumerate(channels["channel"].astype(int)):
@@ -891,6 +916,27 @@ def auto_alignment_profile(session_dir: Path, probe: str, atlas: AllenAtlas) -> 
     if manual_shift_of(read_alignment_choice(session_dir, probe)) and manual_shifted_path(session_dir, probe).is_file():
         manual_path = manual_shifted_path(session_dir, probe)
     current = _channel_table(_json(manual_path))
+    picks = _json(casefold_path(session_dir, "alf", probe, "xyz_picks.json")).get("xyz_picks")
+
+    def context(table: pd.DataFrame) -> dict | None:
+        """Regions beyond both probe ends, so a shift preview shows what comes into view."""
+        if len(table) < 2 or not atlas.annotation_path.is_file():
+            return None
+        direction = track_direction(np.asarray(picks, float)) if picks else None
+        if direction is None:
+            direction = track_direction(table[["ml", "ap", "dv"]].to_numpy(float))
+        if direction is None:
+            return None
+        depths, acronyms, positions = track_context(_shank(table), direction, atlas.annotation_path, atlas)
+        segments = []
+        for side in (depths < 0, depths >= 0):
+            if side.any():
+                segments += _segments(depths[side], [acronyms[i] for i in np.flatnonzero(side)], atlas, positions[side])
+        cosmos = []
+        for side in (depths < 0, depths >= 0):
+            if side.any():
+                cosmos += _cosmos_segments(depths[side], [atlas.cosmos(acronyms[i]) for i in np.flatnonzero(side)], atlas)
+        return {"segments": segments, "cosmos": cosmos}
 
     def placement(table: pd.DataFrame) -> dict:
         if table.empty:
@@ -963,7 +1009,7 @@ def auto_alignment_profile(session_dir: Path, probe: str, atlas: AllenAtlas) -> 
         "offset_um": _finite(proposal.get("descriptive_delta_offset_um"), 1),
         "p_good": _finite(proposal.get("mean_p_good"), 3),
         "review_required": bool(proposal.get("review_required", False)),
-        "current": placement(current),
+        "current": {**placement(current), "context": context(current)},
         "auto": placement(proposed),
         "p_good_profile": p_good,
         "decoders": decoders,

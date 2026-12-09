@@ -516,11 +516,13 @@ main:has(.rec-detail) { padding-bottom: 16px; }
 .rec-aa-head-row .rec-aa-choice { margin-left: auto; gap: 12px; flex-wrap: nowrap; }
 .rec-aa-shift { display: inline-flex; align-items: center; gap: 6px; padding: 3px 4px 3px 10px; border: 1px solid var(--rs-line); border-radius: 8px; background: var(--rs-surface); }
 .rec-aa-shift span { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--rs-ink-3); }
-.rec-aa-shift b { min-width: 64px; text-align: center; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.rec-aa-shift b { width: 78px; flex: none; text-align: center; font-size: 13.5px; font-variant-numeric: tabular-nums; }
 .rec-aa-shift button { height: 24px; min-width: 24px; padding: 0 7px; border: 1px solid var(--rs-line); border-radius: 6px; background: #fff; color: var(--rs-ink); font: inherit; font-size: 13px; cursor: pointer; }
 .rec-aa-shift button:disabled { opacity: .45; cursor: default; }
 .rec-aa-shift button.apply { border-color: var(--rs-accent); background: var(--rs-accent); color: #fff; font-size: 12px; }
 .rec-aa-shift button.reset { border-color: transparent; background: transparent; color: var(--rs-ink-3); font-size: 12px; }
+.rec-aa-shift-actions { display: inline-flex; align-items: center; gap: 6px; }
+.rec-aa-shift-actions.idle { visibility: hidden; }
 .rec-aa-shift.pending { border-color: var(--rs-accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--rs-accent) 14%, transparent); }
 .rec-aa-shift.pending b { color: var(--rs-accent); }
 .rec-table col.w-recording { width: 98px; }

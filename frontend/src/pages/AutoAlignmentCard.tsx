@@ -20,8 +20,8 @@ const fmtShift = (value: number) => `${value > 0 ? '+' : value < 0 ? '−' : '±
 
 /**
  * Preview of the manual alignment moved by ``delta`` µm towards the surface: the channel at depth d now
- * sits where depth d + delta was, so every region moves down by ``delta``. Parts that would come from
- * outside the original track are left empty until the shift is applied (then the server reads the atlas).
+ * sits where depth d + delta was, so every region moves down by ``delta``. The regions beyond both ends
+ * of the probe (``context``, read by the server along the same straight track) slide into view.
  */
 function shiftPlacement(placement: AlignmentPlacement, delta: number): AlignmentPlacement {
   if (!delta) return placement
@@ -31,7 +31,20 @@ function shiftPlacement(placement: AlignmentPlacement, delta: number): Alignment
   const move = <T extends { from_um: number; to_um: number }>(items: T[]) => items
     .map((item) => ({ ...item, from_um: Math.max(low, item.from_um - delta), to_um: Math.min(high, item.to_um - delta) }))
     .filter((item) => item.to_um > item.from_um)
-  return { segments: move(placement.segments), cosmos: move(placement.cosmos) }
+  const merge = <T extends { acronym: string; from_um: number; to_um: number }>(items: T[]) => items
+    .sort((a, b) => a.from_um - b.from_um)
+    .reduce<T[]>((out, item) => {
+      const last = out[out.length - 1]
+      if (last && last.acronym === item.acronym && item.from_um - last.to_um < 1) last.to_um = Math.max(last.to_um, item.to_um)
+      else out.push({ ...item })
+      return out
+    }, [])
+  const context = placement.context
+  return {
+    ...placement,
+    segments: merge(move([...placement.segments, ...(context?.segments ?? [])])),
+    cosmos: merge(move([...placement.cosmos, ...(context?.cosmos ?? [])])),
+  }
 }
 
 function useBoxSize() {
@@ -125,10 +138,11 @@ function AlignmentChoice({ row, shift, onShift, onSaved }: {
       <button type="button" onClick={() => step(-SHIFT_STEP)} disabled={!!saving || shift <= -SHIFT_MAX} aria-label="Shift the manual alignment 50 µm deeper">−</button>
       <b>{fmtShift(shift)}</b>
       <button type="button" onClick={() => step(SHIFT_STEP)} disabled={!!saving || shift >= SHIFT_MAX} aria-label="Shift the manual alignment 50 µm towards the surface">+</button>
-      {pending && <>
-        <button type="button" className="apply" onClick={() => save('manual', shift, 'shift')} disabled={!!saving}>{saving === 'shift' ? 'Saving…' : 'Apply'}</button>
-        <button type="button" className="reset" onClick={() => onShift(savedShift)} disabled={!!saving}>Cancel</button>
-      </>}
+      {/* Always laid out (hidden when nothing is pending) so − and + never move. */}
+      <span className={`rec-aa-shift-actions ${pending ? '' : 'idle'}`} aria-hidden={!pending}>
+        <button type="button" className="apply" onClick={() => save('manual', shift, 'shift')} disabled={!!saving || !pending} tabIndex={pending ? 0 : -1}>{saving === 'shift' ? 'Saving…' : 'Apply'}</button>
+        <button type="button" className="reset" onClick={() => onShift(savedShift)} disabled={!!saving || !pending} tabIndex={pending ? 0 : -1}>Cancel</button>
+      </span>
     </div>
     <div className="rec-segmented light" role="radiogroup" aria-label="Alignment used for this probe">
       {(['manual', 'auto'] as const).map((kind) => <button key={kind} type="button" role="radio" aria-checked={used === kind} className={used === kind ? 'on' : ''} disabled={!!saving} onClick={() => choose(kind)}>
