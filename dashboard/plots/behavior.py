@@ -342,7 +342,7 @@ def extract_bout_timeline_data(session):
         outcome = next((name for name, values in outcome_masks if i < len(values) and values[i]), "Unclassified")
         m = 1 if outcome == "Manual reward" else 0
 
-        rows.append((b, t_start, t_end, duration, r, nr, m, outcome))
+        rows.append((b, t_start, t_end, duration, r, nr, m, outcome, i))
 
     if not rows:
         return None
@@ -357,6 +357,7 @@ def extract_bout_timeline_data(session):
         "non_rewarded": arr[:, 5].astype(float),
         "manual": arr[:, 6].astype(float),
         "outcome": arr[:, 7].astype(str),
+        "bout_index": arr[:, 8].astype(int),
     }
 
 

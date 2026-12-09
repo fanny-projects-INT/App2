@@ -1178,20 +1178,30 @@ def build_behavior_session_plot(row, plot_name):
             np.nan_to_num(np.asarray(data["rewarded"], dtype=float)),
             np.nan_to_num(np.asarray(data["non_rewarded"], dtype=float)),
         ))
+        # One vertical tick per bout, at site arrival (end of the preceding travel epoch).
+        arrivals_by_index = arrivals_from_traveling_epochs(row.get("Traveling Epochs"), int(data["bout_index"].max()) + 1)
+        arrivals = arrivals_by_index[data["bout_index"]]
+        arrivals = np.where(np.isfinite(arrivals), arrivals, starts)
         figure = go.Figure()
         for label in ("Correct", "Error", "Missed", "Manual reward", "Unclassified"):
             visible = outcome == label
             if not visible.any():
                 continue
-            figure.add_trace(go.Bar(
-                x=(starts[visible] + ends[visible]) / 2, y=np.ones(int(visible.sum())),
-                width=np.maximum(ends[visible] - starts[visible], 0.5), name=f"{label} bout",
-                marker={"color": BOUT_OUTCOME_COLORS[label], "line": {"width": 0}, "opacity": 1},
-                customdata=np.column_stack((data["bout_id"][visible], starts[visible], ends[visible], counts[visible])),
-                hovertemplate=("Bout %{customdata[0]} | " + label + " bout<br>%{customdata[1]:.1f}–%{customdata[2]:.1f} s"
+            color = BOUT_OUTCOME_COLORS[label]
+            x = arrivals[visible]
+            figure.add_trace(go.Scatter(
+                x=np.column_stack((x, x, np.full_like(x, np.nan))).ravel(),
+                y=np.tile([0., 1., np.nan], len(x)),
+                mode="lines", line={"color": color, "width": 1.2},
+                name=f"{label} bout", legendgroup=label, hoverinfo="skip",
+            ))
+            figure.add_trace(go.Scatter(
+                x=x, y=np.full(len(x), .5), mode="markers", showlegend=False, legendgroup=label,
+                marker={"color": color, "opacity": 0, "size": 14},
+                customdata=np.column_stack((data["bout_id"][visible], x, ends[visible], counts[visible])),
+                hovertemplate=("Bout %{customdata[0]} | " + label + " bout<br>Arrival %{customdata[1]:.1f} s"
                                "<br>%{customdata[3]:.0f} rewarded, %{customdata[4]:.0f} non-rewarded licks<extra></extra>"),
             ))
-        figure.update_layout(barmode="overlay", bargap=0)
         figure.update_yaxes(visible=False, range=[0, 1], fixedrange=True)
         figure.update_xaxes(title="Recording time (s)", showgrid=False)
         figure = _finish_behavior_plot(
