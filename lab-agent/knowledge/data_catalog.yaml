@@ -3,7 +3,7 @@ status: draft_from_dashboard_code
 project:
   name: INVIBE
   description: Longitudinal mouse experiments with site based licking, arena assays and electrophysiology.
-  references: ["app.py:5474"]
+  references: ["backend/catalog.py:CatalogService.list_mice"]
   rules:
     - A mouse can have behavior only, arena and/or ephys sessions; absence in one source is not automatically missing data.
     - State whether the analysis unit is a lick, bout, unit, probe, session or mouse; sessions from one mouse are repeated observations, not independent animals.
@@ -19,7 +19,7 @@ sources:
     kind: feather
     grain: One stored session row per Mouse_ID, Date and Version; multiple versions can occur on one day.
     keys: [Mouse_ID, Date, Version]
-    references: ["app.py:1229", "app.py:1434", "dashboard/plots/behavior.py:310"]
+    references: ["backend/behavior_bridge.py:_mouse_frame", "dashboard/plots/behavior.py:fit_exponential_trend_with_band"]
     guidance:
       - Date is stored as a string and parsed to a date by the dashboard.
       - Mouse_ID and Version are converted to strings for dashboard analysis; Protocol is parsed as a nullable integer.
@@ -34,24 +34,24 @@ sources:
         fields: [Mouse_ID, Date, Version]
         aliases: [session, session identity, version, date, session par souris]
         note: Use all three fields to identify a stored behavior row. Same mouse/date may have more than one version.
-        references: ["dashboard/plots/behavior.py:310", "app.py:1434"]
+        references: ["dashboard/plots/behavior.py:fit_exponential_trend_with_band", "backend/behavior_bridge.py:_mouse_frame"]
       protocol:
         fields: [Protocol]
         values: {"1": Training 1, "2": Training 2, "3": Task, "4": Flexiflipping}
         aliases: [training phase, protocol, phase]
-        references: ["app.py:5474"]
+        references: ["backend/catalog.py:CatalogService._add_behavior", "dashboard/plots/behavior.py:PROTOCOL_LABELS"]
       probability_condition:
         fields: [Probas, Theoretic Probas, Proba Reward, Proba Switch]
         aliases: [probability, condition, task probability, reward probability, switch probability, proba]
         note: Labels such as 90/30, 90/10 and 50/50 are conditions within Task (Protocol 3), not protocol values. Proba_val parses the second component of Probas; retain the original label when reporting the condition.
-        references: ["app.py:5480", "dashboard/plots/behavior.py:178"]
+        references: ["dashboard/plots/behavior.py:parse_proba"]
       session_duration:
         fields: [Session Dur]
         aliases: [duration, session length]
         unit: seconds in the Feather source
         display_unit: minutes
         conversion: Divide Session Dur by 60 for minutes.
-        references: ["app.py:5403"]
+        references: ["dashboard/plots/behavior_figures.py:behavior_session_info_values"]
       valid_bouts:
         fields: [Correct Bouts, Error Bouts]
         aliases: [valid bout, licked bout, bout with lick, error rate, error bout rate]
@@ -71,7 +71,7 @@ sources:
           valid_bouts: Correct or Error bouts (at least one lick).
           error_rate: 1 - correct / valid.
         note: The pipeline defines the bout and its correctness. Do not treat every arrival at a reward site as a lick or a successful bout. Alyx valid_bouts equals correct + error bouts.
-        references: ["app.py:5371", "app.py:5404", "dashboard/plots/behavior.py:253"]
+        references: ["dashboard/plots/behavior.py:count_licked_bouts", "dashboard/plots/behavior.py:valid_bout_mask_from_row"]
       lick_outcomes:
         fields: [Number of Rewarded Licks, Number of Non Rewarded Licks, Number of Invalid Licks, Times Rewarded Licks, Times Non Rewarded Licks, Times Invalid Licks]
         aliases: [lick, licks, reward, rewarded, unrewarded, non-rewarded, invalid lick]
@@ -80,14 +80,14 @@ sources:
           non_rewarded: Registered lick without reward in the applicable task state.
           invalid: Registered lick rejected by task logic for its state or time window.
         note: Times fields contain event times and may be nested arrays; count events rather than array blocks. Do not assume scalar count columns and event-array counts agree without checking.
-        references: ["app.py:5490", "dashboard/plots/behavior.py:374"]
+        references: ["dashboard/plots/behavior.py:_bout_event_counts"]
       rewarded_lick_rate:
         fields: [Number of Rewarded Licks, Session Dur]
         aliases: [rewarded licks per minute, lick rate, reward rate]
         unit: per minute
         formula: Number of Rewarded Licks divided by (Session Dur / 60), when Session Dur is positive.
         note: This is a rate of rewarded licks, not the task's reward delivery rate. Do not compare raw lick counts across sessions of unequal duration when a rate is requested.
-        references: ["app.py:5506"]
+        references: ["dashboard/plots/behavior_figures.py:build_behavior_plot"]
       behavior_events:
         fields: [Timestamps, Speed, Position, Bout for Timestamps, Onsite Acc Start Time]
         aliases: [arrival, site entry, site deactivation, lick time, event time]
@@ -95,7 +95,7 @@ sources:
           arrival: Entry into a reward-site zone; it is not itself a lick.
           site_deactivation: Change in reward-site availability; site state and licking are independent and licks may occur after deactivation.
         note: Align timestamps and bout identifiers before calculating per-bout summaries; preserve event-level data for temporal questions.
-        references: ["app.py:5488", "app.py:1445"]
+        references: ["dashboard/plots/behavior_figures.py:build_behavior_replay_payload", "backend/behavior_bridge.py:_mouse_frame"]
     field_groups:
       identity: [Mouse_ID, Date, Version, Mouse, Gender, Rig, Training Type, VR Type]
       session_and_task: [Protocol, Probas, Theoretic Probas, Session Dur, Number of Bouts, Correct Bouts, Error Bouts, Missed Bouts, Manual Reward Bouts]
@@ -107,7 +107,7 @@ sources:
   behavior_metrics:
     aliases: [arena metrics, open field metrics, OFT, LDT, SIT, behavior sqlite, champ ouvert, arène]
     kind: sqlite
-    references: ["app.py:2969", "app.py:5515", "dashboard/arena.py:237"]
+    references: ["backend/arena_bridge.py:_legacy_table", "backend/arena_bridge.py:ArenaService.overview", "dashboard/arena.py:compute_session_metrics"]
     tables:
       oft_sessions:
         grain: One row per OFT session when metrics are available.
@@ -171,7 +171,7 @@ sources:
     aliases: [arena, OFT, LDT, SIT, tracking, video, champ ouvert, suivi]
     kind: directory
     layout: mouse/assay/date with assay OFT, LDT or SIT; incoming SIT can also be in incomming/SIT.
-    references: ["app.py:2886", "dashboard/arena.py:18", "dashboard/arena.py:145"]
+    references: ["backend/arena_bridge.py:discover_sessions", "dashboard/arena.py:source_inputs", "dashboard/arena.py:read_tracking_csv"]
     concepts:
       session_discovery:
         aliases: [session count, session inventory, assay, visit]
@@ -206,7 +206,7 @@ sources:
         definition: Count a processed recording probe when mouse/date/alf/probe*/spikes.times.npy exists. Count distinct mouse/date for recording sessions and distinct mouse/date/probe for probe recordings.
         tool: describe_source(source=ephys) returns recording_inventory with counts and coverage.
         note: A probe with only channel_locations.json or a Brainreg track is a known probe location, not proof of spike recording. Alyx insertions are registration records and can differ from files.
-        references: ["app.py:3030", "app.py:3270", "app.py:3399"]
+        references: ["backend/catalog.py:CatalogService._add_ephys", "backend/catalog.py:CatalogService._ephys_probes", "dashboard/ephys.py:load_probe_tracks"]
       units:
         aliases: [neuron, unit, cluster, single unit, sorted unit]
         identity: Unit/cluster identifier within its probe recording; combine mouse, date, probe and unit ID when comparing across recordings.
@@ -223,7 +223,7 @@ sources:
         aliases: [raw data, raw recording, RMS, noise, signal quality, raw QC]
         definition: Raw AP recordings are inspected through evenly spaced short windows; displayed RMS/PSD is sampled rather than a full recording decompression.
         note: Saved RMS time-series must be paired with timestamps. The generic agent data reader does not parse NPY arrays or SpikeGLX binary recordings.
-    references: ["app.py:3030", "app.py:3311", "app.py:5474"]
+    references: ["backend/catalog.py:CatalogService._add_ephys", "backend/catalog.py:CatalogService._ephys_probes", "dashboard/ephys.py:load_probe_tracks", "backend/recordings_bridge.py:summarize_recording"]
     resources:
       channel_locations.json: Channel identifiers with axial depth and brain_region for IBL adjusted probe locations.
       clusters.metrics.csv: One row per cluster/unit with quality measurements, including cluster_id, amplitude_median, snr, amplitude_cutoff, num_spikes, presence_ratio and drift_ptp; commonly stored at mouse/date/alf/probe*/clusters.metrics.csv.
@@ -256,7 +256,7 @@ sources:
   alyx:
     aliases: [Alyx, animal records, welfare, water, surgeries, insertions, souris, poids, pesée, eau, chirurgie]
     kind: alyx
-    references: ["dashboard/alyx_client.py:80", "dashboard/alyx.py:285", "dashboard/alyx_normalization.py:10"]
+    references: ["dashboard/alyx_client.py:load_session_timeline", "backend/alyx_bridge.py:AlyxService.mouse_profile", "dashboard/alyx_normalization.py:normalize_sessions"]
     resources:
       subjects: Mouse metadata, alive/water restricted status and other subject fields.
       sessions: Experiment sessions; dashboard lists by lab, reads each session detail, and normalizes nested JSON and trial fields for task metrics.
@@ -273,12 +273,12 @@ sources:
         aliases: [poids, pesée, poids moyen, souris, weight, body weight, mouse weight]
         unit: grams
         note: Use weighings for measured weight; water-restriction.reference_weight is a reference weight, not an actual weighing. Count records and distinct mice separately.
-        references: ["dashboard/alyx.py:602", "dashboard/alyx.py:424"]
+        references: ["backend/alyx_bridge.py:_tracking_figure"]
       session_normalization:
         aliases: [session duration, task session, trials, session metrics, virtual foraging]
         fields: [start_time, end_time, n_trials, n_correct_trials, json]
         note: Dashboard session rows are derived by reading full session details. Duration prefers an explicit VFT task duration, then reconstructs the scientific duration as trials.total divided by bout_rate when Alyx stores it indirectly. end_time minus start_time is only a final fallback because it may include setup or delayed closing time. Task fields may also be extracted from nested session_json.trials.
-        references: ["dashboard/alyx_client.py:80", "dashboard/alyx_normalization.py:138"]
+        references: ["dashboard/alyx_client.py:load_session_timeline", "dashboard/alyx_normalization.py:_number"]
       reward_and_bout_rates:
         aliases: [lick rate, bout rate, rewards, water delivered]
         fields: [correct_bouts, valid_bouts, total_bouts, reward_ul, total_reward_ul, rewarded_licks, unrewarded_licks, reward_rate_per_min, bout_rate_per_min]
@@ -305,21 +305,21 @@ relations:
   - left: behavior.Mouse_ID
     right: alyx.subjects.nickname
     status: dashboard_match_by_string_mouse_id
-    references: ["dashboard/alyx.py:321", "app.py:5474"]
+    references: ["dashboard/alyx_store.py:load_mouse_context", "backend/catalog.py:is_visible_mouse"]
   - left: behavior.Date
     right: alyx.sessions.start_time
     status: conditional_match_after_date_normalization
     note: Include Version or Alyx session identity when several sessions occur on one day.
-    references: ["dashboard/alyx.py:321", "dashboard/alyx.py:490"]
+    references: ["dashboard/alyx_store.py:load_mouse_context", "dashboard/alyx_normalization.py:session_to_row"]
   - left: behavior.Mouse_ID
     right: behavior_metrics.mouse
     status: proposed_from_dashboard_join_rule
-    references: ["app.py:5560"]
+    references: ["backend/catalog.py:CatalogService.list_mice", "backend/catalog.py:is_visible_mouse"]
   - left: behavior.Mouse_ID
     right: ephys.mouse
     status: proposed_from_dashboard_join_rule
-    references: ["app.py:5560"]
+    references: ["backend/catalog.py:CatalogService.list_mice", "backend/catalog.py:is_visible_mouse"]
   - left: behavior.Mouse_ID
     right: openfield.mouse
     status: proposed_from_dashboard_join_rule
-    references: ["app.py:5560"]
+    references: ["backend/catalog.py:CatalogService.list_mice", "backend/catalog.py:is_visible_mouse"]
