@@ -90,7 +90,6 @@ const COLUMNS: Array<[SortKey, string, (unit: NeuralUnit) => string]> = [
 
 export function UnitsView({ row }: { row: RecordingRow }) {
   const list = useFetch(row.id, (signal) => api.ephysUnits(row.mouse, row.date, row.probe, signal))
-  const [onlyGood, setOnlyGood] = useState(true)
   const [region, setRegion] = useState('all')
   const [sort, setSort] = useState<{ key: SortKey; down: boolean }>({ key: 'depth_um', down: true })
   const [event, setEvent] = useState('arrival')
@@ -98,17 +97,17 @@ export function UnitsView({ row }: { row: RecordingRow }) {
   useEffect(() => { setSelected(null); setRegion('all') }, [row.id])
 
   const units = useMemo(() => list.dataKey === row.id ? list.data?.units ?? [] : [], [list.data, list.dataKey, row.id])
-  const regions = useMemo(() => [...new Set(units.filter((unit) => !onlyGood || unit.bombcell_label === 'good').map((unit) => unit.region ?? 'Unknown'))].sort(), [units, onlyGood])
+  const regions = useMemo(() => [...new Set(units.map((unit) => unit.region ?? 'Unknown'))].sort(), [units])
   const shown = useMemo(() => {
     const value = (unit: NeuralUnit) => sort.key === 'region' ? (unit.region ?? '') : (unit[sort.key] ?? -Infinity)
     return units
-      .filter((unit) => (!onlyGood || unit.bombcell_label === 'good') && (region === 'all' || unit.region === region))
+      .filter((unit) => region === 'all' || unit.region === region)
       .sort((a, b) => {
         const left = value(a), right = value(b)
         const order = typeof left === 'string' ? left.localeCompare(String(right)) : (left as number) - (right as number)
         return sort.down ? -order : order
       })
-  }, [units, onlyGood, region, sort])
+  }, [units, region, sort])
   const current = selected ?? shown[0]?.unit_id ?? null
   const unit = units.find((item) => item.unit_id === current) ?? null
   const step = (delta: number) => {
@@ -131,7 +130,7 @@ export function UnitsView({ row }: { row: RecordingRow }) {
   return <div className="neural-units">
     <section className="rec-card neural-list">
       <div className="neural-list-tools">
-        <label><input type="checkbox" checked={onlyGood} onChange={(event) => setOnlyGood(event.target.checked)} /> Good only</label>
+        <span className="neural-source" title="The spikepack keeps the spikes of the good units only (good and non-somatic good), not MUA nor noise">Spikepack · good units</span>
         <select value={region} onChange={(event) => setRegion(event.target.value)} aria-label="Region">
           <option value="all">All regions</option>
           {regions.map((name) => <option key={name} value={name}>{name}</option>)}

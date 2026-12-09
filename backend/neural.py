@@ -249,9 +249,14 @@ def population_figures(result: dict) -> dict:
 
 
 def unit_table(data: ProbeSpikes) -> list[dict]:
+    """Units that have spikes: the spikepack keeps only the good ones (good and non-somatic good), not MUA nor noise."""
     columns = ["unit_id", "bombcell_label", "brain_region", "depth_um", "num_spikes", "firing_rate", "snr", "presence_ratio",
                "rp_contamination", "amplitude_median", "drift_ptp"]
-    frame = data.units[[column for column in columns if column in data.units]].copy()
+    spikes = np.diff(data.offsets)
+    ids = data.units["unit_id"].astype(int).to_numpy()
+    packed = (ids >= 0) & (ids < len(spikes))
+    packed[packed] = spikes[ids[packed]] > 0
+    frame = data.units.loc[packed, [column for column in columns if column in data.units]].copy()
     frame["region"] = frame["brain_region"].map(region_group)
     for column in frame.select_dtypes(include="number").columns:
         if column != "unit_id":

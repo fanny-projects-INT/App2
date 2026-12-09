@@ -87,6 +87,13 @@ class PopulationTests(unittest.TestCase):
         self.assertIsNone(figures["regions_figure"])
         self.assertIsNotNone(figures["units_figure"])
 
+    def test_unit_table_lists_only_units_with_spikes(self):
+        data = _probe({"Correct": 30, "Error": 0, "Missed": 0})
+        data.units = pd.concat([data.units, pd.DataFrame({"unit_id": [3], "bombcell_label": ["mua"], "depth_um": [50.0],
+                                                           "brain_region": ["CP"], "peak_channel": [4]})], ignore_index=True)
+        data.offsets = np.r_[data.offsets, data.offsets[-1]]  # unit 3: no spike in the spikepack
+        self.assertEqual([row["unit_id"] for row in neural.unit_table(data)], [0, 1, 2])
+
     def test_unit_figures(self):
         data = _probe({"Correct": 30, "Error": 5, "Missed": 0})
         figures = neural.unit_figures(data, 0, "arrival")

@@ -569,6 +569,7 @@ main:has(.rec-detail) { padding-bottom: 16px; }
 .neural-list-tools label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
 .neural-list-tools select { height: 28px; padding: 0 8px; border: 1px solid var(--rs-line); border-radius: 7px; background: #fff; font: inherit; }
 .neural-list-tools span { margin-left: auto; color: var(--rs-ink-3); }
+.neural-list-tools .neural-source { margin-left: 0; font-weight: 600; color: var(--rs-ink-2); }
 .neural-table { flex: 1 1 auto; min-height: 0; overflow: auto; border: 1px solid var(--rs-line); border-radius: 8px; }
 .neural-table table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
 .neural-table th { position: sticky; top: 0; z-index: 1; padding: 7px 8px; background: var(--rs-subtle); color: var(--rs-ink-2); font-weight: 600; text-align: left; white-space: nowrap; cursor: pointer; user-select: none; }
@@ -580,7 +581,7 @@ main:has(.rec-detail) { padding-bottom: 16px; }
 .neural-label { display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: #AEB8C4; vertical-align: 1px; }
 .neural-label.good { background: #3E9B6E; }
 .neural-label.mua { background: #E39B3B; }
-.neural-label.noise, .neural-label.non-somatic { background: #D2504C; }
+.neural-label.non_soma_good { background: #8FCBAA; }
 .neural-detail { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; overflow-y: auto; padding-bottom: 16px; }
 .neural-detail-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 @media (max-width: 1100px) { .neural-units { grid-template-columns: 1fr; height: auto; } .rec-detail-body:has(> .neural-units) { overflow-y: auto; } .neural-table { max-height: 360px; } }
