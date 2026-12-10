@@ -126,6 +126,8 @@ export type RecordingRow = {
   date: string
   probe: string
   duration_min: number | null
+  /** Where the spike-sorting results come from: reprocessed (ephys/), original, outdated (sorted with the unfiltered-analyzer bug) or missing. */
+  results?: 'reprocessed' | 'original' | 'outdated' | 'missing'
   histology: { source: string; aligned: boolean; aligned_at: string | null; alignments: number; has_xyz_picks?: boolean; has_channel_locations?: boolean }
   units: {
     available: boolean
@@ -188,7 +190,9 @@ export type DecoderProfile = {
 }
 export type AutoAlignmentProfile = {
   available: boolean; offset_um: number | null; p_good: number | null; review_required: boolean
-  current: AlignmentPlacement; auto: AlignmentPlacement; p_good_profile: Array<[number, number]>
+  histology: AlignmentPlacement; current: AlignmentPlacement; auto: AlignmentPlacement; p_good_profile: Array<[number, number]>
+  /** Saved AP-band RMS, depth × time image (surface at the top). */
+  rms: { image: string; from_um: number; to_um: number; minutes: number | null; vmin: number; vmax: number; profile: Array<[number, number]> } | null
   decoders: Partial<Record<'xgb' | 'tf', DecoderProfile>>
   verdict: 'confirmed' | 'rejected' | 'uncertain' | 'similar' | null; margin: number
 }

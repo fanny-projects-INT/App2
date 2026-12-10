@@ -367,6 +367,8 @@ main:has(.rec-detail) { padding-bottom: 16px; }
 .rec-aa-empty { font-size: 11px; text-anchor: middle; fill: var(--rs-ink-3); }
 .rec-aa-tick { font-size: 10px; text-anchor: middle; fill: var(--rs-ink-3); }
 .rec-aa-tick.end { text-anchor: end; }
+.rec-aa-tick.start { text-anchor: start; }
+.rec-aa-frame { fill: none; stroke: rgba(23,32,51,.25); stroke-width: 1; }
 .rec-aa-grid { stroke: currentColor; stroke-opacity: .1; stroke-width: 1; }
 .rec-aa-divider { stroke: currentColor; stroke-opacity: .18; stroke-dasharray: 3 3; }
 .rec-aa-line { fill: none; stroke: currentColor; stroke-opacity: .85; stroke-width: 1.4; }
@@ -601,3 +603,23 @@ main:has(.rec-detail) { padding-bottom: 16px; }
 .neural-overlay-head { flex: none; display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--rs-ink); }
 .neural-overlay-head span { color: var(--rs-ink-3); }
 .neural-overlay-head button { margin-left: auto; width: 30px; height: 28px; border: 1px solid var(--rs-line); border-radius: 7px; background: #fff; font: inherit; cursor: pointer; }
+
+/* Where the probe's spike sorting comes from (reprocessed / original / outdated). */
+.rec-results-badge { margin-left: 8px; padding: 2px 8px; border-radius: 10px; font-size: 11.5px; font-weight: 600; white-space: nowrap; cursor: help; border: 1px solid transparent; }
+.rec-results-badge.reprocessed { background: #e6f4ea; color: #1e6b3a; border-color: #b9dfc5; }
+.rec-results-badge.original { background: #eef2f7; color: #47566a; border-color: #d5dde7; }
+.rec-results-badge.outdated { background: #fdecea; color: #a12a1f; border-color: #f3c1bb; }
+.rec-results-badge.missing { background: #f3f3f3; color: #777; }
+
+/* Good units bar: its length is proportional to the number of sorted units (full at 1000). */
+.rec-split-track { height: 6px; border-radius: 3px; background: #f1f3f6; overflow: hidden; }
+.rec-split-track .rec-split-bar { background: transparent; border-radius: 3px; }
+
+/* Insertion facts above the viewers: track (depth, angles) and entry point, side by side. */
+.rec-insertion.track { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; border: 0; background: none; overflow: visible; border-radius: 0; }
+.rec-insertion.track > section { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 4px; padding: 7px 12px 8px; border: 1px solid var(--rs-line); border-radius: 10px; background: var(--rs-surface); }
+.rec-insertion.track h4 { grid-column: 1 / -1; margin: 0 0 3px; font-size: 10.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--rs-ink-3); }
+.rec-insertion.track > section > div { display: grid; gap: 1px; padding: 0; background: none; min-width: 0; }
+.rec-insertion.track span { font-size: 11px; color: var(--rs-ink-3); }
+.rec-insertion.track b { font-size: 15px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rec-insertion.track b small { margin-left: 2px; font-size: 10.5px; font-weight: 500; color: var(--rs-ink-3); }

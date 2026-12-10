@@ -82,6 +82,19 @@ function RecordingSessionReplay({ row }: { row: RecordingRow }) {
   return <div className="rec-session-replay"><SessionFocus key={`${row.mouse}|${key}`} mouse={row.mouse} options={[option]} initial={key} sessionsLoading={false} /></div>
 }
 
+const RESULTS_TEXT: Record<string, [string, string]> = {
+  reprocessed: ['reprocessed', 'Spike sorting from the corrected pipeline (ephys/): units, depths, waveforms, Bombcell labels and RMS are reliable.'],
+  original: ['sorted before Sep 17', 'Spike sorting from before the unfiltered-analyzer bug: reliable.'],
+  outdated: ['outdated sorting', 'Sorted between Sep 17 and the fix: unit channels, depths, waveforms, amplitudes, Bombcell labels and the saved RMS are wrong until this probe is reprocessed. Spike times, raw data, histology and auto-alignment are fine.'],
+  missing: ['no sorting', 'No spike-sorting results for this probe.'],
+}
+
+function ResultsBadge({ status }: { status?: string }) {
+  if (!status || !RESULTS_TEXT[status]) return null
+  const [label, help] = RESULTS_TEXT[status]
+  return <span className={`rec-results-badge ${status}`} title={help}>{status === 'outdated' ? '⚠ ' : ''}{label}</span>
+}
+
 export function RecordingPage({ row, rows, atlas, atlasError, tab, onRowChange, onBack, onStep, onPick, position }: {
   row: RecordingRow; rows: RecordingRow[]; atlas: RecordingsAtlas | null; atlasError: string
   tab: RecordingTab; onTab?: (tab: RecordingTab) => void; onRowChange?: (row: RecordingRow) => void; onBack: () => void; onStep: (delta: number) => void; onPick: (id: string) => void
@@ -125,6 +138,7 @@ export function RecordingPage({ row, rows, atlas, atlasError, tab, onRowChange, 
         {sameMouse.map((item) => <option key={item.id} value={item.id}>{fmtDate(item.date)} · {item.probe}</option>)}
       </select>
       <button type="button" className="rec-icon-button" onClick={() => onStep(1)} disabled={position.index >= position.total - 1} aria-label="Next recording" title="Next (→)">›</button>
+      <ResultsBadge status={row.results} />
     </div>, slot)}
 
     <div className="rec-detail-body">

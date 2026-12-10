@@ -15,7 +15,7 @@ from PIL import Image
 from backend.behavior_bridge import BehaviorService, figure_json
 from backend import neural
 from dashboard import ephys
-from dashboard.ephys import casefold_path
+from dashboard.ephys import casefold_path, result_path, results_status
 from dashboard.plots import behavior_figures
 from backend.config import Settings
 from dashboard.plots.probe import PROFILE_METRICS, build_profile_figure, prepare_profile
@@ -114,11 +114,11 @@ def discover(root: Path) -> pd.DataFrame:
 
 def analysis_signature(path: Path, session_dir: str, probe: str) -> tuple:
     watched = [
-        path, casefold_path(Path(session_dir), "alf", probe, "clusters.metrics.csv"),
-        casefold_path(Path(session_dir), "alf", probe, "clusters.channels.npy"),
-        casefold_path(Path(session_dir), "bombcell", probe, "bombcell_labels.csv"),
-        casefold_path(Path(session_dir), "shift", probe, "alignment_affine.json"),
-        casefold_path(Path(session_dir), "spikepack", f"{probe}.zarr", "validation.json"),
+        path, result_path(session_dir, "alf", probe, "clusters.metrics.csv"),
+        result_path(session_dir, "alf", probe, "clusters.channels.npy"),
+        result_path(session_dir, "bombcell", probe, "bombcell_labels.csv"),
+        result_path(session_dir, "shift", probe, "alignment_affine.json"),
+        result_path(session_dir, "spikepack", f"{probe}.zarr", "validation.json"),
     ]
     return tuple((str(item), item.stat().st_mtime_ns, item.stat().st_size) for item in watched if item.exists())
 
@@ -313,7 +313,7 @@ class EphysService:
             if not sync:
                 raise FileNotFoundError("This probe is not synchronised with the behavior (no shift/alignment_affine.json)")
             from spikepack import read_zarr
-            packed = read_zarr(casefold_path(session_dir, "spikepack", f"{probe}.zarr"))
+            packed = read_zarr(result_path(session_dir, "spikepack", f"{probe}.zarr"))
             units = data["units"]
             raw = np.asarray(packed["times"])
             a, b = float(sync.get("a", 1.0)), float(sync.get("b", 0.0))
@@ -324,7 +324,7 @@ class EphysService:
             if version is not None and (sessions["Version"].astype(str) == str(version)).any():
                 sessions = sessions[sessions["Version"].astype(str) == str(version)]
             events = neural.bout_events(sessions.iloc[-1]) if not sessions.empty else neural.bout_events({})
-            waveforms_path = casefold_path(session_dir, "alf", probe, "clusters.waveforms.npy")
+            waveforms_path = result_path(session_dir, "alf", probe, "clusters.waveforms.npy")
             waveforms = np.load(waveforms_path, mmap_mode="r") if waveforms_path.is_file() else None
             return neural.ProbeSpikes(units=units, times=times, offsets=offsets, events=events,
                                       start_s=a * float(raw[0]) + b if len(raw) else 0.0,
@@ -373,7 +373,7 @@ class EphysService:
             return None
         channel = int(unit.iloc[0]["peak_channel"])
         row = self._probe_row(mouse, date, probe)
-        folder = casefold_path(Path(row["session_dir"]), "sorting_analyzer", probe) if row is not None else None
+        folder = result_path(row["session_dir"], "sorting_analyzer", probe) if row is not None else None
         if folder is not None and (folder / "extensions" / "waveforms" / "waveforms.npy").is_file():
             try:
                 if "analyzer_units" not in data.cache:
@@ -402,7 +402,7 @@ class EphysService:
         row = self._probe_row(mouse, date, probe)
         if row is None:
             return None
-        folder = casefold_path(Path(row["session_dir"]), "alf", probe)
+        folder = result_path(row["session_dir"], "alf", probe)
         files = [folder / f"_iblqc_ephysTimeRmsAP.{suffix}.npy" for suffix in ("rms", "timestamps")]
         if not all(path.is_file() for path in files):
             raise FileNotFoundError("Saved RMS (_iblqc_ephysTimeRmsAP) is not available for this probe")
@@ -477,7 +477,7 @@ class EphysService:
         unit_rows = units[columns].replace({np.nan: None}).head(500).to_dict("records")
         raw_qc = None
         raw_qc_error = None
-        rms_folder = Path(row["session_dir"]) / "alf" / probe
+        rms_folder = result_path(row["session_dir"], "alf", probe)
         rms_files = [rms_folder / f"_iblqc_ephysTimeRmsAP.{suffix}.npy" for suffix in ("rms", "timestamps")]
         if all(path.is_file() for path in rms_files):
             try:

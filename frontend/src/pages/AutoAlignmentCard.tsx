@@ -1,6 +1,7 @@
 /**
- * Auto-alignment card of the recording page: current alignment, auto-alignment, the two region
- * decoders (which read the electrophysiology only) and the good units, side by side along the probe.
+ * Alignment card of the recording page, along the probe from left to right: the histology alignment as
+ * traced, the auto-alignment and its p(good), the two region decoders (which read the electrophysiology
+ * only), then the alignment in use next to the data it is checked against: saved AP RMS and good units.
  * The plot is drawn at the size of its box, so the card can fill whatever height the page gives it.
  */
 import { useEffect, useRef, useState } from 'react'
@@ -83,12 +84,18 @@ export function AutoAlignmentCard({ row, className = '', onRowChange }: { row: R
   useEffect(() => setShift(savedShift), [row.id, savedShift])
   // The profile's manual column already carries the saved shift: preview only the change not yet applied.
   const shown = data && shift !== savedShift ? { ...data, current: shiftPlacement(data.current, shift - savedShift) } : data
+  const used = row.alignment?.used ?? 'manual'
+  // The column next to the data: the auto-alignment when it is in use, else the manual one with its
+  // shift (previewed live while − / + are pressed, until Apply).
+  const inUse = !shown ? null : used === 'auto' && shift === savedShift
+    ? { placement: shown.auto, label: 'auto' }
+    : { placement: shown.current, label: shift !== savedShift ? `manual ${fmtShift(shift)} · preview` : shift ? `manual ${fmtShift(shift)}` : 'manual' }
   // Reload the profile after a save, so the manual column and the decoder scores follow the new shift.
   const onSaved = (next: RecordingRow) => { onRowChange?.(next); setState((value) => ({ ...value, id: '' })) }
 
   return <section className={`rec-card rec-autoalign ${className}`}>
     <div className="rec-card-head rec-aa-head-row">
-      <h3>Auto-alignment</h3>
+      <h3>Alignment</h3>
       {data && <div className="rec-aa-stat inline"><span>Proposed shift</span><strong>{data.offset_um === null ? '—' : fmtShift(data.offset_um)}</strong></div>}
       <AlignmentChoice row={row} shift={shift} onShift={setShift} onSaved={onSaved} />
     </div>
@@ -96,7 +103,7 @@ export function AutoAlignmentCard({ row, className = '', onRowChange }: { row: R
       {!row.auto_alignment.available ? <p className="rec-caption">No auto-alignment has been run for this probe.</p>
         : error ? <p className="rec-caption">{error}</p>
           : !shown ? <p className="rec-caption"><span className="spinner" aria-hidden="true" /> Loading…</p>
-            : size.width > 0 && size.height > 0 && <AlignmentPlot data={shown} row={row} width={size.width} height={size.height} />}
+            : size.width > 0 && size.height > 0 && <AlignmentPlot data={shown} row={row} inUse={inUse!} width={size.width} height={size.height} />}
     </div>
     {data && <div className="rec-aa-legend">
       {classes.map((item) => <span key={item.acronym}><i style={{ background: item.color }} />{item.acronym === 'void' ? 'outside brain' : item.acronym === 'root' ? 'root (fibres, ventricles)' : item.acronym}</span>)}
@@ -176,20 +183,21 @@ function isLight(color: string) {
   return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) > 150
 }
 
-function AlignmentPlot({ data, row, width, height }: { data: AutoAlignmentProfile; row: RecordingRow; width: number; height: number }) {
-  const all = [...data.current.segments, ...data.auto.segments].map((item) => item.to_um)
+function AlignmentPlot({ data, row, inUse, width, height }: {
+  data: AutoAlignmentProfile; row: RecordingRow; inUse: { placement: AlignmentPlacement; label: string }; width: number; height: number
+}) {
+  const all = [...data.histology.segments, ...data.auto.segments, ...inUse.placement.segments].map((item) => item.to_um)
   const top = Math.max(3840, ...all)
   const bottom = height - PAD_BOTTOM
   const y = (depth: number) => PAD_TOP + (1 - depth / top) * (bottom - PAD_TOP)
   const { xgb, tf } = data.decoders
-  const used = row.alignment?.used ?? 'manual'
 
   // Column widths: relative weights shared out over the measured width.
   const panels: Array<[string, number]> = [
-    ['current', 1], ['auto', 1],
-    ...(xgb ? [['xgb', 0.45], ['xgb-all', 1.3]] as Array<[string, number]> : []),
-    ...(tf ? [['tf', 0.45], ['tf-all', 1.3]] as Array<[string, number]> : []),
-    ['pgood', 0.75], ['units', 0.95],
+    ['histology', 1], ['auto', 1], ['pgood', 0.6],
+    ...(xgb ? [['xgb', 0.4], ['xgb-all', 1.1]] as Array<[string, number]> : []),
+    ...(tf ? [['tf', 0.4], ['tf-all', 1.1]] as Array<[string, number]> : []),
+    ['used', 1.15], ['rms', 1.1], ['units', 0.95],
   ]
   const free = width - AXIS - GAP * panels.length
   const total = panels.reduce((sum, [, weight]) => sum + weight, 0)
@@ -282,6 +290,21 @@ function AlignmentPlot({ data, row, width, height }: { data: AutoAlignmentProfil
     </g>
   })()
 
+  const rms = (() => {
+    const { x, w } = at('rms')
+    const map = data.rms
+    if (!map) return <text x={x + w / 2} y={(PAD_TOP + bottom) / 2} className="rec-aa-empty">no saved RMS</text>
+    const y1 = y(map.to_um), y2 = y(map.from_um)
+    return <g>
+      <image href={map.image} x={x} y={y1} width={w} height={Math.max(1, y2 - y1)} preserveAspectRatio="none" style={{ imageRendering: 'pixelated' }}>
+        <title>{`Saved AP-band RMS over ${map.minutes ?? '?'} min (time left to right)\nColour scale ${map.vmin}–${map.vmax} µV (2nd–98th percentile)`}</title>
+      </image>
+      <rect x={x} y={y1} width={w} height={Math.max(1, y2 - y1)} className="rec-aa-frame" />
+      <text x={x} y={bottom + 13} className="rec-aa-tick start">{map.vmin}</text>
+      <text x={x + w} y={bottom + 13} className="rec-aa-tick end">{map.vmax} µV</text>
+    </g>
+  })()
+
   /** Column title, shortened when the column is too narrow for it (about 7 px per character). */
   const head = (x: number, room: number, labels: string[], sub?: string) => {
     const text = labels.find((label) => label.length * 7.4 <= room) ?? labels[labels.length - 1]
@@ -293,19 +316,23 @@ function AlignmentPlot({ data, row, width, height }: { data: AutoAlignmentProfil
   const single = (key: string, labels: string[], sub: string) => head(at(key).x + at(key).w / 2, at(key).w + GAP, labels, sub)
   const pair = (a: string, b: string, labels: string[], sub: string) => head(span(a, b), at(b).x + at(b).w - at(a).x + GAP, labels, sub)
 
-  return <svg className="rec-aa-plot" width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Current alignment, auto-alignment, region decoders and good units along the probe">
+  return <svg className="rec-aa-plot" width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Histology alignment, auto-alignment, region decoders, alignment in use, RMS and good units along the probe">
     {ticks.map((value) => <g key={value}>
       <line x1={AXIS} x2={width - 4} y1={y(value)} y2={y(value)} className="rec-aa-grid" />
       <text x={AXIS - 5} y={y(value) + 3.5} className="rec-aa-tick end">{value / 1000} mm</text>
     </g>)}
-    {single('current', ['Manual', 'Man.'], used === 'manual' ? '✓ in use' : 'histology')}
-    {single('auto', ['Auto-alignment', 'Auto-align', 'Auto'], used === 'auto' ? '✓ in use' : 'proposed')}
+    {single('histology', ['Histology', 'Histo'], 'as traced')}
+    {single('auto', ['Auto-alignment', 'Auto-align', 'Auto'], 'proposed')}
+    {single('pgood', ['p(good)'], 'auto')}
     {xgb && pair('xgb', 'xgb-all', ['XGBoost', 'XGB'], 'prediction · all classes')}
     {tf && pair('tf', 'tf-all', ['ProbeTransformer', 'Transformer', 'PT'], 'prediction · all classes')}
-    {single('pgood', ['p(good)'], 'auto-alignment')}
+    {single('used', ['In use', 'Used'], inUse.label)}
+    {single('rms', ['RMS (AP)', 'RMS'], 'time →')}
     {single('units', ['Good units', 'Units'], 'firing rate (Hz)')}
-    {regions(data.current.segments, data.current.cosmos, at('current'))}
+    {regions(data.histology.segments, data.histology.cosmos, at('histology'))}
     {regions(data.auto.segments, data.auto.cosmos, at('auto'))}
+    {regions(inUse.placement.segments, inUse.placement.cosmos, at('used'))}
+    {rms}
     {xgb && prediction(xgb, at('xgb'))}
     {xgb && stacked(xgb, at('xgb-all'))}
     {tf && prediction(tf, at('tf'))}

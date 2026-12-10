@@ -10,6 +10,7 @@ periodic snapshot refresh only re-reads recordings that changed.
 
 from __future__ import annotations
 
+import base64
 from datetime import datetime
 from functools import lru_cache
 from io import BytesIO
@@ -25,7 +26,7 @@ from PIL import Image
 
 from dashboard import ephys
 from backend.ephys_bridge import (
-    ALIGNMENT_CHOICES, alignment_choice_path, alignment_in_use, casefold_path, manual_shift_of, manual_shifted_path,
+    ALIGNMENT_CHOICES, alignment_choice_path, alignment_in_use, casefold_path, result_path, results_status, manual_shift_of, manual_shifted_path,
     proposed_locations_path, read_alignment_choice,
 )
 
@@ -625,8 +626,8 @@ def _geometry(points_ccf: np.ndarray, annotation: Image.Image | None, frame_cach
 
 
 def _units(session_dir: Path, probe: str, shank: pd.DataFrame, channels: pd.DataFrame, duration_s: float | None) -> dict:
-    labels_path = casefold_path(session_dir, "bombcell", probe, "bombcell_labels.csv")
-    alf = casefold_path(session_dir, "alf", probe)
+    labels_path = result_path(session_dir, "bombcell", probe, "bombcell_labels.csv")
+    alf = result_path(session_dir, "alf", probe)
     empty = {"available": False, "total": None, "good": None, "mua": None, "noise": None, "non_soma": None,
              "targets": {name: None for name in TARGET_REGIONS}, "other": None, "regions": [], "good_units": [], "medians": {}}
     if not labels_path.is_file():
@@ -702,7 +703,7 @@ def _duration_s(session_dir: Path, probe: str) -> float | None:
                 match = None
             if match:
                 return float(match.group(1))
-    stamps = casefold_path(session_dir, "alf", probe, "_iblqc_ephysTimeRmsAP.timestamps.npy")
+    stamps = result_path(session_dir, "alf", probe, "_iblqc_ephysTimeRmsAP.timestamps.npy")
     if stamps.is_file():
         try:
             values = np.load(stamps)
@@ -713,7 +714,7 @@ def _duration_s(session_dir: Path, probe: str) -> float | None:
 
 
 def _motion(session_dir: Path, probe: str) -> dict:
-    folder = casefold_path(session_dir, "motion", probe, "motion")
+    folder = result_path(session_dir, "motion", probe, "motion")
     displacement_path = folder / "displacement_seg0.npy"
     if not displacement_path.is_file():
         return {"available": False}
@@ -740,7 +741,7 @@ def _motion(session_dir: Path, probe: str) -> dict:
 
 
 def _sync(session_dir: Path, probe: str) -> dict:
-    values = _json(casefold_path(session_dir, "shift", probe, "alignment_affine.json"))
+    values = _json(result_path(session_dir, "shift", probe, "alignment_affine.json"))
     if not values:
         return {"available": False}
     return {
@@ -794,15 +795,15 @@ def _signature(row) -> tuple:
     session_dir = Path(row.session_dir)
     watched = [
         Path(row.path),
-        casefold_path(session_dir, "bombcell", row.probe, "bombcell_labels.csv"),
-        casefold_path(session_dir, "alf", row.probe, "clusters.metrics.csv"),
+        result_path(session_dir, "bombcell", row.probe, "bombcell_labels.csv"),
+        result_path(session_dir, "alf", row.probe, "clusters.metrics.csv"),
         casefold_path(session_dir, "alf", row.probe, "prev_alignments.json"),
         casefold_path(session_dir, "alf", row.probe, "xyz_picks.json"),
         casefold_path(session_dir, "alf", row.probe, "channel_locations.json"),
-        casefold_path(session_dir, "shift", row.probe, "alignment_affine.json"),
+        result_path(session_dir, "shift", row.probe, "alignment_affine.json"),
         casefold_path(session_dir, "auto_alignment", row.probe, "alignment_proposal.json"),
         alignment_choice_path(session_dir, row.probe),
-        casefold_path(session_dir, "motion", row.probe, "motion", "displacement_seg0.npy"),
+        result_path(session_dir, "motion", row.probe, "motion", "displacement_seg0.npy"),
     ]
     stamps = []
     for path in watched:
@@ -862,6 +863,8 @@ def summarize_recording(row, atlas: AllenAtlas, annotation: Image.Image | None, 
         "mouse": str(row.mouse), "date": str(row.date), "probe": probe,
         "duration_min": round(duration / 60, 1) if duration else None,
         "histology": _histology(session_dir, probe, str(row.source)),
+        # reprocessed (ephys/), original, outdated (unfiltered-analyzer bug) or missing.
+        "results": results_status(session_dir, probe),
         "units": units,
         "motion": _motion(session_dir, probe),
         "sync": _sync(session_dir, probe),
@@ -916,6 +919,8 @@ def auto_alignment_profile(session_dir: Path, probe: str, atlas: AllenAtlas) -> 
     if manual_shift_of(read_alignment_choice(session_dir, probe)) and manual_shifted_path(session_dir, probe).is_file():
         manual_path = manual_shifted_path(session_dir, probe)
     current = _channel_table(_json(manual_path))
+    initial_path = casefold_path(session_dir, "alf", probe, "channel_locations.json")
+    initial = current if initial_path == manual_path else _channel_table(_json(initial_path))
     picks = _json(casefold_path(session_dir, "alf", probe, "xyz_picks.json")).get("xyz_picks")
 
     def context(table: pd.DataFrame) -> dict | None:
@@ -1009,12 +1014,54 @@ def auto_alignment_profile(session_dir: Path, probe: str, atlas: AllenAtlas) -> 
         "offset_um": _finite(proposal.get("descriptive_delta_offset_um"), 1),
         "p_good": _finite(proposal.get("mean_p_good"), 3),
         "review_required": bool(proposal.get("review_required", False)),
+        # Histology alignment as traced (no shift), the manual one with its saved shift, and the auto proposal.
+        "histology": placement(initial),
         "current": {**placement(current), "context": context(current)},
         "auto": placement(proposed),
+        "rms": _rms_column(session_dir, probe),
         "p_good_profile": p_good,
         "decoders": decoders,
         "verdict": verdict,
         "margin": DECODER_MARGIN,
+    }
+
+
+def _rms_column(session_dir: Path, probe: str) -> dict | None:
+    """Saved AP-band RMS (IBL QC) as a depth × time image for the alignment plot, one row per probe row
+    (channels at the same depth averaged), surface at the top. None when the probe has no saved RMS."""
+    folder = result_path(session_dir, "alf", probe)
+    files = [folder / f"_iblqc_ephysTimeRmsAP.{suffix}.npy" for suffix in ("rms", "timestamps")]
+    if not all(path.is_file() for path in files):
+        return None
+    try:
+        values = np.asarray(np.load(files[0]), dtype=np.float64)  # time × channel
+        times = np.asarray(np.load(files[1]), dtype=np.float64)
+        coords_path = folder / "channels.localCoordinates.npy"
+        depth = np.load(coords_path)[:, 1].astype(float) if coords_path.is_file() else np.arange(values.shape[1]) * 10.0
+    except (OSError, ValueError):
+        return None
+    n = min(values.shape[1], len(depth))
+    values, depth = values[:, :n], depth[:n]
+    if np.nanmax(values) < 1e-2:  # stored in volts
+        values = values * 1e6
+    rows = np.unique(depth)[::-1]
+    by_row = np.stack([np.nanmean(values[:, depth == row], axis=1) for row in rows])  # depth × time
+    edges = np.linspace(0, by_row.shape[1], min(120, by_row.shape[1]) + 1).astype(int)
+    binned = np.stack([np.sqrt(np.nanmean(by_row[:, a:b] ** 2, axis=1)) for a, b in zip(edges[:-1], edges[1:]) if b > a], axis=1)
+    low, high = np.nanpercentile(binned, [2, 98])
+    scaled = np.clip((binned - low) / max(high - low, 1e-9), 0, 1)
+    from matplotlib import colormaps
+    rgba = (colormaps["inferno"](np.nan_to_num(scaled)) * 255).astype(np.uint8)
+    buffer = BytesIO()
+    Image.fromarray(rgba, "RGBA").save(buffer, format="PNG")
+    step = float(np.median(np.diff(rows[::-1]))) if len(rows) > 1 else 20.0
+    profile = np.sqrt(np.nanmean(by_row ** 2, axis=1))
+    return {
+        "image": "data:image/png;base64," + base64.b64encode(buffer.getvalue()).decode("ascii"),
+        "from_um": round(float(rows[-1] - step / 2), 1), "to_um": round(float(rows[0] + step / 2), 1),
+        "minutes": round(float(times[-1] - times[0]) / 60, 1) if len(times) > 1 else None,
+        "vmin": round(float(low), 1), "vmax": round(float(high), 1),
+        "profile": [[round(float(d), 1), round(float(v), 2)] for d, v in zip(rows, profile) if np.isfinite(v)],
     }
 
 

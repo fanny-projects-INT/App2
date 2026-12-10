@@ -10,6 +10,9 @@ import base64
 import hashlib
 import json
 import os
+import time
+from datetime import datetime
+from functools import lru_cache
 from io import BytesIO
 from pathlib import Path
 
@@ -104,6 +107,56 @@ def casefold_path(base: Path, *parts):
     return resolved
 
 
+# Spike-sorting results reprocessed with the corrected pipeline (band-pass before DREDge) are published
+# under ephys/<mouse>/<date>/; histology, auto-alignment and raw recordings stay in coregistration_db.
+RESULTS_ROOT = Path(os.getenv("APP_EPHYS_RESULTS_ROOT", r"\\SynoINVIBE_Caze\INVIBE_team_Cazettes\ephys"))
+RESULT_KINDS = {"alf", "bombcell", "spikepack", "sorting_analyzer", "ks", "motion", "shift"}
+HISTOLOGY_FILES = {"channel_locations.json", "xyz_picks.json", "prev_alignments.json"}
+# From this date until the reprocessing, the pipeline gave the analyzer the unfiltered signal: unit
+# channels, depths, waveforms, amplitudes, Bombcell labels and the saved RMS of those results are wrong.
+UNFILTERED_SINCE = datetime(2026, 9, 17)
+
+
+@lru_cache(maxsize=1024)
+def _results_session_dir(session_dir: str, probe: str, minute: int) -> Path:
+    del minute  # re-checked once a minute, so a probe switches over soon after its reprocessing lands
+    original = Path(session_dir)
+    reprocessed = RESULTS_ROOT / original.parent.name / original.name
+    try:
+        if (casefold_path(reprocessed, "alf", probe, "spikes.times.npy").is_file()
+                and casefold_path(reprocessed, "bombcell", probe, "bombcell_labels.csv").is_file()):
+            return reprocessed
+    except OSError:
+        pass
+    return original
+
+
+def results_session_dir(session_dir, probe: str) -> Path:
+    """Session folder holding this probe's spike-sorting results: ephys/ once reprocessed, else coregistration_db."""
+    return _results_session_dir(str(session_dir), str(probe).split(".")[0].casefold(), int(time.time() // 60))
+
+
+def result_path(session_dir, kind: str, probe: str, *rest) -> Path:
+    """casefold_path for a probe's results (alf, bombcell, spikepack, ...), taken from the reprocessed results
+    when they exist. Histology files in alf/ (channel locations, picks, previous alignments) stay where they are."""
+    if kind in RESULT_KINDS and not (kind == "alf" and rest and str(rest[-1]) in HISTOLOGY_FILES):
+        return casefold_path(results_session_dir(session_dir, probe), kind, probe, *rest)
+    return casefold_path(Path(session_dir), kind, probe, *rest)
+
+
+def results_status(session_dir, probe: str) -> str:
+    """reprocessed (ephys/), original (sorted before the unfiltered-analyzer bug), outdated, or missing."""
+    base = results_session_dir(session_dir, probe)
+    if base != Path(session_dir):
+        return "reprocessed"
+    spikes = casefold_path(Path(session_dir), "alf", probe, "spikes.times.npy")
+    try:
+        written = datetime.fromtimestamp(spikes.stat().st_mtime)
+    except OSError:
+        return "missing"
+    return "outdated" if written >= UNFILTERED_SINCE else "original"
+
+
 def load_probe_tracks(track_rows, signature):
     del signature
     tracks = []
@@ -154,7 +207,7 @@ def load_probe_tracks(track_rows, signature):
                     regions = sorted(region_table["Region acronym"].dropna().astype(str).unique())
 
         session_dir = Path(row["session_dir"])
-        labels_path = casefold_path(
+        labels_path = result_path(
             session_dir, "bombcell", row["probe"], "bombcell_labels.csv"
         )
         total_units = 0
@@ -193,13 +246,13 @@ def load_probe_analysis(
         # the shifted manual one, auto_alignment/<probe>/...: the clusters always live in alf/<probe>.
         session_dir = locations_path.parents[2]
         probe = locations_path.parent.name
-        probe_dir = casefold_path(session_dir, "alf", probe)
+        probe_dir = result_path(session_dir, "alf", probe)
         with locations_path.open(encoding="utf-8") as locations_file:
             channel_locations = json.load(locations_file)
     else:
         session_dir = Path(session_path)
         probe = probe_name
-        probe_dir = casefold_path(session_dir, "alf", probe)
+        probe_dir = result_path(session_dir, "alf", probe)
         channel_locations = {}
     channel_records = []
     for channel_name, location in channel_locations.items():
@@ -220,7 +273,7 @@ def load_probe_analysis(
 
     metrics_path = casefold_path(probe_dir, "clusters.metrics.csv")
     channels_path = casefold_path(probe_dir, "clusters.channels.npy")
-    labels_path = casefold_path(session_dir, "bombcell", probe, "bombcell_labels.csv")
+    labels_path = result_path(session_dir, "bombcell", probe, "bombcell_labels.csv")
 
     metrics = pd.read_csv(metrics_path) if metrics_path.exists() else pd.DataFrame()
     peak_channels = np.load(channels_path) if channels_path.exists() else np.array([], dtype=int)
@@ -267,7 +320,7 @@ def load_probe_analysis(
     units["bombcell_label"] = units["bombcell_label"].fillna("unlabelled")
     units["brain_region"] = units["brain_region"].fillna("Unknown")
 
-    alignment_path = casefold_path(session_dir, "shift", probe, "alignment_affine.json")
+    alignment_path = result_path(session_dir, "shift", probe, "alignment_affine.json")
     alignment = {}
     if alignment_path.exists():
         with alignment_path.open(encoding="utf-8") as alignment_file:
@@ -276,7 +329,7 @@ def load_probe_analysis(
     clock_b = float(alignment.get("b", 0.0))
 
     spike_depths_path = casefold_path(probe_dir, "spikes.depths.npy")
-    spikepack_path = casefold_path(session_dir, "spikepack", f"{probe}.zarr")
+    spikepack_path = result_path(session_dir, "spikepack", f"{probe}.zarr")
     if not spikepack_path.is_dir():
         raise FileNotFoundError(f"Spikepack unavailable: {spikepack_path}")
     from spikepack import read_zarr

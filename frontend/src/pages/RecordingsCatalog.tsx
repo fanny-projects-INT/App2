@@ -14,6 +14,9 @@ const TARGET_LABEL: Record<Target, string> = { ALM: 'ALM (MOs, AP +2.5 / ML ±1.
 /** Target colours: ALM red, CP blue, ORB green (same as the 3D volumes). */
 export const TARGET_RGB: Record<Target, [number, number, number]> = { ALM: [229, 72, 77], CP: [59, 130, 246], ORB: [47, 163, 107] }
 
+/** Sorted units at which the Good units bar reaches the full cell width. */
+const UNITS_FULL_BAR = 1000
+
 type SortKey = 'recording' | 'duration' | 'bouts' | 'alignment' | 'good' | 'ALM' | 'CP' | 'ORB' | 'drift' | 'offset' | 'confidence' | 'histology' | 'sync' | 'depth' | 'theta'
 type View = '3d' | 'coronal' | 'top'
 
@@ -482,13 +485,19 @@ function Viewer({ atlas, atlasError, rows, selected, onSelect }: {
   if (!selected) return <aside className="rec-viewer"><div className="rec-empty">Select a recording to see where the probe was inserted.</div></aside>
   const g = selected.geometry
   return <aside className="rec-viewer twin">
-    <div className="rec-insertion six">
-      <div><span>Depth</span><b>{g ? `${Math.round(g.depth_mm * 1000)} µm` : dash}</b></div>
-      <div><span>θ</span><b>{g ? `${g.theta_deg.toFixed(1)}°` : dash}</b></div>
-      <div><span>φ</span><b>{g ? `${g.phi_deg.toFixed(0)}°` : dash}</b></div>
-      <div><span>AP</span><b>{g ? `${signed(g.entry.ap)} mm` : dash}</b></div>
-      <div><span>ML</span><b>{g ? `${signed(g.entry.ml)} mm` : dash}</b></div>
-      <div><span>DV</span><b>{g ? `${signed(g.entry.dv)} mm` : dash}</b></div>
+    <div className="rec-insertion track">
+      <section title="Histology track: brain surface to the deepest site, and its angles (flat skull)">
+        <h4>Track</h4>
+        <div><span>Depth</span><b>{g ? Math.round(g.depth_mm * 1000) : dash}{g && <small>µm</small>}</b></div>
+        <div><span>θ</span><b>{g ? g.theta_deg.toFixed(1) : dash}{g && <small>°</small>}</b></div>
+        <div><span>φ</span><b>{g ? g.phi_deg.toFixed(0) : dash}{g && <small>°</small>}</b></div>
+      </section>
+      <section title="Where the probe enters the brain, relative to bregma">
+        <h4>Entry from bregma</h4>
+        <div><span>AP</span><b>{g ? signed(g.entry.ap) : dash}{g && <small>mm</small>}</b></div>
+        <div><span>ML</span><b>{g ? signed(g.entry.ml) : dash}{g && <small>mm</small>}</b></div>
+        <div><span>DV</span><b>{g ? signed(g.entry.dv) : dash}{g && <small>mm</small>}</b></div>
+      </section>
     </div>
     <AtlasStage atlas={atlas} atlasError={atlasError} rows={rows} selected={selected} onSelect={onSelect} className="half" autoAlign fixedView="3d" />
     <div className="rec-viewer-pair">
@@ -633,10 +642,13 @@ export function RecordingsCatalog({ selectedId, onSelect, openId, onOpenChange, 
                   <td className="rec-units">
                     {u.available ? <div className="rec-split" title={`${u.good} good · ${u.mua} MUA · ${u.noise} noise · ${total} units sorted`}>
                       <div className="rec-split-top"><b>{u.good}</b><span>/ {total}</span></div>
-                      <div className="rec-split-bar">
-                        <i className="good" style={{ flexGrow: u.good ?? 0 }} />
-                        <i className="mua" style={{ flexGrow: u.mua ?? 0 }} />
-                        <i className="noise" style={{ flexGrow: u.noise ?? 0 }} />
+                      {/* Bar length ∝ number of sorted units, full width at 1000 or more. */}
+                      <div className="rec-split-track">
+                        <div className="rec-split-bar" style={{ width: `${Math.max(2, Math.min(1, (total ?? 0) / UNITS_FULL_BAR) * 100)}%` }}>
+                          <i className="good" style={{ flexGrow: u.good ?? 0 }} />
+                          <i className="mua" style={{ flexGrow: u.mua ?? 0 }} />
+                          <i className="noise" style={{ flexGrow: u.noise ?? 0 }} />
+                        </div>
                       </div>
                     </div> : <span className="rec-muted">no sorting</span>}
                   </td>
