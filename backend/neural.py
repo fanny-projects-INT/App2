@@ -122,15 +122,19 @@ def trial_counts(spikes: np.ndarray, events: np.ndarray, edges: np.ndarray) -> n
     return np.diff(positions, axis=1).astype(float)
 
 
-def _window(event: str) -> tuple[str, np.ndarray, np.ndarray]:
+def _window(event: str, span: tuple[float, float] | None = None) -> tuple[str, np.ndarray, np.ndarray]:
     label, (left, right) = EVENTS[event]
+    if span is not None:
+        left, right = span
     edges = np.round(np.arange(left, right + BIN_S / 2, BIN_S), 6)
     return label, edges, (edges[:-1] + edges[1:]) / 2
 
 
-def _event_rows(data: ProbeSpikes, event: str) -> pd.DataFrame:
+def _event_rows(data: ProbeSpikes, event: str, span: tuple[float, float] | None = None) -> pd.DataFrame:
     """Bouts with this event inside the recording (the whole window must fit)."""
     _, (left, right) = EVENTS[event]
+    if span is not None:
+        left, right = span
     rows = data.events[np.isfinite(data.events[event].to_numpy(float))]
     times = rows[event].to_numpy(float)
     return rows[(times + left >= data.start_s) & (times + right <= data.stop_s)]
@@ -369,13 +373,17 @@ def analyzer_waveforms(folder: str, units: np.ndarray, unit_index: int, channel:
     return np.asarray(waveforms[rows, :, int(where[0])], dtype=float)
 
 
+UNIT_SPAN = (-5.0, 5.0)  # window of the Units raster and firing rate
+VALID_COLOR = "#172033"
+
+
 def unit_figures(data: ProbeSpikes, unit_id: int, event: str) -> dict:
-    """Mean waveform, autocorrelogram, raster by outcome and firing rate over valid bouts of one unit."""
+    """Mean waveform, autocorrelogram, and raster and firing rate over the valid bouts (correct and error)."""
     if event not in EVENTS:
         raise ValueError(f"Unknown event: {event}")
     _unit_row(data, unit_id)
     spikes = data.unit_times(unit_id)
-    label, edges, centers = _window(event)
+    label, edges, centers = _window(event, UNIT_SPAN)
     waveform = waveform_figure(data, unit_id)
 
     lags, counts = autocorrelogram(spikes)
@@ -387,53 +395,40 @@ def unit_figures(data: ProbeSpikes, unit_id: int, event: str) -> dict:
     acg.update_xaxes(title_text="Lag (ms)", fixedrange=True)
     acg.update_yaxes(title_text="Spikes", fixedrange=True)
 
-    rows = _event_rows(data, event)
-    rows = rows[rows["outcome"].isin(OUTCOMES)]
-    rows = rows.assign(order=rows["outcome"].map({name: index for index, name in enumerate(OUTCOMES)})).sort_values(["order", "bout"])
-    times = rows[event].to_numpy(float)
+    rows = _event_rows(data, event, UNIT_SPAN)
+    rows = rows[rows["outcome"].isin(("Correct", "Error"))].sort_values("bout")
+    valid = rows[event].to_numpy(float)
     left, right = edges[0], edges[-1]
-    raster = go.Figure()
     # One row per bout: ticks as tall as a row, so dense rasters stay readable.
-    raster_height = int(np.clip(2.2 * len(times) + 90, 260, 560))
-    tick = float(np.clip((raster_height - 80) / max(1, len(times)) * 1.1, 2, 7))
-    trial = 0
-    for name in OUTCOMES:
-        chosen = times[rows["outcome"].to_numpy(str) == name]
-        if not len(chosen):
-            continue
+    raster_height = int(np.clip(2.2 * len(valid) + 90, 260, 560))
+    tick = float(np.clip((raster_height - 80) / max(1, len(valid)) * 1.1, 2, 7))
+    raster = go.Figure()
+    psth = go.Figure()
+    if len(valid):
         xs, ys = [], []
-        for event_time in chosen:
+        for trial, event_time in enumerate(valid):
             local = spikes[np.searchsorted(spikes, event_time + left):np.searchsorted(spikes, event_time + right)] - event_time
             xs.append(local)
             ys.append(np.full(len(local), trial))
-            trial += 1
-        color = BOUT_OUTCOME_COLORS[name]
-        raster.add_trace(go.Scattergl(x=np.concatenate(xs), y=np.concatenate(ys), mode="markers", name=f"{name} ({len(chosen)})",
-                                      marker={"symbol": "line-ns", "size": tick, "line": {"width": 0.8, "color": color}, "color": color},
-                                      hoverinfo="skip"))
-    # Firing rate: one curve over the valid bouts (correct and error).
-    psth = go.Figure()
-    valid = times[rows["outcome"].isin(("Correct", "Error")).to_numpy()]
-    if len(valid):
+        raster.add_trace(go.Scattergl(x=np.concatenate(xs), y=np.concatenate(ys), mode="markers",
+                                      marker={"symbol": "line-ns", "size": tick, "line": {"width": 0.8, "color": VALID_COLOR}, "color": VALID_COLOR},
+                                      hoverinfo="skip", showlegend=False))
         rates = trial_counts(spikes, valid, edges) / BIN_S
         mean = gaussian_filter1d(rates.mean(axis=0), SMOOTH_BINS)
         sem = gaussian_filter1d(rates.std(axis=0, ddof=1), SMOOTH_BINS) / np.sqrt(len(rates)) if len(rates) > 1 else np.zeros_like(mean)
         psth.add_trace(go.Scatter(x=np.r_[centers, centers[::-1]], y=np.r_[mean + sem, (mean - sem)[::-1]], fill="toself",
                                   fillcolor="rgba(23,32,51,.14)", line={"width": 0}, hoverinfo="skip", showlegend=False))
-        psth.add_trace(go.Scatter(x=centers, y=mean, mode="lines", line={"color": "#172033", "width": 2}, name=f"Valid ({len(valid)})",
+        psth.add_trace(go.Scatter(x=centers, y=mean, mode="lines", line={"color": VALID_COLOR, "width": 2}, showlegend=False,
                                   hovertemplate="%{x:.2f} s · %{y:.1f} Hz<extra></extra>"))
     for figure, height in ((raster, raster_height), (psth, 230)):
         figure.add_vline(x=0, line={"color": "#94A3B8", "width": 1, "dash": "dot"})
         style_detail_figure(figure, height=height)
-        figure.update_layout(showlegend=True, margin={"l": 52, "r": 12, "t": 30, "b": 44},
-                             legend={"orientation": "h", "x": 1, "xanchor": "right", "y": 1.02, "yanchor": "bottom", "font": {"size": 11}})
+        figure.update_layout(showlegend=False, margin={"l": 52, "r": 12, "t": 30, "b": 44})
         figure.update_xaxes(range=[left, right], title_text=_axis_title(label), fixedrange=True)
-    raster.update_yaxes(title_text="Bouts", autorange="reversed", fixedrange=True, showgrid=False)
+    raster.update_yaxes(title_text="Valid bouts", autorange="reversed", fixedrange=True, showgrid=False)
     psth.update_yaxes(title_text="Firing rate (Hz)", fixedrange=True, rangemode="tozero")
-    raster.update_layout(showlegend=False)
-    psth.update_layout(showlegend=False)
     return {"waveform_figure": waveform, "acg_figure": acg, "raster_figure": raster, "psth_figure": psth,
-            "trials": int(trial), "valid_trials": int(len(valid))}
+            "trials": int(len(valid)), "valid_trials": int(len(valid))}
 
 
 def _rgba(color: str, alpha: float) -> str:

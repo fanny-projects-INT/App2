@@ -97,7 +97,7 @@ class PopulationTests(unittest.TestCase):
     def test_unit_figures(self):
         data = _probe({"Correct": 30, "Error": 5, "Missed": 0})
         figures = neural.unit_figures(data, 0, "arrival")
-        self.assertEqual(figures["trials"], 19)
+        self.assertEqual(figures["trials"], 13)  # valid bouts only: 7 correct + 6 error
         self.assertIsNone(figures["waveform_figure"])
         with self.assertRaises(LookupError):
             neural.unit_figures(data, 9, "arrival")
