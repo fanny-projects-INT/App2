@@ -13,6 +13,7 @@ frontend/*.tsbuildinfo
 .cache/raw_qc/
 .cache/snapshots/
 .cache/behavior/
+.cache/histology/
 
 # Claude lab assistant runtime (sessions, CLI state)
 /.lab-agent-claude/

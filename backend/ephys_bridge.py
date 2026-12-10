@@ -19,7 +19,7 @@ from dashboard.ephys import casefold_path, result_path, results_sorted_at, resul
 from dashboard.plots import behavior_figures
 from backend.config import Settings
 from dashboard.plots.probe import PROFILE_METRICS, build_profile_figure, prepare_profile
-from dashboard.histology import native_histology_info, native_histology_view
+from dashboard.histology import native_histology_info, native_histology_view, native_layout
 from dashboard.ephys_qc import heatmap as raw_qc_heatmap, load_saved_rms, prepare_display_rms
 
 
@@ -214,7 +214,22 @@ class EphysService:
             "channels": channels,
         }
 
-    def histology_slice(self, mouse: str, index: int, mode: str = "merge") -> bytes | None:
+    def warm_histology(self) -> None:
+        """Compute (or load) the histology layout of every mouse with a light-sheet stack."""
+        root = Path(self.settings.ephys_root)
+        try:
+            mice = sorted(item for item in root.iterdir() if item.is_dir())
+        except OSError:
+            return
+        for mouse_dir in mice:
+            folder = casefold_path(mouse_dir, "fiji")
+            try:
+                if any(folder.glob("brain_C*.tif")):
+                    native_layout(folder)
+            except Exception:  # noqa: BLE001 - a broken stack must not stop the others
+                continue
+
+    def histology_slice(self, mouse: str, index: int, mode: str = "merge", preview: bool = False) -> bytes | None:
         """A native light-sheet slice cropped to the brain, one channel in grey ("0", "1") or both
         ("merge": channel 0 green, channel 1 magenta), with the same contrast for every slice."""
         info = self.histology_info(mouse)
@@ -222,11 +237,12 @@ class EphysService:
             return None
         folder = casefold_path(Path(self.settings.ephys_root) / str(mouse), "fiji")
         try:
-            frame = native_histology_view(folder, index, mode)
+            # Preview: small and quick, shown while the slider moves; the full view comes on release.
+            frame = native_histology_view(folder, index, mode, max_size=420, preview=True) if preview else native_histology_view(folder, index, mode)
         except IndexError:
             return None
         buffer = BytesIO()
-        Image.fromarray(frame).save(buffer, format="JPEG", quality=90)
+        Image.fromarray(frame).save(buffer, format="JPEG", quality=70 if preview else 90)
         return buffer.getvalue()
 
     def probe_scene(self, mouse: str, selected_date: str | None = None, selected_probe: str | None = None, current_session_only: bool = False, region_names: tuple[str, ...] = ()) -> dict:

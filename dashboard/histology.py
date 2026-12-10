@@ -1,4 +1,6 @@
 """Resample original histology using the saved sample-to-atlas deformation fields."""
+import hashlib
+import json
 from functools import lru_cache
 from pathlib import Path
 
@@ -79,18 +81,34 @@ def _otsu(values: np.ndarray) -> float:
     return float(centres[np.argmax(between)])
 
 
+def _read_crop(path, index, box, step=1):
+    """Rows y0:y1:step, columns x0:x1:step of slice ``index``. For an uncompressed stack only the block of
+    rows y0:y1 is read, in one request (a few MB instead of the whole slice)."""
+    y0, y1, x0, x1 = box
+    with tifffile.TiffFile(path) as source:
+        page = source.pages[int(index)]
+        if page.compression == 1 and page.is_contiguous and page.dtype is not None:
+            width, dtype = page.shape[1], page.dtype.newbyteorder(source.byteorder)
+            handle = source.filehandle
+            handle.seek(page.dataoffsets[0] + y0 * width * dtype.itemsize)
+            block = np.frombuffer(handle.read((y1 - y0) * width * dtype.itemsize), dtype=dtype).reshape(y1 - y0, width)
+            return block[::step, x0:x1:step]
+        return page.asarray()[y0:y1:step, x0:x1:step]
+
+
 @lru_cache(maxsize=8)
 def _native_layout(fiji_folder, signature):
-    """Brain bounding box (in native pixels) and per-channel display limits, from 24 slices read at 1/8."""
+    """Brain bounding box (in native pixels) and per-channel display limits, from 16 slices read at 1/8."""
     del signature
     folder = Path(fiji_folder)
     channels = [c for c in range(2) if (folder / f"brain_C{c}.tif").exists()]
     stride, stacks = 8, {}
     for channel in channels:
-        with tifffile.TiffFile(folder / f"brain_C{channel}.tif") as source:
+        path = folder / f"brain_C{channel}.tif"
+        with tifffile.TiffFile(path) as source:
             count, height, width = source.series[0].shape
-            picks = np.unique(np.linspace(count * .05, count * .95, 24).astype(int))
-            stacks[channel] = np.stack([source.pages[int(i)].asarray()[::stride, ::stride] for i in picks]).astype(np.float32)
+        picks = np.unique(np.linspace(count * .05, count * .95, 16).astype(int))
+        stacks[channel] = np.stack([_read_crop(path, i, (0, height, 0, width), stride) for i in picks]).astype(np.float32)
     # Each channel scaled by its own bright level, so a dim channel still counts in the brain mask.
     summed = sum(stack / max(float(np.percentile(stack, 99.5)), 1.0) for stack in stacks.values())
     smooth = gaussian_filter(summed, (0, 2, 2))
@@ -112,13 +130,32 @@ def _native_layout(fiji_folder, signature):
     return {"count": int(count), "box": box, "limits": limits, "channels": channels}
 
 
+LAYOUT_CACHE = Path(__file__).resolve().parents[1] / ".cache" / "histology"
+
+
 def native_layout(fiji_folder):
+    """Layout of a mouse's stack, computed once (~15 s over the network) and kept on the local disk."""
     folder = Path(fiji_folder)
     signature = tuple((p.name, p.stat().st_mtime_ns, p.stat().st_size) for p in sorted(folder.glob("brain_C*.tif")))
-    return _native_layout(str(folder), signature)
+    key = hashlib.sha1(repr((str(folder), signature)).encode()).hexdigest()[:16]
+    saved = LAYOUT_CACHE / f"{folder.parent.name}_{key}.json"
+    try:
+        value = json.loads(saved.read_text(encoding="utf-8"))
+        return {**value, "box": tuple(value["box"]), "limits": {int(k): tuple(v) for k, v in value["limits"].items()}}
+    except (OSError, ValueError, KeyError):
+        pass
+    value = _native_layout(str(folder), signature)
+    try:
+        LAYOUT_CACHE.mkdir(parents=True, exist_ok=True)
+        plain = {"count": value["count"], "channels": value["channels"], "box": [int(v) for v in value["box"]],
+                 "limits": {str(k): [float(a), float(b)] for k, (a, b) in value["limits"].items()}}
+        saved.write_text(json.dumps(plain), encoding="utf-8")
+    except OSError:
+        pass
+    return value
 
 
-def native_histology_view(fiji_folder, index, mode="0", max_size=1100):
+def native_histology_view(fiji_folder, index, mode="0", max_size=1100, preview=False):
     """One native slice cropped to the brain, with fixed per-channel contrast (the same for every slice).
 
     ``mode``: "0" or "1" for one channel in grey, "merge" for channel 0 in green and channel 1 in magenta.
@@ -135,12 +172,14 @@ def native_histology_view(fiji_folder, index, mode="0", max_size=1100):
     for channel in wanted:
         if channel not in layout["channels"]:
             raise IndexError(channel)
-        with tifffile.TiffFile(Path(fiji_folder) / f"brain_C{channel}.tif") as source:
-            frame = source.pages[int(index)].asarray()[y0:y1, x0:x1].astype(np.float32)
+        # A preview skips rows and columns while reading (a few hundred KB), the full view reads the crop.
+        step = max(1, int(max(y1 - y0, x1 - x0) // max_size)) if preview else 1
+        frame = _read_crop(Path(fiji_folder) / f"brain_C{channel}.tif", index, (y0, y1, x0, x1), step).astype(np.float32)
         low, high = layout["limits"][channel]
         frame = np.clip((frame - low) / max(high - low, 1.0), 0, 1) ** 0.85
         from PIL import Image
-        planes[channel] = np.asarray(Image.fromarray((frame * 255).astype(np.uint8)).resize(size, Image.Resampling.LANCZOS))
+        resample = Image.Resampling.BILINEAR if preview else Image.Resampling.LANCZOS
+        planes[channel] = np.asarray(Image.fromarray((frame * 255).astype(np.uint8)).resize(size, resample))
     if mode != "merge":
         plane = planes[wanted[0]]
         return np.dstack([plane, plane, plane])

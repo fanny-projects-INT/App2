@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { api } from '../api'
 import { ErrorState, LoadingState } from '../components/AsyncState'
@@ -15,16 +15,55 @@ import type { RecordingTab } from './recordingTabs'
 type HistologyMode = 'split' | 'merge' | '0' | '1'
 const HISTOLOGY_MODES: Array<[HistologyMode, string]> = [['split', 'C0 | C1'], ['merge', 'Merge'], ['0', 'C0'], ['1', 'C1']]
 
-/** One slice image; keeps a spinner over it until the new slice has arrived. */
-function HistologyImage({ src, label }: { src: string; label: string }) {
-  const [state, setState] = useState<{ src: string; status: 'loading' | 'ready' | 'error' }>({ src, status: 'loading' })
-  const status = state.src === src ? state.status : 'loading'
+/**
+ * The latest image of ``src`` that finished loading. One request at a time: while one is in flight, a new
+ * ``src`` waits and only the newest is fetched next, so a fast slider never piles up requests.
+ */
+function useLatestImage(src: string) {
+  const [shown, setShown] = useState('')
+  const wanted = useRef(src)
+  const busy = useRef(false)
+  wanted.current = src
+  useEffect(() => {
+    if (!src || busy.current) return
+    const load = (target: string) => {
+      busy.current = true
+      const image = new Image()
+      image.onload = image.onerror = () => {
+        busy.current = false
+        if (image.naturalWidth) setShown(target)
+        if (wanted.current && wanted.current !== target) load(wanted.current)
+      }
+      image.src = target
+    }
+    load(src)
+  }, [src])
+  return shown
+}
+
+/**
+ * One slice: a light preview that follows the slider, and the full-quality image once the slider is
+ * released (neighbouring slices are prefetched so ‹ › are instant).
+ */
+function HistologyImage({ base, index, count, channel, dragging, label }: {
+  base: string; index: number; count: number; channel: string; dragging: boolean; label: string
+}) {
+  const url = (slice: number, preview: boolean) => `${base}/${slice}.png?channel=${channel}${preview ? '&preview=1' : ''}`
+  const previewSrc = url(index, true), fullSrc = url(index, false)
+  const preview = useLatestImage(previewSrc)
+  const full = useLatestImage(dragging ? '' : fullSrc)
+  useEffect(() => {
+    if (dragging || full !== fullSrc) return
+    for (const next of [index + 1, index - 1]) if (next >= 0 && next < count) new Image().src = url(next, false)
+  }, [dragging, full, fullSrc, index, count]) // eslint-disable-line react-hooks/exhaustive-deps
+  const sharp = !dragging && full === fullSrc
+  const waiting = !sharp && preview !== previewSrc
   return <figure className="histology-figure">
-    <figcaption>{label}</figcaption>
+    <figcaption>{label}{!sharp && preview === previewSrc ? ' · preview' : ''}</figcaption>
     <div className="histology-frame">
-      <img src={src} alt={label} onLoad={() => setState({ src, status: 'ready' })} onError={() => setState({ src, status: 'error' })} />
-      {status === 'loading' && <span className="histology-loading"><span className="spinner" aria-hidden="true" /> Loading…</span>}
-      {status === 'error' && <span className="histology-loading">Unable to load this slice.</span>}
+      {preview && <img src={preview} alt={label} />}
+      {sharp && <img src={full} alt={label} />}
+      {waiting && <span className="histology-loading"><span className="spinner" aria-hidden="true" /> Loading…</span>}
     </div>
   </figure>
 }
@@ -38,6 +77,8 @@ function HistologyView({ mouse }: { mouse: string }) {
   const [info, setInfo] = useState<{ available: boolean; count: number; channels: number[] } | null>(null)
   const [index, setIndex] = useState(0)
   const [mode, setMode] = useState<HistologyMode>('split')
+  // While the slider is held, only previews load; the full image comes on release.
+  const [dragging, setDragging] = useState(false)
   const [error, setError] = useState('')
   useEffect(() => {
     const controller = new AbortController()
@@ -53,14 +94,16 @@ function HistologyView({ mouse }: { mouse: string }) {
   if (!info.available || !info.count) return <div className="empty-state">No light-sheet histology is available for this mouse.</div>
   const both = info.channels.length === 2
   const shown = both ? mode : String(info.channels[0]) as HistologyMode
-  const url = (channel: string) => `/api/mice/${encodeURIComponent(mouse)}/ephys/histology/${index}.png?channel=${channel}`
+  const base = `/api/mice/${encodeURIComponent(mouse)}/ephys/histology`
+  const image = (channel: string, label: string) => <HistologyImage key={channel} base={base} index={index} count={info.count} channel={channel} dragging={dragging} label={label} />
   const step = (delta: number) => setIndex((value) => Math.max(0, Math.min(info.count - 1, value + delta)))
   return <section className="histology-view">
     <div className="histology-toolbar">
       <span className="histology-count">Slice <strong>{index + 1}</strong> / {info.count}</span>
       <button type="button" className="rec-icon-button" onClick={() => step(-10)} disabled={index <= 0} title="10 slices back">«</button>
       <button type="button" className="rec-icon-button" onClick={() => step(-1)} disabled={index <= 0} title="Previous slice">‹</button>
-      <input type="range" min={0} max={info.count - 1} value={index} onChange={(event) => setIndex(Number(event.target.value))} aria-label="Slice" />
+      <input type="range" min={0} max={info.count - 1} value={index} onChange={(event) => setIndex(Number(event.target.value))} aria-label="Slice"
+        onPointerDown={() => setDragging(true)} onPointerUp={() => setDragging(false)} onPointerCancel={() => setDragging(false)} onBlur={() => setDragging(false)} />
       <button type="button" className="rec-icon-button" onClick={() => step(1)} disabled={index >= info.count - 1} title="Next slice">›</button>
       <button type="button" className="rec-icon-button" onClick={() => step(10)} disabled={index >= info.count - 1} title="10 slices forward">»</button>
       {both && <div className="rec-segmented light" role="radiogroup" aria-label="Channels">
@@ -69,8 +112,8 @@ function HistologyView({ mouse }: { mouse: string }) {
     </div>
     <div className={`histology-images ${shown === 'split' ? 'two' : 'one'}`}>
       {shown === 'split'
-        ? <><HistologyImage src={url('0')} label="Channel 0" /><HistologyImage src={url('1')} label="Channel 1" /></>
-        : <HistologyImage src={url(shown)} label={shown === 'merge' ? 'C0 green · C1 magenta' : `Channel ${shown}`} />}
+        ? <>{image('0', 'Channel 0')}{image('1', 'Channel 1')}</>
+        : image(shown, shown === 'merge' ? 'C0 green · C1 magenta' : `Channel ${shown}`)}
     </div>
   </section>
 }

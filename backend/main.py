@@ -4,6 +4,7 @@ from pathlib import Path
 import re
 import secrets
 from threading import Lock
+import threading
 import time
 from uuid import UUID
 
@@ -55,6 +56,10 @@ def create_app(
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
         store.start()
+        if store.enabled:
+            # Histology crop and contrast of every mouse, computed once and saved locally, so the first
+            # visit of the Histology tab does not wait ~15 s.
+            threading.Thread(target=ephys.warm_histology, name="histology-warmup", daemon=True).start()
         yield
         store.stop()
 
@@ -407,8 +412,8 @@ def create_app(
         return ephys.probe_scene(mouse, date, probe)
 
     @app.get("/api/mice/{mouse}/ephys/histology/{index}.png")
-    def ephys_histology_slice(mouse: str, index: int, channel: str = "merge") -> Response:
-        payload = ephys.histology_slice(mouse, index, channel)
+    def ephys_histology_slice(mouse: str, index: int, channel: str = "merge", preview: bool = False) -> Response:
+        payload = ephys.histology_slice(mouse, index, channel, preview)
         if payload is None:
             raise HTTPException(status_code=404, detail="Histology slice not found")
         return Response(content=payload, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=3600"})
