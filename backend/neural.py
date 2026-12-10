@@ -343,6 +343,32 @@ def waveform_figure(data: ProbeSpikes, unit_id: int, raw: np.ndarray | None = No
     return waveform
 
 
+def analyzer_waveform_units(folder: str) -> np.ndarray:
+    """Unit of each waveform saved by the sorting analyzer (``extensions/waveforms``), in file order.
+
+    Reads the analyzer's spike vector once (a few seconds on the NAS): keep the result.
+    """
+    spikes = np.load(f"{folder}/sorting/spikes.npy", mmap_mode="r")
+    picked = np.load(f"{folder}/extensions/random_spikes/random_spikes_indices.npy")
+    return np.asarray(spikes["unit_index"][picked])
+
+
+def analyzer_waveforms(folder: str, units: np.ndarray, unit_index: int, channel: int,
+                       count: int = RAW_SPIKES, seed: int = 0) -> np.ndarray | None:
+    """``count`` of the spikes the sorting analyzer saved for one unit, on ``channel`` (µV, spikes × samples).
+
+    None when the unit has no saved spike or ``channel`` is outside its saved channels.
+    """
+    rows = np.flatnonzero(units == unit_index)
+    channels = np.flatnonzero(np.load(f"{folder}/sparsity_mask.npy", mmap_mode="r")[unit_index])
+    where = np.flatnonzero(channels == channel)
+    if not len(rows) or not len(where):
+        return None
+    rows = np.sort(np.random.default_rng(seed).choice(rows, size=min(count, len(rows)), replace=False))
+    waveforms = np.load(f"{folder}/extensions/waveforms/waveforms.npy", mmap_mode="r")
+    return np.asarray(waveforms[rows, :, int(where[0])], dtype=float)
+
+
 def unit_figures(data: ProbeSpikes, unit_id: int, event: str) -> dict:
     """Mean waveform, autocorrelogram, raster by outcome and firing rate over valid bouts of one unit."""
     if event not in EVENTS:

@@ -366,10 +366,26 @@ class EphysService:
         return {"waveform_figure": figure_json(neural.waveform_figure(data, unit_id, raw)), "raw_spikes": 0 if raw is None else int(len(raw))}
 
     def unit_raw_waveforms(self, mouse: str, date: str, probe: str, data: neural.ProbeSpikes, unit_id: int):
-        """50 spikes of the unit read from the raw AP file on its peak channel, or None when unavailable."""
+        """50 single spikes of the unit on its peak channel: those saved by the sorting analyzer when it has
+        them (under a second), else read from the raw AP file (several seconds). None when neither is available."""
         unit = data.units[data.units["unit_id"] == unit_id]
+        if unit.empty or pd.isna(unit.iloc[0].get("peak_channel")):
+            return None
+        channel = int(unit.iloc[0]["peak_channel"])
+        row = self._probe_row(mouse, date, probe)
+        folder = casefold_path(Path(row["session_dir"]), "sorting_analyzer", probe) if row is not None else None
+        if folder is not None and (folder / "extensions" / "waveforms" / "waveforms.npy").is_file():
+            try:
+                if "analyzer_units" not in data.cache:
+                    data.cache["analyzer_units"] = neural.analyzer_waveform_units(str(folder))
+                # Units are numbered as in Kilosort, which is also the analyzer's unit index.
+                saved = neural.analyzer_waveforms(str(folder), data.cache["analyzer_units"], int(unit_id), channel, seed=int(unit_id))
+                if saved is not None:
+                    return saved
+            except Exception:
+                pass
         cbin = self.raw_cbin(mouse, date, probe)
-        if unit.empty or cbin is None or pd.isna(unit.iloc[0].get("peak_channel")):
+        if cbin is None:
             return None
         key = ("waveforms", str(cbin), int(unit_id))
         if key not in data.cache:

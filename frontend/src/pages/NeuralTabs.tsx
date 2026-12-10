@@ -201,7 +201,7 @@ function UnitDetail({ row, unit }: { row: RecordingRow; unit: NeuralUnit }) {
     : shown ? <Fill figure={figure(shown)} empty={empty} /> : <LoadingState label="Loading unit…" />
   const title = `Unit ${unit.unit_id} · ${unit.brain_region ?? '—'} · ${unit.depth_um == null ? '—' : `${Math.round(unit.depth_um)} µm`}${unit.firing_rate != null ? ` · ${unit.firing_rate.toFixed(1)} Hz` : ''}`
   return <div className="neural-unit-grid">
-    <Panel title="Waveform" note={raw ? `${title} · mean and ${raw.raw_spikes} raw spikes` : shown ? `${title} · reading raw spikes…` : title}>{body((value) => raw?.waveform_figure ?? value.waveform_figure, 'No waveform saved for this unit.')}</Panel>
+    <Panel title="Waveform" note={raw ? `${title} · mean and ${raw.raw_spikes} single spikes` : shown ? `${title} · loading single spikes…` : title}>{body((value) => raw?.waveform_figure ?? value.waveform_figure, 'No waveform saved for this unit.')}</Panel>
     <Panel title="Autocorrelogram" note="±50 ms · red: ±1.5 ms">{body((value) => value.acg_figure, 'Not enough spikes.')}</Panel>
     <Panel title="Raster at the arrival on site" note={shown ? `${shown.trials} bouts · correct, error, missed` : undefined}>{body((value) => value.raster_figure, 'No bout.')}</Panel>
     <Panel title="Firing rate at the arrival on site" note={shown ? `Valid bouts (correct + error) · ${shown.valid_trials} · mean ± SEM` : undefined}>{body((value) => value.psth_figure, 'No bout.')}</Panel>
