@@ -445,6 +445,10 @@ def create_app(
     def ephys_units(mouse: str, date: str, probe: str) -> dict:
         return _neural(lambda: ephys.units(mouse, date, probe))
 
+    @app.get("/api/mice/{mouse}/ephys/sessions/{date}/{probe}/units/{unit_id}/waveform")
+    def ephys_unit_waveform(mouse: str, date: str, probe: str, unit_id: int) -> dict:
+        return _neural(lambda: ephys.unit_waveform(mouse, date, probe, unit_id))
+
     @app.get("/api/mice/{mouse}/ephys/sessions/{date}/{probe}/units/{unit_id}")
     def ephys_unit(mouse: str, date: str, probe: str, unit_id: int, event: str = "arrival") -> dict:
         return _neural(lambda: ephys.unit(mouse, date, probe, unit_id, event))

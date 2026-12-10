@@ -8,7 +8,7 @@ import { createPortal } from 'react-dom'
 import { api } from '../api'
 import { ErrorState, LoadingState } from '../components/AsyncState'
 import { PlotlyFigure, type PlotlyFigureJson } from '../components/PlotlyFigure'
-import type { NeuralUnit, PopulationResponse, RecordingRow, UnitResponse } from '../types'
+import type { NeuralUnit, PopulationResponse, RecordingRow, UnitResponse, UnitWaveformResponse } from '../types'
 
 const EVENT = 'arrival'
 
@@ -194,13 +194,16 @@ function UnitDetail({ row, unit }: { row: RecordingRow; unit: NeuralUnit }) {
   const key = `${row.id}|${unit.unit_id}`
   const { data, dataKey, error } = useFetch<UnitResponse>(key, (signal) => api.ephysUnit(row.mouse, row.date, row.probe, unit.unit_id, EVENT, signal))
   const shown = dataKey === key ? data : null
+  // The raw spikes take a few seconds to read: the mean waveform shows first, then is replaced.
+  const rawFetch = useFetch<UnitWaveformResponse>(key, (signal) => api.ephysUnitWaveform(row.mouse, row.date, row.probe, unit.unit_id, signal))
+  const raw = rawFetch.dataKey === key ? rawFetch.data : null
   const body = (figure: (value: UnitResponse) => unknown, empty: string) => error ? <ErrorState error={error} />
     : shown ? <Fill figure={figure(shown)} empty={empty} /> : <LoadingState label="Loading unit…" />
   const title = `Unit ${unit.unit_id} · ${unit.brain_region ?? '—'} · ${unit.depth_um == null ? '—' : `${Math.round(unit.depth_um)} µm`}${unit.firing_rate != null ? ` · ${unit.firing_rate.toFixed(1)} Hz` : ''}`
   return <div className="neural-unit-grid">
-    <Panel title="Waveform" note={title}>{body((value) => value.waveform_figure, 'No waveform saved for this unit.')}</Panel>
+    <Panel title="Waveform" note={raw ? `${title} · mean and ${raw.raw_spikes} raw spikes` : shown ? `${title} · reading raw spikes…` : title}>{body((value) => raw?.waveform_figure ?? value.waveform_figure, 'No waveform saved for this unit.')}</Panel>
     <Panel title="Autocorrelogram" note="±50 ms · red: ±1.5 ms">{body((value) => value.acg_figure, 'Not enough spikes.')}</Panel>
     <Panel title="Raster at the arrival on site" note={shown ? `${shown.trials} bouts · correct, error, missed` : undefined}>{body((value) => value.raster_figure, 'No bout.')}</Panel>
-    <Panel title="Firing rate at the arrival on site" note="Mean ± SEM across bouts">{body((value) => value.psth_figure, 'No bout.')}</Panel>
+    <Panel title="Firing rate at the arrival on site" note={shown ? `Valid bouts (correct + error) · ${shown.valid_trials} · mean ± SEM` : undefined}>{body((value) => value.psth_figure, 'No bout.')}</Panel>
   </div>
 }

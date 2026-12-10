@@ -328,7 +328,7 @@ class EphysService:
             waveforms = np.load(waveforms_path, mmap_mode="r") if waveforms_path.is_file() else None
             return neural.ProbeSpikes(units=units, times=times, offsets=offsets, events=events,
                                       start_s=a * float(raw[0]) + b if len(raw) else 0.0,
-                                      stop_s=a * float(raw[-1]) + b if len(raw) else 0.0, waveforms=waveforms)
+                                      stop_s=a * float(raw[-1]) + b if len(raw) else 0.0, waveforms=waveforms, clock=(a, b))
 
         return self.spikes.get(key, load)
 
@@ -356,6 +356,30 @@ class EphysService:
             return None
         figures = neural.unit_figures(data, unit_id, event)
         return {key: figure_json(value) if key.endswith("_figure") else value for key, value in figures.items()}
+
+    def unit_waveform(self, mouse: str, date: str, probe: str, unit_id: int) -> dict | None:
+        """Mean waveform with 50 raw spikes behind it (a few seconds: the spikes are read from the raw file)."""
+        data = self.probe_spikes(mouse, date, probe)
+        if data is None:
+            return None
+        raw = self.unit_raw_waveforms(mouse, date, probe, data, unit_id)
+        return {"waveform_figure": figure_json(neural.waveform_figure(data, unit_id, raw)), "raw_spikes": 0 if raw is None else int(len(raw))}
+
+    def unit_raw_waveforms(self, mouse: str, date: str, probe: str, data: neural.ProbeSpikes, unit_id: int):
+        """50 spikes of the unit read from the raw AP file on its peak channel, or None when unavailable."""
+        unit = data.units[data.units["unit_id"] == unit_id]
+        cbin = self.raw_cbin(mouse, date, probe)
+        if unit.empty or cbin is None or pd.isna(unit.iloc[0].get("peak_channel")):
+            return None
+        key = ("waveforms", str(cbin), int(unit_id))
+        if key not in data.cache:
+            a, b = data.clock
+            spike_s = (data.unit_times(unit_id) - b) / a
+            try:
+                data.cache[key] = neural.raw_waveforms(str(cbin), spike_s, int(unit.iloc[0]["peak_channel"]), seed=int(unit_id))
+            except Exception:
+                data.cache[key] = None
+        return data.cache[key]
 
     def rms(self, mouse: str, date: str, probe: str) -> dict | None:
         """RMS of the AP band over time per channel (the saved IBL QC), as a heatmap."""

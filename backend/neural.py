@@ -91,6 +91,7 @@ class ProbeSpikes:
     start_s: float
     stop_s: float
     waveforms: object = None
+    clock: tuple = (1.0, 0.0)  # behavior time = a * ephys time + b
     cache: dict = field(default_factory=dict)
 
     def unit_times(self, unit_id: int) -> np.ndarray:
@@ -278,28 +279,78 @@ def autocorrelogram(spikes: np.ndarray, half_ms: float = 50.0, bin_ms: float = 1
     return (edges[:-1] + edges[1:]) / 2 * 1000, counts
 
 
-def unit_figures(data: ProbeSpikes, unit_id: int, event: str) -> dict:
-    """Waveform, autocorrelogram, raster and PSTH by outcome of one unit around ``event``."""
-    if event not in EVENTS:
-        raise ValueError(f"Unknown event: {event}")
+RAW_SPIKES = 50
+WAVEFORM_BEFORE = 30  # samples before the spike in the saved templates (1 ms of 90)
+WAVEFORM_SAMPLES = 90
+
+
+def raw_waveforms(cbin: str, spike_s: np.ndarray, channel: int, count: int = RAW_SPIKES, seed: int = 0) -> np.ndarray:
+    """``count`` spikes picked at random, read from the raw AP band on ``channel`` (µV, spikes × samples).
+
+    Each one is high-passed at 300 Hz and re-referenced to the median of all channels, on the same
+    window as the saved templates (1 ms before, 2 ms after), so it overlays the mean waveform.
+    """
+    import spikeglx
+    from scipy.signal import butter, sosfiltfilt
+
+    spike_s = np.asarray(spike_s, dtype=float)
+    if not len(spike_s):
+        return np.zeros((0, WAVEFORM_SAMPLES))
+    chosen = np.sort(np.random.default_rng(seed).choice(spike_s, size=min(count, len(spike_s)), replace=False))
+    reader = spikeglx.Reader(cbin)
+    fs, pad = float(reader.fs), 300
+    sos = butter(3, 300, btype="highpass", fs=fs, output="sos")
+    traces = []
+    for time in chosen:
+        first = int(round(time * fs)) - WAVEFORM_BEFORE - pad
+        last = first + WAVEFORM_SAMPLES + 2 * pad
+        if first < 0 or last > reader.ns:
+            continue
+        chunk = sosfiltfilt(sos, reader[first:last, :reader.nc - reader.nsync].T * 1e6, axis=1)
+        chunk -= np.median(chunk, axis=0, keepdims=True)
+        traces.append(chunk[channel, pad:pad + WAVEFORM_SAMPLES])
+    return np.asarray(traces).reshape(-1, WAVEFORM_SAMPLES)
+
+
+def _unit_row(data: ProbeSpikes, unit_id: int) -> pd.Series:
     unit = data.units[data.units["unit_id"] == unit_id]
     if unit.empty:
         raise LookupError(f"Unknown unit: {unit_id}")
-    unit = unit.iloc[0]
-    spikes = data.unit_times(unit_id)
-    label, edges, centers = _window(event)
+    return unit.iloc[0]
 
+
+def waveform_figure(data: ProbeSpikes, unit_id: int, raw: np.ndarray | None = None) -> go.Figure | None:
+    """Saved mean waveform on the peak channel, with the ``raw`` spikes in thin lines behind it."""
+    unit = _unit_row(data, unit_id)
     waveform = None
     peak = unit.get("peak_channel")
     if data.waveforms is not None and pd.notna(peak) and unit_id < data.waveforms.shape[0]:
         trace = np.asarray(data.waveforms[unit_id, :, int(peak)], dtype=float)
-        time_ms = np.arange(len(trace)) / 30.0
-        waveform = go.Figure(go.Scatter(x=time_ms, y=trace, mode="lines", line={"color": "#172033", "width": 2},
-                                        hovertemplate="%{x:.2f} ms · %{y:.1f}<extra></extra>"))
+        time_ms = (np.arange(len(trace)) - WAVEFORM_BEFORE) / 30.0
+        waveform = go.Figure()
+        if raw is not None and len(raw):
+            # All spikes as one trace, broken by NaN, in thin light lines behind the mean.
+            xs = np.concatenate([np.r_[time_ms[:raw.shape[1]], np.nan] for _ in raw])
+            ys = np.concatenate([np.r_[row, np.nan] for row in raw])
+            waveform.add_trace(go.Scatter(x=xs, y=ys, mode="lines", line={"color": "rgba(79,134,198,.28)", "width": 0.6},
+                                          hoverinfo="skip", showlegend=False))
+        waveform.add_trace(go.Scatter(x=time_ms, y=trace, mode="lines", line={"color": "#172033", "width": 2},
+                                      hovertemplate="%{x:.2f} ms · %{y:.1f}<extra></extra>", showlegend=False))
         style_detail_figure(waveform, height=210)
         waveform.update_layout(margin={"l": 46, "r": 10, "t": 10, "b": 40})
         waveform.update_xaxes(title_text=f"ms · channel {int(peak)}", fixedrange=True)
         waveform.update_yaxes(title_text="µV", fixedrange=True)
+    return waveform
+
+
+def unit_figures(data: ProbeSpikes, unit_id: int, event: str) -> dict:
+    """Mean waveform, autocorrelogram, raster by outcome and firing rate over valid bouts of one unit."""
+    if event not in EVENTS:
+        raise ValueError(f"Unknown event: {event}")
+    _unit_row(data, unit_id)
+    spikes = data.unit_times(unit_id)
+    label, edges, centers = _window(event)
+    waveform = waveform_figure(data, unit_id)
 
     lags, counts = autocorrelogram(spikes)
     acg = go.Figure(go.Bar(x=lags, y=counts, marker={"color": "#4F86C6", "line": {"width": 0}}, width=1.0,
@@ -316,7 +367,6 @@ def unit_figures(data: ProbeSpikes, unit_id: int, event: str) -> dict:
     times = rows[event].to_numpy(float)
     left, right = edges[0], edges[-1]
     raster = go.Figure()
-    psth = go.Figure()
     # One row per bout: ticks as tall as a row, so dense rasters stay readable.
     raster_height = int(np.clip(2.2 * len(times) + 90, 260, 560))
     tick = float(np.clip((raster_height - 80) / max(1, len(times)) * 1.1, 2, 7))
@@ -335,13 +385,17 @@ def unit_figures(data: ProbeSpikes, unit_id: int, event: str) -> dict:
         raster.add_trace(go.Scattergl(x=np.concatenate(xs), y=np.concatenate(ys), mode="markers", name=f"{name} ({len(chosen)})",
                                       marker={"symbol": "line-ns", "size": tick, "line": {"width": 0.8, "color": color}, "color": color},
                                       hoverinfo="skip"))
-        rates = trial_counts(spikes, chosen, edges) / BIN_S
+    # Firing rate: one curve over the valid bouts (correct and error).
+    psth = go.Figure()
+    valid = times[rows["outcome"].isin(("Correct", "Error")).to_numpy()]
+    if len(valid):
+        rates = trial_counts(spikes, valid, edges) / BIN_S
         mean = gaussian_filter1d(rates.mean(axis=0), SMOOTH_BINS)
         sem = gaussian_filter1d(rates.std(axis=0, ddof=1), SMOOTH_BINS) / np.sqrt(len(rates)) if len(rates) > 1 else np.zeros_like(mean)
         psth.add_trace(go.Scatter(x=np.r_[centers, centers[::-1]], y=np.r_[mean + sem, (mean - sem)[::-1]], fill="toself",
-                                  fillcolor=_rgba(color, 0.16), line={"width": 0}, hoverinfo="skip", showlegend=False))
-        psth.add_trace(go.Scatter(x=centers, y=mean, mode="lines", line={"color": color, "width": 2}, name=f"{name} ({len(chosen)})",
-                                  hovertemplate=f"<b>{name}</b> · %{{x:.2f}} s · %{{y:.1f}} Hz<extra></extra>"))
+                                  fillcolor="rgba(23,32,51,.14)", line={"width": 0}, hoverinfo="skip", showlegend=False))
+        psth.add_trace(go.Scatter(x=centers, y=mean, mode="lines", line={"color": "#172033", "width": 2}, name=f"Valid ({len(valid)})",
+                                  hovertemplate="%{x:.2f} s · %{y:.1f} Hz<extra></extra>"))
     for figure, height in ((raster, raster_height), (psth, 230)):
         figure.add_vline(x=0, line={"color": "#94A3B8", "width": 1, "dash": "dot"})
         style_detail_figure(figure, height=height)
@@ -351,8 +405,9 @@ def unit_figures(data: ProbeSpikes, unit_id: int, event: str) -> dict:
     raster.update_yaxes(title_text="Bouts", autorange="reversed", fixedrange=True, showgrid=False)
     psth.update_yaxes(title_text="Firing rate (Hz)", fixedrange=True, rangemode="tozero")
     raster.update_layout(showlegend=False)
+    psth.update_layout(showlegend=False)
     return {"waveform_figure": waveform, "acg_figure": acg, "raster_figure": raster, "psth_figure": psth,
-            "trials": int(trial)}
+            "trials": int(trial), "valid_trials": int(len(valid))}
 
 
 def _rgba(color: str, alpha: float) -> str:

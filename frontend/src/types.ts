@@ -204,4 +204,5 @@ export type NeuralUnit = {
   num_spikes?: number | null; firing_rate: number | null; snr: number | null; presence_ratio: number | null
   rp_contamination: number | null; amplitude_median: number | null; drift_ptp?: number | null
 }
-export type UnitResponse = { waveform_figure: unknown; acg_figure: unknown; raster_figure: unknown; psth_figure: unknown; trials: number }
+export type UnitResponse = { waveform_figure: unknown; acg_figure: unknown; raster_figure: unknown; psth_figure: unknown; trials: number; valid_trials: number }
+export type UnitWaveformResponse = { waveform_figure: unknown; raw_spikes: number }
