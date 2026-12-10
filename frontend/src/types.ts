@@ -128,6 +128,8 @@ export type RecordingRow = {
   duration_min: number | null
   /** Where the spike-sorting results come from: reprocessed (ephys/), original, outdated (sorted with the unfiltered-analyzer bug) or missing. */
   results?: 'reprocessed' | 'original' | 'outdated' | 'missing'
+  /** Day the spike-sorting results in use were written (YYYY-MM-DD). */
+  sorted_at?: string | null
   histology: { source: string; aligned: boolean; aligned_at: string | null; alignments: number; has_xyz_picks?: boolean; has_channel_locations?: boolean }
   units: {
     available: boolean

@@ -26,7 +26,7 @@ from PIL import Image
 
 from dashboard import ephys
 from backend.ephys_bridge import (
-    ALIGNMENT_CHOICES, alignment_choice_path, alignment_in_use, casefold_path, result_path, results_status, manual_shift_of, manual_shifted_path,
+    ALIGNMENT_CHOICES, alignment_choice_path, alignment_in_use, casefold_path, result_path, results_sorted_at, results_status, manual_shift_of, manual_shifted_path,
     proposed_locations_path, read_alignment_choice,
 )
 
@@ -865,6 +865,7 @@ def summarize_recording(row, atlas: AllenAtlas, annotation: Image.Image | None, 
         "histology": _histology(session_dir, probe, str(row.source)),
         # reprocessed (ephys/), original, outdated (unfiltered-analyzer bug) or missing.
         "results": results_status(session_dir, probe),
+        "sorted_at": results_sorted_at(session_dir, probe),
         "units": units,
         "motion": _motion(session_dir, probe),
         "sync": _sync(session_dir, probe),

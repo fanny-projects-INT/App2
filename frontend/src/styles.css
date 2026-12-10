@@ -414,14 +414,18 @@ main:has(.session-focus) { padding: 8px 20px 0; background: #f2f5f8; }
 .probe-switcher { display: flex; gap: 4px; width: max-content; margin: 0 0 14px; padding: 3px; border: 1px solid #d4dde4; border-radius: 9px; background: white; }
 .probe-switcher button { padding: 6px 11px; border: 0; border-radius: 6px; color: #66788b; background: transparent; font-size: .74rem; font-weight: 650; cursor: pointer; }
 .probe-switcher button.active { color: white; background: #263548; }
-.histology-view { display: grid; grid-template-columns: minmax(220px, 320px) minmax(0, 760px); gap: 28px; align-items: start; }
-.histology-toolbar { padding: 17px; border: 1px solid #dfe6eb; border-radius: 11px; background: white; }
-.histology-toolbar label, .histology-toolbar strong, .histology-toolbar span { display: block; }
-.histology-toolbar label { color: #748091; font-size: .7rem; font-weight: 650; }
-.histology-toolbar strong { margin-top: 5px; color: #263548; font-size: 1rem; }
-.histology-toolbar input { width: 100%; margin: 20px 0 12px; accent-color: #f04f47; }
-.histology-toolbar span { color: #8492a4; font-size: .7rem; }
-.histology-view img { display: block; width: min(760px, 100%); aspect-ratio: 1; border-radius: 10px; background: #05070a; object-fit: contain; }
+.histology-view { display: flex; flex-direction: column; gap: 12px; height: 100%; min-height: 420px; }
+.histology-toolbar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid #dfe6eb; border-radius: 11px; background: white; }
+.histology-toolbar input { flex: 1; min-width: 120px; accent-color: #f04f47; }
+.histology-count { min-width: 120px; color: #748091; font-size: .78rem; font-variant-numeric: tabular-nums; }
+.histology-count strong { color: #263548; font-size: .95rem; }
+.histology-images { flex: 1; min-height: 0; display: grid; gap: 12px; }
+.histology-images.two { grid-template-columns: 1fr 1fr; }
+.histology-figure { margin: 0; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+.histology-figure figcaption { color: #748091; font-size: .75rem; font-weight: 650; }
+.histology-frame { position: relative; flex: 1; min-height: 0; border-radius: 10px; background: #05070a; overflow: hidden; }
+.histology-frame img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.histology-loading { position: absolute; left: 12px; bottom: 10px; display: flex; align-items: center; gap: 6px; padding: 3px 8px; border-radius: 6px; background: rgba(0,0,0,.55); color: #e6ebf1; font-size: .72rem; }
 
 .placeholder-page h1 { margin-bottom: 28px; }
 .placeholder-card, .empty-state { padding: 54px 24px; border: 1px dashed #cbd6de; border-radius: 12px; color: #748091; background: rgb(255 255 255 / 48%); text-align: center; font-size: .85rem; }
@@ -487,6 +491,7 @@ main:has(.session-focus) { padding: 8px 20px 0; background: #f2f5f8; }
   .home-mouse-main { min-width: 790px; grid-template-columns: 130px minmax(0, 1fr); }
   .arena-metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .arena-video-grid { grid-template-columns: 1fr; }
-  .probe-session-grid, .probe-session-list, .histology-view { grid-template-columns: 1fr; }
+  .probe-session-grid, .probe-session-list { grid-template-columns: 1fr; }
+  .histology-images.two { grid-template-columns: 1fr; }
   .agent-input { right: 12px; bottom: 12px; left: 12px; }
 }

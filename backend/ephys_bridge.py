@@ -15,11 +15,11 @@ from PIL import Image
 from backend.behavior_bridge import BehaviorService, figure_json
 from backend import neural
 from dashboard import ephys
-from dashboard.ephys import casefold_path, result_path, results_status
+from dashboard.ephys import casefold_path, result_path, results_sorted_at, results_status
 from dashboard.plots import behavior_figures
 from backend.config import Settings
 from dashboard.plots.probe import PROFILE_METRICS, build_profile_figure, prepare_profile
-from dashboard.histology import native_histology_info, native_histology_slice
+from dashboard.histology import native_histology_info, native_histology_view
 from dashboard.ephys_qc import heatmap as raw_qc_heatmap, load_saved_rms, prepare_display_rms
 
 
@@ -214,22 +214,19 @@ class EphysService:
             "channels": channels,
         }
 
-    def histology_slice(self, mouse: str, index: int) -> bytes | None:
+    def histology_slice(self, mouse: str, index: int, mode: str = "merge") -> bytes | None:
+        """A native light-sheet slice cropped to the brain, one channel in grey ("0", "1") or both
+        ("merge": channel 0 green, channel 1 magenta), with the same contrast for every slice."""
         info = self.histology_info(mouse)
-        if not info["available"] or not 0 <= index < info["count"]:
+        if not info["available"] or not 0 <= index < info["count"] or mode not in ("0", "1", "merge"):
             return None
-        folder = casefold_path(Path(self.settings.ephys_root) / str(mouse), "brainreg")
-        packed = np.zeros((760, 760, 3), dtype=np.uint8)
-        for channel in info["channels"]:
-            frame = native_histology_slice(folder, index, channel, 760, 760)
-            finite = frame[np.isfinite(frame)]
-            if not finite.size:
-                continue
-            low, high = np.percentile(finite, (1, 99.95))
-            normalized = np.clip((frame - low) / max(float(high - low), 1.0), 0, 1)
-            packed[:, :, channel] = (normalized * 255).astype(np.uint8)
+        folder = casefold_path(Path(self.settings.ephys_root) / str(mouse), "fiji")
+        try:
+            frame = native_histology_view(folder, index, mode)
+        except IndexError:
+            return None
         buffer = BytesIO()
-        Image.fromarray(packed).save(buffer, format="PNG", optimize=True)
+        Image.fromarray(frame).save(buffer, format="JPEG", quality=90)
         return buffer.getvalue()
 
     def probe_scene(self, mouse: str, selected_date: str | None = None, selected_probe: str | None = None, current_session_only: bool = False, region_names: tuple[str, ...] = ()) -> dict:

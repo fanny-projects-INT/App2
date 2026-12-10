@@ -12,9 +12,32 @@ import type { BehaviorSessionOption } from '../types'
 import { AtlasStage, RecordingSummary, ShankStrip, fmtDate } from './RecordingsCatalog'
 import type { RecordingTab } from './recordingTabs'
 
+type HistologyMode = 'split' | 'merge' | '0' | '1'
+const HISTOLOGY_MODES: Array<[HistologyMode, string]> = [['split', 'C0 | C1'], ['merge', 'Merge'], ['0', 'C0'], ['1', 'C1']]
+
+/** One slice image; keeps a spinner over it until the new slice has arrived. */
+function HistologyImage({ src, label }: { src: string; label: string }) {
+  const [state, setState] = useState<{ src: string; status: 'loading' | 'ready' | 'error' }>({ src, status: 'loading' })
+  const status = state.src === src ? state.status : 'loading'
+  return <figure className="histology-figure">
+    <figcaption>{label}</figcaption>
+    <div className="histology-frame">
+      <img src={src} alt={label} onLoad={() => setState({ src, status: 'ready' })} onError={() => setState({ src, status: 'error' })} />
+      {status === 'loading' && <span className="histology-loading"><span className="spinner" aria-hidden="true" /> Loading…</span>}
+      {status === 'error' && <span className="histology-loading">Unable to load this slice.</span>}
+    </div>
+  </figure>
+}
+
+/**
+ * Native light-sheet slices of the mouse (fiji/brain_C0.tif, brain_C1.tif), cropped to the brain, with one
+ * contrast per channel for the whole volume so slices compare. Both channels side by side, merged
+ * (C0 green, C1 magenta) or one at a time.
+ */
 function HistologyView({ mouse }: { mouse: string }) {
   const [info, setInfo] = useState<{ available: boolean; count: number; channels: number[] } | null>(null)
   const [index, setIndex] = useState(0)
+  const [mode, setMode] = useState<HistologyMode>('split')
   const [error, setError] = useState('')
   useEffect(() => {
     const controller = new AbortController()
@@ -27,15 +50,28 @@ function HistologyView({ mouse }: { mouse: string }) {
   }, [mouse])
   if (error) return <ErrorState error={error} />
   if (!info) return <LoadingState label="Loading histology…" />
-  if (!info.available || !info.count) return <div className="empty-state">No Brainreg histology images are available for this mouse.</div>
-  const image = `/api/mice/${encodeURIComponent(mouse)}/ephys/histology/${index}.png`
+  if (!info.available || !info.count) return <div className="empty-state">No light-sheet histology is available for this mouse.</div>
+  const both = info.channels.length === 2
+  const shown = both ? mode : String(info.channels[0]) as HistologyMode
+  const url = (channel: string) => `/api/mice/${encodeURIComponent(mouse)}/ephys/histology/${index}.png?channel=${channel}`
+  const step = (delta: number) => setIndex((value) => Math.max(0, Math.min(info.count - 1, value + delta)))
   return <section className="histology-view">
     <div className="histology-toolbar">
-      <label>Native slice <strong>{index + 1} / {info.count}</strong></label>
-      <input type="range" min={0} max={info.count - 1} value={index} onChange={(event) => setIndex(Number(event.target.value))} />
-      <span>{info.channels.length === 2 ? 'C0 + C1' : `C${info.channels[0]}`}</span>
+      <span className="histology-count">Slice <strong>{index + 1}</strong> / {info.count}</span>
+      <button type="button" className="rec-icon-button" onClick={() => step(-10)} disabled={index <= 0} title="10 slices back">«</button>
+      <button type="button" className="rec-icon-button" onClick={() => step(-1)} disabled={index <= 0} title="Previous slice">‹</button>
+      <input type="range" min={0} max={info.count - 1} value={index} onChange={(event) => setIndex(Number(event.target.value))} aria-label="Slice" />
+      <button type="button" className="rec-icon-button" onClick={() => step(1)} disabled={index >= info.count - 1} title="Next slice">›</button>
+      <button type="button" className="rec-icon-button" onClick={() => step(10)} disabled={index >= info.count - 1} title="10 slices forward">»</button>
+      {both && <div className="rec-segmented light" role="radiogroup" aria-label="Channels">
+        {HISTOLOGY_MODES.map(([value, label]) => <button key={value} type="button" role="radio" aria-checked={mode === value} className={mode === value ? 'on' : ''} onClick={() => setMode(value)}>{label}</button>)}
+      </div>}
     </div>
-    <img key={image} src={image} loading="eager" onError={() => setError('Unable to load this histology slice.')} alt={`Native histology slice ${index + 1}`} />
+    <div className={`histology-images ${shown === 'split' ? 'two' : 'one'}`}>
+      {shown === 'split'
+        ? <><HistologyImage src={url('0')} label="Channel 0" /><HistologyImage src={url('1')} label="Channel 1" /></>
+        : <HistologyImage src={url(shown)} label={shown === 'merge' ? 'C0 green · C1 magenta' : `Channel ${shown}`} />}
+    </div>
   </section>
 }
 
@@ -90,7 +126,8 @@ const RESULTS_TEXT: Record<string, [string, string]> = {
 }
 
 function ResultsBadge({ status }: { status?: string }) {
-  if (!status || !RESULTS_TEXT[status]) return null
+  // Only what needs attention: reprocessed results, or sorting still affected by the analyzer bug.
+  if (!status || status === 'original' || !RESULTS_TEXT[status]) return null
   const [label, help] = RESULTS_TEXT[status]
   return <span className={`rec-results-badge ${status}`} title={help}>{status === 'outdated' ? '⚠ ' : ''}{label}</span>
 }

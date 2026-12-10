@@ -407,11 +407,11 @@ def create_app(
         return ephys.probe_scene(mouse, date, probe)
 
     @app.get("/api/mice/{mouse}/ephys/histology/{index}.png")
-    def ephys_histology_slice(mouse: str, index: int) -> Response:
-        payload = ephys.histology_slice(mouse, index)
+    def ephys_histology_slice(mouse: str, index: int, channel: str = "merge") -> Response:
+        payload = ephys.histology_slice(mouse, index, channel)
         if payload is None:
             raise HTTPException(status_code=404, detail="Histology slice not found")
-        return Response(content=payload, media_type="image/png", headers={"Cache-Control": "private, max-age=3600"})
+        return Response(content=payload, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=3600"})
 
     def _neural(call):
         try:

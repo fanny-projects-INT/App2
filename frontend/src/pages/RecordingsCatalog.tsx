@@ -17,7 +17,7 @@ export const TARGET_RGB: Record<Target, [number, number, number]> = { ALM: [229,
 /** Sorted units at which the Good units bar reaches the full cell width. */
 const UNITS_FULL_BAR = 1000
 
-type SortKey = 'recording' | 'duration' | 'bouts' | 'alignment' | 'good' | 'ALM' | 'CP' | 'ORB' | 'drift' | 'offset' | 'confidence' | 'histology' | 'sync' | 'depth' | 'theta'
+type SortKey = 'recording' | 'duration' | 'bouts' | 'alignment' | 'good' | 'ALM' | 'CP' | 'ORB' | 'drift' | 'sorted' | 'offset' | 'confidence' | 'histology' | 'sync' | 'depth' | 'theta'
 type View = '3d' | 'coronal' | 'top'
 
 export const fmtDate = (value: string) => new Date(`${value}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
@@ -44,6 +44,7 @@ function sortValue(row: RecordingRow, key: SortKey): number | string | null {
     case 'bouts': return row.behavior?.correct_bouts ?? null
     case 'ALM': case 'CP': case 'ORB': return row.units.targets[key] ?? null
     case 'drift': return row.motion.drift_um ?? null
+    case 'sorted': return row.sorted_at ? Date.parse(row.sorted_at) : null
     case 'offset': return row.alignment?.delta_um == null ? null : Math.abs(row.alignment.delta_um)
     case 'sync': return row.sync.residual_ms ?? null
     case 'confidence': return row.auto_alignment.p_good ?? null
@@ -620,6 +621,7 @@ export function RecordingsCatalog({ selectedId, onSelect, openId, onOpenChange, 
               {header('good', 'Good units', false, 'Good units / all sorted units; bar: good · MUA · noise')}
               {TARGETS.map((target) => header(target, target, true, `Good units in ${TARGET_LABEL[target]}`, 'target-col'))}
               {header('drift', 'Drift', true, 'Motion drift, median P1–P99 range across depth windows')}
+              {header('sorted', 'Sorted', true, 'Day the spike sorting in use was written. Red: sorted between 17 Sep and the fix, with the analyzer on the unfiltered signal (unit channels, depths, waveforms, Bombcell labels and RMS wrong). Green: reprocessed with the corrected pipeline.')}
               {header('depth', 'Depth µm', true, 'Brain surface to the deepest site (histology track)')}
               {header('theta', 'θ °', true, 'Probe angle from vertical, flat skull (bregma and lambda level)')}
               {header('offset', 'Δ align', true, 'Median move of the channels along the track, alignment in use (manual, shifted or auto) vs the initial manual alignment. + = towards the surface')}
@@ -660,6 +662,7 @@ export function RecordingsCatalog({ selectedId, onSelect, openId, onOpenChange, 
                     </td>
                   })}
                   <td className="num"><span className={`rec-level lvl-${driftLevel(row.motion.drift_um)}`}>{row.motion.drift_um != null ? `${Math.round(row.motion.drift_um)} µm` : dash}</span></td>
+                  <td className="num"><span className={`rec-sorted ${row.results ?? ''}`} title={row.results === 'outdated' ? 'Outdated sorting: reprocess this probe' : row.results === 'reprocessed' ? 'Reprocessed with the corrected pipeline' : undefined}>{row.sorted_at ? row.sorted_at.slice(2).split('-').reverse().join('/') : dash}</span></td>
                   <td className="num">{row.geometry ? Math.round(row.geometry.depth_mm * 1000) : <span className="rec-muted">{dash}</span>}</td>
                   <td className="num">{row.geometry ? row.geometry.theta_deg.toFixed(1) : <span className="rec-muted">{dash}</span>}</td>
                   <td className="num"><span className={`rec-level lvl-${offsetLevel(row.alignment?.delta_um)}`} title={row.alignment ? `Alignment in use: ${row.alignment.used}${row.alignment.manual_shift_um ? ` (shift ${signed(row.alignment.manual_shift_um, 0)} µm)` : ""}` : undefined}>{row.alignment?.delta_um != null ? `${signed(row.alignment.delta_um, 0)} µm` : dash}</span></td>

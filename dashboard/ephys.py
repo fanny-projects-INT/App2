@@ -144,6 +144,15 @@ def result_path(session_dir, kind: str, probe: str, *rest) -> Path:
     return casefold_path(Path(session_dir), kind, probe, *rest)
 
 
+def results_sorted_at(session_dir, probe: str) -> str | None:
+    """Date (YYYY-MM-DD) the probe's spike-sorting results in use were written, from alf/spikes.times.npy."""
+    try:
+        stamp = result_path(session_dir, "alf", probe, "spikes.times.npy").stat().st_mtime
+    except OSError:
+        return None
+    return datetime.fromtimestamp(stamp).strftime("%Y-%m-%d")
+
+
 def results_status(session_dir, probe: str) -> str:
     """reprocessed (ephys/), original (sorted before the unfiltered-analyzer bug), outdated, or missing."""
     base = results_session_dir(session_dir, probe)
