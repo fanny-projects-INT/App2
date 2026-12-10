@@ -21,6 +21,11 @@ $build = Start-Process -FilePath $npmExecutable -ArgumentList @("run", "build") 
     -RedirectStandardError (Join-Path $logDirectory "react-build.err.log")
 if ($build.ExitCode -ne 0) { throw "React build failed. Check logs\react-build.err.log." }
 
+# When the "Cazettes Lab app" scheduled task exists (scripts\install-app-task.ps1),
+# the server runs under it so that it outlives this terminal: stop it first.
+$serverTask = Get-ScheduledTask -TaskName "Cazettes Lab app" -ErrorAction SilentlyContinue
+if ($null -ne $serverTask) { Stop-ScheduledTask -TaskName $serverTask.TaskName }
+
 $listenerProcesses = @(Get-NetTCPConnection -LocalPort 8501 -State Listen -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique)
 foreach ($processId in $listenerProcesses) {
     $process = Get-CimInstance Win32_Process -Filter "ProcessId = $processId" -ErrorAction SilentlyContinue
@@ -34,11 +39,15 @@ foreach ($processId in $listenerProcesses) {
 }
 
 Write-Host "Starting React + FastAPI on port 8501..." -ForegroundColor Cyan
-Start-Process -FilePath $pythonExecutable `
-    -ArgumentList @("-m", "uvicorn", "backend.main:app", "--host", "127.0.0.1", "--port", "8501") `
-    -WorkingDirectory $appDirectory -WindowStyle Hidden `
-    -RedirectStandardOutput (Join-Path $logDirectory "fastapi.out.log") `
-    -RedirectStandardError (Join-Path $logDirectory "fastapi.err.log")
+if ($null -ne $serverTask) {
+    Start-ScheduledTask -TaskName $serverTask.TaskName
+} else {
+    Start-Process -FilePath $pythonExecutable `
+        -ArgumentList @("-m", "uvicorn", "backend.main:app", "--host", "127.0.0.1", "--port", "8501") `
+        -WorkingDirectory $appDirectory -WindowStyle Hidden `
+        -RedirectStandardOutput (Join-Path $logDirectory "fastapi.out.log") `
+        -RedirectStandardError (Join-Path $logDirectory "fastapi.err.log")
+}
 
 $appReady = $false
 for ($attempt = 0; $attempt -lt 40; $attempt++) {
