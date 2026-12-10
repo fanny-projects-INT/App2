@@ -355,8 +355,6 @@ class EphysService:
         if data is None:
             return None
         figures = neural.unit_figures(data, unit_id, event)
-        # The same raster and firing rate around leaving the site, shown under those of ``event``.
-        figures.update({f"leave_{key}": value for key, value in neural.unit_event_figures(data, unit_id, "leave").items()})
         return {key: figure_json(value) if key.endswith("_figure") else value for key, value in figures.items()}
 
     def unit_waveform(self, mouse: str, date: str, probe: str, unit_id: int) -> dict | None:

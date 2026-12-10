@@ -263,6 +263,7 @@ def unit_table(data: ProbeSpikes) -> list[dict]:
     packed[packed] = spikes[ids[packed]] > 0
     frame = data.units.loc[packed, [column for column in columns if column in data.units]].copy()
     frame["region"] = frame["brain_region"].map(region_group)
+    frame["num_spikes"] = spikes[ids[packed]]  # spikes in the spikepack, i.e. those the other panels use
     for column in frame.select_dtypes(include="number").columns:
         if column != "unit_id":
             frame[column] = frame[column].astype(float).round(3)
