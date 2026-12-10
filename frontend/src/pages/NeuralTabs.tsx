@@ -203,7 +203,9 @@ function UnitDetail({ row, unit }: { row: RecordingRow; unit: NeuralUnit }) {
   return <div className="neural-unit-grid">
     <Panel title="Waveform" note={raw ? `${title} · mean and ${raw.raw_spikes} single spikes` : shown ? `${title} · loading single spikes…` : title}>{body((value) => raw?.waveform_figure ?? value.waveform_figure, 'No waveform saved for this unit.')}</Panel>
     <Panel title="Autocorrelogram" note="±50 ms · red: ±1.5 ms">{body((value) => value.acg_figure, 'Not enough spikes.')}</Panel>
-    <Panel title="Raster at the arrival on site" note={shown ? `Valid bouts (correct + error) · ${shown.valid_trials} · −5 to +5 s` : undefined}>{body((value) => value.raster_figure, 'No bout.')}</Panel>
-    <Panel title="Firing rate at the arrival on site" note={shown ? `Valid bouts · ${shown.valid_trials} · mean ± SEM` : undefined}>{body((value) => value.psth_figure, 'No bout.')}</Panel>
+    <Panel title="Raster · arrival on site" note={shown ? `Valid bouts · ${shown.valid_trials} · −5 to +5 s` : undefined}>{body((value) => value.raster_figure, 'No bout.')}</Panel>
+    <Panel title="Firing rate · arrival on site" note={shown ? `Valid bouts · ${shown.valid_trials} · mean ± SEM` : undefined}>{body((value) => value.psth_figure, 'No bout.')}</Panel>
+    <Panel title="Raster · leaving the site" note={shown ? `Valid bouts · ${shown.leave_valid_trials} · −5 to +5 s` : undefined}>{body((value) => value.leave_raster_figure, 'No bout.')}</Panel>
+    <Panel title="Firing rate · leaving the site" note={shown ? `Valid bouts · ${shown.leave_valid_trials} · mean ± SEM` : undefined}>{body((value) => value.leave_psth_figure, 'No bout.')}</Panel>
   </div>
 }

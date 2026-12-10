@@ -383,7 +383,6 @@ def unit_figures(data: ProbeSpikes, unit_id: int, event: str) -> dict:
         raise ValueError(f"Unknown event: {event}")
     _unit_row(data, unit_id)
     spikes = data.unit_times(unit_id)
-    label, edges, centers = _window(event, UNIT_SPAN)
     waveform = waveform_figure(data, unit_id)
 
     lags, counts = autocorrelogram(spikes)
@@ -394,7 +393,15 @@ def unit_figures(data: ProbeSpikes, unit_id: int, event: str) -> dict:
     acg.update_layout(margin={"l": 46, "r": 10, "t": 10, "b": 40}, bargap=0)
     acg.update_xaxes(title_text="Lag (ms)", fixedrange=True)
     acg.update_yaxes(title_text="Spikes", fixedrange=True)
+    return {"waveform_figure": waveform, "acg_figure": acg, **unit_event_figures(data, unit_id, event)}
 
+
+def unit_event_figures(data: ProbeSpikes, unit_id: int, event: str) -> dict:
+    """Raster and firing rate of one unit over the valid bouts (correct and error), from −5 to +5 s around ``event``."""
+    if event not in EVENTS:
+        raise ValueError(f"Unknown event: {event}")
+    spikes = data.unit_times(unit_id)
+    label, edges, centers = _window(event, UNIT_SPAN)
     rows = _event_rows(data, event, UNIT_SPAN)
     rows = rows[rows["outcome"].isin(("Correct", "Error"))].sort_values("bout")
     valid = rows[event].to_numpy(float)
@@ -423,12 +430,11 @@ def unit_figures(data: ProbeSpikes, unit_id: int, event: str) -> dict:
     for figure, height in ((raster, raster_height), (psth, 230)):
         figure.add_vline(x=0, line={"color": "#94A3B8", "width": 1, "dash": "dot"})
         style_detail_figure(figure, height=height)
-        figure.update_layout(showlegend=False, margin={"l": 52, "r": 12, "t": 30, "b": 44})
+        figure.update_layout(showlegend=False, margin={"l": 52, "r": 12, "t": 10, "b": 44})
         figure.update_xaxes(range=[left, right], title_text=_axis_title(label), fixedrange=True)
     raster.update_yaxes(title_text="Valid bouts", autorange="reversed", fixedrange=True, showgrid=False)
     psth.update_yaxes(title_text="Firing rate (Hz)", fixedrange=True, rangemode="tozero")
-    return {"waveform_figure": waveform, "acg_figure": acg, "raster_figure": raster, "psth_figure": psth,
-            "trials": int(len(valid)), "valid_trials": int(len(valid))}
+    return {"raster_figure": raster, "psth_figure": psth, "trials": int(len(valid)), "valid_trials": int(len(valid))}
 
 
 def _rgba(color: str, alpha: float) -> str:
