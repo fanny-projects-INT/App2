@@ -822,3 +822,7 @@ main:has(.rec-detail) { padding-bottom: 16px; }
 .rec-viewer-frame > .rec-stage.half { flex: 1 1 0; min-height: 220px; }
 /* Info band is the head of the viewers' frame. */
 .rec-viewer-frame > .rec-insertion.band { flex: none; margin: 0; border: 0; border-bottom: 1px solid var(--rs-line); border-radius: 0; background: var(--rs-surface, #fff); }
+/* Other probes: darker so they read against the atlas. */
+.rec-coronal-other, .rec-coronal.compact .rec-coronal-other { stroke: rgb(10 14 20 / 75%); stroke-width: 1; }
+.rec-top-entry { fill: rgb(10 14 20 / 65%); }
+.rec-top-entry.same { fill: rgb(10 14 20 / 90%); }

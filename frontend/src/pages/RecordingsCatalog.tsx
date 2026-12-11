@@ -187,8 +187,8 @@ function AtlasScene({ atlas, rows, selected, onSelect, showRegions }: {
       marker: { size: 3, color: '#b7791f', line: { width: 0 } }, textfont: { color: '#b7791f', size: 11, family: 'Inter, system-ui, sans-serif' },
     } as Data)
     const others = rows.filter((row) => row.id !== selected.id)
-    traces.push(line(others.filter((row) => row.mouse !== selected.mouse), 'rgba(15,20,28,0.30)', 1))
-    traces.push(line(others.filter((row) => row.mouse === selected.mouse), 'rgba(15,20,28,0.55)', 1, true))
+    traces.push(line(others.filter((row) => row.mouse !== selected.mouse), 'rgba(10,14,20,0.62)', 1.4))
+    traces.push(line(others.filter((row) => row.mouse === selected.mouse), 'rgba(10,14,20,0.9)', 1.6, true))
     const track = surfaceTrack(selected)
     if (track) {
       // One trace for the selected probe: the channel track (auto-alignment position when shown) from the tip up to the brain surface, in white.
