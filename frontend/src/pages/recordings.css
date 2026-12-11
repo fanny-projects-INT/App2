@@ -844,3 +844,7 @@ main:has(.rec-detail) { padding-bottom: 16px; }
 
 /* Sync residual column (replaces Conf. and Sorted). */
 .rec-table col.w-sync { width: 60px; }
+
+/* All recordings: the three viewers sit on the page, without their frame. */
+.rec-viewer .rec-viewer-frame { border: 0; border-radius: 0; background: transparent; }
+.rec-viewer .rec-viewer-frame > .rec-insertion.band { border-bottom: 0; background: transparent; }

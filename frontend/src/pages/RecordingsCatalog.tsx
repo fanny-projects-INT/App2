@@ -225,11 +225,11 @@ function AtlasScene({ atlas, rows, selected, onSelect, showRegions }: {
 
   const layout = useMemo(() => ({
     width: size.width, height: size.height, autosize: false,
-    margin: { l: 0, r: 0, t: 0, b: 0 }, paper_bgcolor: '#f4f7fa', plot_bgcolor: '#f4f7fa', showlegend: false,
+    margin: { l: 0, r: 0, t: 0, b: 0 }, paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)', showlegend: false,
     // Keyed to the selection: each new probe returns to the same brain-centred view; user rotation is kept while it stays selected.
     uirevision: selected?.id ?? 'none', hoverlabel: { bgcolor: '#ffffff', bordercolor: '#d3d8de', font: { family: 'Inter, system-ui, sans-serif', color: '#16202b', size: 12 } },
     scene: {
-      aspectmode: 'data', bgcolor: '#f4f7fa', dragmode: 'turntable',
+      aspectmode: 'data', bgcolor: 'rgba(0,0,0,0)', dragmode: 'turntable',
       xaxis: { visible: false, showbackground: false, range: bounds.x, autorange: false },
       yaxis: { visible: false, showbackground: false, range: bounds.y, autorange: false },
       zaxis: { visible: false, showbackground: false, range: [bounds.z[1], bounds.z[0]], autorange: false },
@@ -726,7 +726,7 @@ export function RecordingsCatalog({ selectedId, onSelect, openId, onOpenChange, 
               {header('theta', 'θ °', true, 'Probe angle from vertical, flat skull (bregma and lambda level)')}
               {header('offset', 'Δ align', true, 'Median move of the channels along the track, alignment in use (manual, shifted or auto) vs the initial manual alignment. + = towards the surface')}
               {header('alignment', 'Align.', false, 'Alignment used downstream: manual (histology) or auto, as chosen in the Alignment tab', 'rec-align-col')}
-              {header('sync', 'Sync', true, 'Behavior sync residual: gap left between the ephys and behavior sync pulses after the clock conversion (median, ms). Hover a cell for P95 and QC.')}
+              {header('sync', 'Δ sync', true, 'Behavior sync residual: gap left between the ephys and behavior sync pulses after the clock conversion (median, ms). Hover a cell for P95 and QC.')}
               {header('histology', 'Histo.', false, 'Histology: xyz_picks.json and channel_locations.json present in alf/', 'rec-histo-col')}
               {header('bouts', 'Bouts', true, 'Correct bouts (licked and deactivated the site) of the VFT session(s) of the recording day', 'rec-bouts-col')}
               <th className="rec-open-col" aria-label="Open" />
