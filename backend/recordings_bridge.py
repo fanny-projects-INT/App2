@@ -320,7 +320,7 @@ def _alm_mesh(annotation_path: str, structures_path: str) -> dict | None:
     }
 
 
-ATLAS_IMAGE_SCALE = 3
+ATLAS_IMAGE_SCALE = 4
 
 
 def _smooth_upsample(labels: np.ndarray, scale: int = ATLAS_IMAGE_SCALE, sigma: float = 0.7) -> np.ndarray:

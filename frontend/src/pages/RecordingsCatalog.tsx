@@ -323,7 +323,7 @@ function CoronalView({ atlas, rows, selected, autoAlign = false }: { atlas: Reco
   const names = track?.regions ?? selected.shank_regions
   return <div className={`rec-coronal ${autoAlign ? 'compact' : ''}`}>
     <ZoomBox key={selected.id} className="rec-coronal-stage" label={<span className="rec-coronal-ap">AP {signed(apMm)} mm</span>}>
-      <img src={`/api/recordings/atlas/coronal/${index}.png?v=flat2`} alt={`Flat-skull coronal section at AP ${signed(apMm)} mm`} />
+      <img src={`/api/recordings/atlas/coronal/${index}.png?v=flat3`} alt={`Flat-skull coronal section at AP ${signed(apMm)} mm`} />
       <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="xMidYMid meet">
         {nearby.map((row) => <line key={row.id} x1={row.geometry!.entry_ccf[2] / resolution} y1={row.geometry!.entry_ccf[1] / resolution} x2={row.geometry!.tip_ccf[2] / resolution} y2={row.geometry!.tip_ccf[1] / resolution} className="rec-coronal-other"><title>{`${row.mouse} · ${row.date} · ${row.probe}`}</title></line>)}
         {shank.slice(1).map((point, order) => {
@@ -350,7 +350,7 @@ function TopView({ atlas, rows, selected, onSelect }: { atlas: RecordingsAtlas; 
     .filter((item): item is [string, RecordingsAtlas['bregma']] => !!item[1])
   return <div className="rec-coronal compact rec-top">
     <ZoomBox className="rec-coronal-stage rec-top-stage">
-      <img src="/api/recordings/atlas/dorsal.png?v=flat2" alt="Flat-skull dorsal view of the brain" />
+      <img src="/api/recordings/atlas/dorsal.png?v=flat3" alt="Flat-skull dorsal view of the brain" />
       <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="xMidYMid meet">
         {entries.map((row) => {
           const p = at(row.geometry!.entry_ccf)
@@ -677,7 +677,7 @@ export function RecordingsCatalog({ selectedId, onSelect, openId, onOpenChange, 
               {TARGETS.map((target) => header(target, target, true, `Good units in ${TARGET_LABEL[target]}`, 'target-col'))}
               {header('drift', 'Drift', true, 'Motion drift, median P1–P99 range across depth windows')}
               {header('sorted', 'Sorted', true, 'Day the spike sorting in use was written. Red: sorted between 17 Sep and the fix, with the analyzer on the unfiltered signal (unit channels, depths, waveforms, Bombcell labels and RMS wrong). Green: reprocessed with the corrected pipeline.')}
-              {header('depth', 'Depth µm', true, 'Brain surface to the deepest site (histology track)')}
+              {header('depth', 'Depth (µm)', true, 'Brain surface to the deepest site (histology track)')}
               {header('theta', 'θ °', true, 'Probe angle from vertical, flat skull (bregma and lambda level)')}
               {header('offset', 'Δ align', true, 'Median move of the channels along the track, alignment in use (manual, shifted or auto) vs the initial manual alignment. + = towards the surface')}
               {header('alignment', 'Align.', false, 'Alignment used downstream: manual (histology) or auto, as chosen in the Alignment tab', 'rec-align-col')}

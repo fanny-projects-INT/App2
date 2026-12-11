@@ -640,7 +640,7 @@ main:has(.rec-detail) { padding-bottom: 16px; }
 .rec-zoom { overflow: hidden; cursor: zoom-in; touch-action: none; }
 .rec-zoom.zoomed { cursor: grab; }
 .rec-zoom.zoomed:active { cursor: grabbing; }
-.rec-zoom-layer { position: absolute; inset: 0; will-change: transform; }
+.rec-zoom-layer { position: absolute; inset: 0; }
 .rec-zoom-reset { position: absolute; right: 6px; bottom: 6px; z-index: 2; height: 22px; padding: 0 8px; border: 1px solid rgb(255 255 255 / 22%); border-radius: 6px; background: rgb(15 24 38 / 80%); color: #d6e0ea; font: inherit; font-size: 11px; cursor: pointer; }
 .rec-zoom .rec-coronal-ap { z-index: 2; }
 
@@ -748,3 +748,48 @@ main:has(.rec-detail) { padding-bottom: 16px; }
 .rec-insertion.band b { font-size: 13.5px; }
 .rec-insertion.band b small { font-size: 10px; }
 .rec-insertion.band > div { padding: 7px 2px; }
+
+/* Coordinates band back to white; no line under the filter bar nor before the open button. */
+.rec-insertion.band { background: var(--rs-surface, #fff); border-color: var(--rs-line); }
+.rec-insertion.band > div + div { border-left-color: var(--rs-line); }
+.rec-insertion.band span { color: var(--rs-ink-3); }
+.rec-toolbar { border-bottom: 0; }
+.rec-table th:last-child, .rec-table td.rec-open-col { box-shadow: none; }
+/* Depth (µm) on one line: room taken from the other columns. */
+.rec-table th:nth-child(8) { white-space: nowrap; }
+.rec-table col.w-depth { width: 76px; }
+.rec-table col.w-recording { width: 88px; }
+.rec-table col.w-good { width: 74px; }
+.rec-table col.w-target { width: 38px; }
+.rec-table col.w-drift { width: 50px; }
+.rec-table col.w-sorted { width: 62px; }
+.rec-table col.w-theta { width: 34px; }
+.rec-table col.w-offset { width: 64px; }
+.rec-table col.w-align { width: 58px; }
+.rec-table col.w-confidence { width: 56px; }
+.rec-table col.w-histo { width: 44px; }
+.rec-table col.w-bouts { width: 42px; }
+.rec-table col.w-target { width: 40px; }
+.rec-table col.w-depth { width: 80px; }
+.rec-table col.w-good { width: 70px; }
+.rec-table col.w-recording { width: 86px; }
+.rec-table col.w-sorted { width: 60px; }
+.rec-table col.w-offset { width: 62px; }
+.rec-table col.w-bouts { width: 41px; }
+.rec-table col.w-sorted { width: 64px; }
+.rec-table col.w-recording { width: 90px; }
+.rec-table col.w-depth { width: 74px; }
+.rec-table col.w-offset { width: 60px; }
+.rec-table th:nth-child(8) { padding-left: 2px; padding-right: 2px; }
+.rec-table col.w-align { width: 62px; }
+.rec-table col.w-drift { width: 55px; }
+.rec-table col.w-good { width: 66px; }
+.rec-table col.w-histo { width: 40px; }
+.rec-table col.w-target { width: 38px; }
+.rec-table col.w-target { width: 40px; }
+.rec-table col.w-depth { width: 70px; }
+.rec-table col.w-offset { width: 58px; }
+.rec-table td.rec-heat { padding-left: 1px; padding-right: 1px; }
+.rec-table col.w-offset { width: 64px; }
+.rec-table col.w-good { width: 62px; }
+.rec-table col.w-depth { width: 68px; }
