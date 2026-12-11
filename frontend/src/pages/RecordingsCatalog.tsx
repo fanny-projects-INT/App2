@@ -534,7 +534,7 @@ export function RecordingSummary({ row, only }: { row: RecordingRow; only?: Summ
         <Fact label="Entry ML" value={g ? `${signed(g.entry.ml)} mm` : dash} hint="Brain entry, relative to bregma (+ = right)" />
         <Fact label="Depth in brain" value={g ? `${g.depth_mm.toFixed(2)} mm` : dash} hint="Distance from brain entry to the deepest site" />
         <Fact label="Tip DV" value={g ? `${signed(g.tip.dv)} mm` : dash} hint="Deepest site, relative to bregma" />
-        <Fact label="Angle" value={g ? `${g.theta_deg.toFixed(0)}° · az ${g.phi_deg.toFixed(0)}°` : dash} hint="Flat skull (bregma and lambda level): tilt from vertical, and azimuth (0° anterior, 90° right)" />
+        <Fact label="Angle" value={g ? `${g.theta_deg.toFixed(0)}° · az ${g.phi_deg.toFixed(0)}°` : dash} hint="Flat skull (bregma and lambda level): tilt from vertical, and azimuth from the bregma → lambda axis (0° towards lambda, 90° left)" />
         <Fact label="Histology" value={row.histology.aligned ? 'IBL aligned' : 'Brainreg only'} hint={row.histology.aligned_at ? `Last alignment ${row.histology.aligned_at}` : undefined} level={row.histology.aligned ? 'ok' : 'warn'} />
       </div>
     </section>}
@@ -585,9 +585,9 @@ function Viewer({ atlas, atlasError, rows, selected, onSelect }: {
     <div className="rec-viewer-frame">
       <div className="rec-insertion band" title="Histology track (flat skull): depth from the brain surface, angles, and entry point relative to bregma">
         {([
-          ['Depth', g ? String(Math.round(g.depth_mm * 1000)) : null, 'µm'],
           ['θ', g ? g.theta_deg.toFixed(1) : null, '°'],
           ['φ', g ? g.phi_deg.toFixed(0) : null, '°'],
+          ['Depth', g ? String(Math.round(g.depth_mm * 1000)) : null, 'µm'],
           ['AP', g ? signed(g.entry.ap) : null, 'mm'],
           ['ML', g ? signed(g.entry.ml) : null, 'mm'],
           ['DV', g ? signed(g.entry.dv) : null, 'mm'],

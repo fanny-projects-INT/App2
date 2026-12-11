@@ -635,9 +635,10 @@ def _geometry(points_ccf: np.ndarray, annotation: Image.Image | None, frame_cach
     direction = tip - entry
     length = float(np.linalg.norm(direction))
     unit = direction / length if length > 0 else np.array([0.0, 1.0, 0.0])
-    # Flat-skull angle from vertical, and azimuth in the horizontal plane (0° = towards anterior, 90° = towards right).
+    # Flat-skull angle from vertical, and azimuth in the horizontal plane measured from the bregma -> lambda axis
+    # (0° = towards lambda, i.e. posterior; 90° = towards the left; 270° = towards the right).
     theta = float(np.degrees(np.arccos(np.clip(unit[1], -1, 1))))
-    phi = float(np.degrees(np.arctan2(unit[2], -unit[0])) % 360)
+    phi = float(np.degrees(np.arctan2(-unit[2], unit[0])) % 360)
 
     def bregma(point):
         return {

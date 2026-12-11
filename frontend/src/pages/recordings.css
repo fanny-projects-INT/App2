@@ -848,3 +848,8 @@ main:has(.rec-detail) { padding-bottom: 16px; }
 /* All recordings: the three viewers sit on the page, without their frame. */
 .rec-viewer .rec-viewer-frame { border: 0; border-radius: 0; background: transparent; }
 .rec-viewer .rec-viewer-frame > .rec-insertion.band { border-bottom: 0; background: transparent; }
+
+/* Info band: plain values. Good units: only the coloured bar, no 1000-unit track behind it. */
+.rec-insertion.band b { font-weight: 400; }
+.rec-insertion.band b small { font-weight: 400; }
+.rec-split-track { background: transparent; }
