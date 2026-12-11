@@ -806,3 +806,17 @@ main:has(.rec-detail) { padding-bottom: 16px; }
 .rec-insertion.band > div + div { border-left: 0; }
 /* Blue header carried over the scroll-thumb lane. */
 .rec-scroll-area { background: linear-gradient(#eaf1f8, #eaf1f8) right top / 10px var(--rec-head-h, 38px) no-repeat; }
+
+/* One frame for the three viewers: 3D on top, coronal and top view below, larger. */
+.rec-viewer-frame { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--rs-line); border-radius: 10px; background: #f4f7fa; }
+.rec-viewer-frame .rec-stage { border: 0; border-radius: 0; background: transparent; }
+.rec-viewer-frame > .rec-stage.half { flex: 1 1 0; }
+.rec-viewer-frame > .rec-viewer-pair { flex: 1.35 1 0; gap: 0; }
+.rec-viewer-pair > .rec-stage.half { overflow: hidden; }
+.rec-viewer-pair .rec-coronal, .rec-viewer-pair .rec-coronal.compact { padding: 4px; }
+.rec-viewer-pair .rec-zoom { position: relative; overflow: hidden; contain: paint; }
+.rec-zoom-reset { z-index: 4; }
+@media (max-width: 1150px) { .rec-viewer-frame { flex: none; height: 760px; } }
+/* The lower pair takes the height its fitted images need; the 3D view takes the rest. */
+.rec-viewer-frame > .rec-viewer-pair { flex: none; aspect-ratio: 2 / 1.85; }
+.rec-viewer-frame > .rec-stage.half { flex: 1 1 0; min-height: 220px; }

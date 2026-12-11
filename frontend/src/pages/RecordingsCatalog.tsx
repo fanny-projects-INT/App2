@@ -317,10 +317,12 @@ function CoronalView({ atlas, rows, selected, autoAlign = false }: { atlas: Reco
   const path = (points: number[][]) => points.map((point, order) => `${order ? 'L' : 'M'}${(point[2] / resolution).toFixed(1)},${(point[1] / resolution).toFixed(1)}`).join(' ')
   const nearby = rows.filter((row) => row.id !== selected.id && row.geometry && Math.abs((row.geometry.entry_ccf[0] + row.geometry.tip_ccf[0]) / 2 / resolution - index) < 16)
   const names = track?.regions ?? selected.shank_regions
+  const coronalSrc = `/api/recordings/atlas/coronal/${index}.png?v=flat3`
+  const coronalBox = useBrainBox(coronalSrc, width, height)
   return <div className={`rec-coronal ${autoAlign ? 'compact' : ''}`}>
     <ZoomBox key={selected.id} className="rec-coronal-stage" >
-      <img src={`/api/recordings/atlas/coronal/${index}.png?v=flat3`} alt={`Flat-skull coronal section at AP ${signed(apMm)} mm`} />
-      <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="xMidYMid meet">
+      <svg viewBox={coronalBox.join(' ')} preserveAspectRatio="xMidYMid meet" role="img" aria-label={`Flat-skull coronal section at AP ${signed(apMm)} mm`}>
+        <image href={coronalSrc} x={0} y={0} width={width} height={height} />
         {nearby.map((row) => <line key={row.id} x1={row.geometry!.entry_ccf[2] / resolution} y1={row.geometry!.entry_ccf[1] / resolution} x2={row.geometry!.tip_ccf[2] / resolution} y2={row.geometry!.tip_ccf[1] / resolution} className="rec-coronal-other"><title>{`${row.mouse} · ${row.date} · ${row.probe}`}</title></line>)}
         {shank.slice(1).map((point, order) => {
           const previous = shank[order]
@@ -333,7 +335,44 @@ function CoronalView({ atlas, rows, selected, autoAlign = false }: { atlas: Reco
   </div>
 }
 
+
+/** Bounding box of the drawn (non-transparent) part of an atlas image, in atlas units, padded; cached per image. */
+const brainBoxCache = new Map<string, [number, number, number, number]>()
+function useBrainBox(src: string, width: number, height: number, pad = 0.05): [number, number, number, number] {
+  const [box, setBox] = useState<[number, number, number, number]>(() => brainBoxCache.get(src) ?? [0, 0, width, height])
+  useEffect(() => {
+    const cached = brainBoxCache.get(src)
+    if (cached) { setBox(cached); return }
+    let alive = true
+    const image = new Image()
+    image.onload = () => {
+      const canvas = document.createElement('canvas')
+      canvas.width = image.naturalWidth; canvas.height = image.naturalHeight
+      const context = canvas.getContext('2d', { willReadFrequently: true })
+      if (!context) return
+      context.drawImage(image, 0, 0)
+      const { data } = context.getImageData(0, 0, canvas.width, canvas.height)
+      let [x0, y0, x1, y1] = [canvas.width, canvas.height, -1, -1]
+      for (let y = 0; y < canvas.height; y += 2) for (let x = 0; x < canvas.width; x += 2) {
+        if (data[(y * canvas.width + x) * 4 + 3] > 20) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y }
+      }
+      if (x1 < 0) return
+      const [sx, sy] = [width / canvas.width, height / canvas.height]
+      const [bw, bh] = [(x1 - x0) * sx, (y1 - y0) * sy]
+      const padding = Math.max(bw, bh) * pad
+      const result: [number, number, number, number] = [x0 * sx - padding, y0 * sy - padding, bw + 2 * padding, bh + 2 * padding]
+      brainBoxCache.set(src, result)
+      if (alive) setBox(result)
+    }
+    image.src = src
+    return () => { alive = false }
+  }, [src, width, height, pad])
+  return box
+}
+
 /* ---------------------------------------------------------------- top view */
+
+const TOP_SRC = '/api/recordings/atlas/dorsal.png?v=flat3'
 
 /** Flat-skull view from above: dorsal brain map, bregma, lambda and every insertion point (for craniotomies). */
 function TopView({ atlas, rows, selected, onSelect }: { atlas: RecordingsAtlas; rows: RecordingRow[]; selected: RecordingRow; onSelect?: (id: string) => void }) {
@@ -344,10 +383,11 @@ function TopView({ atlas, rows, selected, onSelect }: { atlas: RecordingsAtlas; 
   const own = selected.geometry ? at(selected.geometry.entry_ccf) : null
   const landmarks = ([['Bregma', atlas.bregma], ['Lambda', atlas.lambda]] as Array<[string, RecordingsAtlas['bregma'] | undefined]>)
     .filter((item): item is [string, RecordingsAtlas['bregma']] => !!item[1])
+  const topBox = useBrainBox(TOP_SRC, width, height, 0.03)
   return <div className="rec-coronal compact rec-top">
     <ZoomBox className="rec-coronal-stage rec-top-stage">
-      <img src="/api/recordings/atlas/dorsal.png?v=flat3" alt="Flat-skull dorsal view of the brain" />
-      <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="xMidYMid meet">
+      <svg viewBox={topBox.join(' ')} preserveAspectRatio="xMidYMid meet" role="img" aria-label="Flat-skull dorsal view of the brain">
+        <image href={TOP_SRC} x={0} y={0} width={width} height={height} />
         {entries.map((row) => {
           const p = at(row.geometry!.entry_ccf)
           return <circle key={row.id} cx={p.x} cy={p.y} r={4} className={`rec-top-entry ${row.mouse === selected.mouse ? 'same' : ''}`} onClick={() => onSelect?.(row.id)}>
@@ -443,7 +483,7 @@ export function AtlasStage({ atlas, atlasError, rows, selected, onSelect, classN
         {([['3d', '3D atlas'], ['coronal', 'Coronal']] as Array<[View, string]>).map(([key, label]) =>
           <button key={key} role="tab" aria-selected={current === key} className={current === key ? 'on' : ''} onClick={() => setView(key)}>{label}</button>)}
       </div>}
-      {current === '3d' && atlas && <div className="rec-region-toggles">{TARGETS.map((target) => atlas.regions[target] && <button key={target} type="button" className={showRegions[target] ? 'on' : ''} onClick={() => setShowRegions((value) => ({ ...value, [target]: !value[target] }))}>
+      {current === '3d' && atlas && !autoAlign && <div className="rec-region-toggles">{TARGETS.map((target) => atlas.regions[target] && <button key={target} type="button" className={showRegions[target] ? 'on' : ''} onClick={() => setShowRegions((value) => ({ ...value, [target]: !value[target] }))}>
         <i style={{ background: atlas.regions[target].color }} />{target}
       </button>)}</div>}
     </div>
@@ -549,10 +589,12 @@ function Viewer({ atlas, atlasError, rows, selected, onSelect }: {
       ] as Array<[string, string | null, string]>).map(([name, value, unit]) =>
         <div key={name}><span>{name}</span><b>{value ?? dash}{value && <small>{unit}</small>}</b></div>)}
     </div>
-    <AtlasStage atlas={atlas} atlasError={atlasError} rows={rows} selected={selected} onSelect={onSelect} className="half" autoAlign fixedView="3d" />
-    <div className="rec-viewer-pair">
-      <AtlasStage atlas={atlas} atlasError={atlasError} rows={rows} selected={selected} className="half" autoAlign fixedView="coronal" />
-      <AtlasStage atlas={atlas} atlasError={atlasError} rows={rows} selected={selected} onSelect={onSelect} className="half" autoAlign fixedView="top" />
+    <div className="rec-viewer-frame">
+      <AtlasStage atlas={atlas} atlasError={atlasError} rows={rows} selected={selected} onSelect={onSelect} className="half" autoAlign fixedView="3d" />
+      <div className="rec-viewer-pair">
+        <AtlasStage atlas={atlas} atlasError={atlasError} rows={rows} selected={selected} className="half" autoAlign fixedView="coronal" />
+        <AtlasStage atlas={atlas} atlasError={atlasError} rows={rows} selected={selected} onSelect={onSelect} className="half" autoAlign fixedView="top" />
+      </div>
     </div>
   </aside>
 }
