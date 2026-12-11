@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react
 import { api, type AuthUser } from './api'
 import { ErrorState, LoadingState } from './components/AsyncState'
 import { MouseSelector } from './components/MouseSelector'
-import { recordingTabs, type RecordingTab } from './pages/recordingTabs'
+import { FIRST_RECORDING, recordingTabs, type RecordingTab } from './pages/recordingTabs'
 import { LoginPage } from './components/LoginPage'
 import { Sidebar, type PageId } from './components/Sidebar'
 import { HomePage } from './pages/HomePage'
@@ -144,7 +144,7 @@ export default function App() {
             onChange={(tab) => {
               if (tab === 'All recordings') { setOpenRecordingId(null); return }
               setRecordingTab(tab as RecordingTab)
-              setOpenRecordingId((current) => current ?? (recordingId || null))
+              setOpenRecordingId((current) => current ?? (recordingId || FIRST_RECORDING))
             }} />}
           <div className="topbar-actions">
             {page === 'behavior' && mouseDataTab === 'Session viewer' && <div id="session-selector-slot" />}

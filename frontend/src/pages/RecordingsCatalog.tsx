@@ -5,7 +5,7 @@ import { api } from '../api'
 import { ErrorState, LoadingState } from '../components/AsyncState'
 import type { RecordingRow, RecordingSegment, RecordingsAtlas, RecordingsCatalog as Catalog } from '../types'
 import { RecordingPage } from './RecordingPage'
-import type { RecordingTab } from './recordingTabs'
+import { FIRST_RECORDING, type RecordingTab } from './recordingTabs'
 import './recordings.css'
 
 const TARGETS = ['ALM', 'CP', 'ORB'] as const
@@ -575,6 +575,19 @@ export function RecordingSummary({ row, only }: { row: RecordingRow; only?: Summ
 
 /* ---------------------------------------------------------------- slim side viewer */
 
+/** The three atlas views of the table's side panel, without frame or legend (recording Summary tab). */
+export function AtlasViews({ atlas, atlasError, rows, selected, onSelect }: {
+  atlas: RecordingsAtlas | null; atlasError: string; rows: RecordingRow[]; selected: RecordingRow | null; onSelect?: (id: string) => void
+}) {
+  return <div className="rec-viewer-frame plain">
+    <AtlasStage atlas={atlas} atlasError={atlasError} rows={rows} selected={selected} onSelect={onSelect} className="half" autoAlign fixedView="3d" />
+    <div className="rec-viewer-pair">
+      <AtlasStage atlas={atlas} atlasError={atlasError} rows={rows} selected={selected} className="half" autoAlign fixedView="coronal" />
+      <AtlasStage atlas={atlas} atlasError={atlasError} rows={rows} selected={selected} onSelect={onSelect} className="half" autoAlign fixedView="top" />
+    </div>
+  </div>
+}
+
 function Viewer({ atlas, atlasError, rows, selected, onSelect }: {
   atlas: RecordingsAtlas | null; atlasError: string; rows: RecordingRow[]; selected: RecordingRow | null; onSelect: (id: string) => void
 }) {
@@ -676,6 +689,12 @@ export function RecordingsCatalog({ selectedId, onSelect, openId, onOpenChange, 
     </button>
   </th>
 
+  if (openId === FIRST_RECORDING) {
+    const first = rows[0] ?? items[0]
+    if (first) queueMicrotask(() => { onSelect(first.id); onOpenChange(first.id) })
+    else queueMicrotask(() => onOpenChange(null))
+    return <LoadingState label="Loading recording…" />
+  }
   const openRow = openId ? rows.find((row) => row.id === openId) ?? items.find((row) => row.id === openId) ?? null : null
   if (openRow) {
     const order = rows.some((row) => row.id === openRow.id) ? rows : items
