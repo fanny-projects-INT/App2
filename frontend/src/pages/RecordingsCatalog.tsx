@@ -250,6 +250,58 @@ function AtlasScene({ atlas, rows, selected, onSelect, showRegions }: {
 
 /* ---------------------------------------------------------------- coronal section */
 
+/**
+ * Wheel to zoom (around the cursor), drag to pan, double-click to reset. Applied to the image and its
+ * overlay together, so probes stay on the atlas.
+ */
+function useZoomPan() {
+  const [view, setView] = useState({ scale: 1, x: 0, y: 0 })
+  const ref = useRef<HTMLDivElement | null>(null)
+  const drag = useRef<{ x: number; y: number; vx: number; vy: number } | null>(null)
+  useEffect(() => {
+    const element = ref.current
+    if (!element) return
+    const onWheel = (event: WheelEvent) => {
+      event.preventDefault()
+      const box = element.getBoundingClientRect()
+      const cx = event.clientX - box.left, cy = event.clientY - box.top
+      setView((current) => {
+        const scale = Math.min(12, Math.max(1, current.scale * Math.exp(-event.deltaY * 0.0015)))
+        if (scale === 1) return { scale: 1, x: 0, y: 0 }
+        const k = scale / current.scale
+        return { scale, x: cx - (cx - current.x) * k, y: cy - (cy - current.y) * k }
+      })
+    }
+    element.addEventListener('wheel', onWheel, { passive: false })
+    return () => element.removeEventListener('wheel', onWheel)
+  }, [])
+  const handlers = {
+    ref,
+    onPointerDown: (event: ReactPointerEvent<HTMLDivElement>) => {
+      if (view.scale === 1 || event.button !== 0) return
+      drag.current = { x: event.clientX, y: event.clientY, vx: view.x, vy: view.y }
+      event.currentTarget.setPointerCapture(event.pointerId)
+    },
+    onPointerMove: (event: ReactPointerEvent<HTMLDivElement>) => {
+      const start = drag.current
+      if (start) setView((current) => ({ ...current, x: start.vx + event.clientX - start.x, y: start.vy + event.clientY - start.y }))
+    },
+    onPointerUp: () => { drag.current = null },
+    onDoubleClick: () => setView({ scale: 1, x: 0, y: 0 }),
+  }
+  const style = { transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})`, transformOrigin: '0 0' }
+  return { handlers, style, zoomed: view.scale > 1, reset: () => setView({ scale: 1, x: 0, y: 0 }) }
+}
+
+function ZoomBox({ className, children, label }: { className: string; children: ReactNode; label?: ReactNode }) {
+  const { handlers, style, zoomed, reset } = useZoomPan()
+  return <div className={`${className} rec-zoom ${zoomed ? 'zoomed' : ''}`} {...handlers} title="Scroll to zoom · drag to move · double-click to reset">
+    <div className="rec-zoom-layer" style={style}>{children}</div>
+    {label}
+    {zoomed && <button type="button" className="rec-zoom-reset" onClick={reset} onPointerDown={(event) => event.stopPropagation()}>Reset</button>}
+  </div>
+}
+
 function CoronalView({ atlas, rows, selected, autoAlign = false }: { atlas: RecordingsAtlas; rows: RecordingRow[]; selected: RecordingRow; autoAlign?: boolean }) {
   const resolution = atlas.resolution_um || 25
   const [width, height] = [atlas.shape?.[2] ?? 456, atlas.shape?.[1] ?? 320]
@@ -263,7 +315,7 @@ function CoronalView({ atlas, rows, selected, autoAlign = false }: { atlas: Reco
   const nearby = rows.filter((row) => row.id !== selected.id && row.geometry && Math.abs((row.geometry.entry_ccf[0] + row.geometry.tip_ccf[0]) / 2 / resolution - index) < 16)
   const names = track?.regions ?? selected.shank_regions
   return <div className={`rec-coronal ${autoAlign ? 'compact' : ''}`}>
-    <div className="rec-coronal-stage">
+    <ZoomBox key={selected.id} className="rec-coronal-stage" label={<span className="rec-coronal-ap">AP {signed(apMm)} mm</span>}>
       <img src={`/api/recordings/atlas/coronal/${index}.png?v=flat1`} alt={`Flat-skull coronal section at AP ${signed(apMm)} mm`} />
       <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="xMidYMid meet">
         {nearby.map((row) => <line key={row.id} x1={row.geometry!.entry_ccf[2] / resolution} y1={row.geometry!.entry_ccf[1] / resolution} x2={row.geometry!.tip_ccf[2] / resolution} y2={row.geometry!.tip_ccf[1] / resolution} className="rec-coronal-other"><title>{`${row.mouse} · ${row.date} · ${row.probe}`}</title></line>)}
@@ -273,8 +325,7 @@ function CoronalView({ atlas, rows, selected, autoAlign = false }: { atlas: Reco
         })}
         {track && <path d={`M${track.surface[2] / resolution - 3.5},${track.surface[1] / resolution - 3.5}l7,7m0,-7l-7,7`} className="rec-coronal-entry" />}
       </svg>
-      <span className="rec-coronal-ap">AP {signed(apMm)} mm</span>
-    </div>
+    </ZoomBox>
     {!autoAlign && <p className="rec-caption">Flat-skull coronal plane (atlas turned 5° nose-up around bregma). Probe projected on it. Other insertions within ±0.4 mm are drawn in grey.</p>}
   </div>
 }
@@ -291,7 +342,7 @@ function TopView({ atlas, rows, selected, onSelect }: { atlas: RecordingsAtlas; 
   const landmarks = ([['Bregma', atlas.bregma], ['Lambda', atlas.lambda]] as Array<[string, RecordingsAtlas['bregma'] | undefined]>)
     .filter((item): item is [string, RecordingsAtlas['bregma']] => !!item[1])
   return <div className="rec-coronal compact rec-top">
-    <div className="rec-coronal-stage rec-top-stage">
+    <ZoomBox className="rec-coronal-stage rec-top-stage">
       <img src="/api/recordings/atlas/dorsal.png?v=flat1" alt="Flat-skull dorsal view of the brain" />
       <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="xMidYMid meet">
         {entries.map((row) => {
@@ -306,7 +357,7 @@ function TopView({ atlas, rows, selected, onSelect }: { atlas: RecordingsAtlas; 
         </g>)}
         {own && <circle cx={own.x} cy={own.y} r={6.5} className="rec-top-selected"><title>{`${selected.probe} · AP ${signed(selected.geometry!.entry.ap)} · ML ${signed(selected.geometry!.entry.ml)} mm`}</title></circle>}
       </svg>
-    </div>
+    </ZoomBox>
   </div>
 }
 
@@ -486,19 +537,16 @@ function Viewer({ atlas, atlasError, rows, selected, onSelect }: {
   if (!selected) return <aside className="rec-viewer"><div className="rec-empty">Select a recording to see where the probe was inserted.</div></aside>
   const g = selected.geometry
   return <aside className="rec-viewer twin">
-    <div className="rec-insertion track">
-      <section title="Histology track: brain surface to the deepest site, and its angles (flat skull)">
-        <h4>Track</h4>
-        <div><span>Depth</span><b>{g ? Math.round(g.depth_mm * 1000) : dash}{g && <small>µm</small>}</b></div>
-        <div><span>θ</span><b>{g ? g.theta_deg.toFixed(1) : dash}{g && <small>°</small>}</b></div>
-        <div><span>φ</span><b>{g ? g.phi_deg.toFixed(0) : dash}{g && <small>°</small>}</b></div>
-      </section>
-      <section title="Where the probe enters the brain, relative to bregma">
-        <h4>Entry from bregma</h4>
-        <div><span>AP</span><b>{g ? signed(g.entry.ap) : dash}{g && <small>mm</small>}</b></div>
-        <div><span>ML</span><b>{g ? signed(g.entry.ml) : dash}{g && <small>mm</small>}</b></div>
-        <div><span>DV</span><b>{g ? signed(g.entry.dv) : dash}{g && <small>mm</small>}</b></div>
-      </section>
+    <div className="rec-insertion band" title="Histology track (flat skull): depth from the brain surface, angles, and entry point relative to bregma">
+      {([
+        ['Depth', g ? String(Math.round(g.depth_mm * 1000)) : null, 'µm'],
+        ['θ', g ? g.theta_deg.toFixed(1) : null, '°'],
+        ['φ', g ? g.phi_deg.toFixed(0) : null, '°'],
+        ['AP', g ? signed(g.entry.ap) : null, 'mm'],
+        ['ML', g ? signed(g.entry.ml) : null, 'mm'],
+        ['DV', g ? signed(g.entry.dv) : null, 'mm'],
+      ] as Array<[string, string | null, string]>).map(([name, value, unit]) =>
+        <div key={name}><span>{name}</span><b>{value ?? dash}{value && <small>{unit}</small>}</b></div>)}
     </div>
     <AtlasStage atlas={atlas} atlasError={atlasError} rows={rows} selected={selected} onSelect={onSelect} className="half" autoAlign fixedView="3d" />
     <div className="rec-viewer-pair">
@@ -614,7 +662,7 @@ export function RecordingsCatalog({ selectedId, onSelect, openId, onOpenChange, 
             <colgroup>
               <col className="w-recording" /><col className="w-good" />
               {TARGETS.map((target) => <col key={target} className="w-target" />)}
-              <col className="w-drift" /><col className="w-depth" /><col className="w-theta" /><col className="w-offset" /><col className="w-align" /><col className="w-confidence" /><col className="w-histo" /><col className="w-bouts" /><col className="w-open" />
+              <col className="w-drift" /><col className="w-sorted" /><col className="w-depth" /><col className="w-theta" /><col className="w-offset" /><col className="w-align" /><col className="w-confidence" /><col className="w-histo" /><col className="w-bouts" /><col className="w-open" />
             </colgroup>
             <thead><tr>
               {header('recording', 'Recording', false)}
