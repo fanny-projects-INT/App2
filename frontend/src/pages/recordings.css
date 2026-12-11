@@ -963,3 +963,26 @@ main:has(.rec-detail) { padding-bottom: 16px; }
 .mice-page .mice-card { width: 100%; }
 .mice-page .rec-table.mice-table { width: 100%; }
 .rec-page.mice-page { height: calc(100dvh - 62px - 60px); min-height: 420px; }
+
+/* All mice: table on the left, the selected mouse's sheet on the right (like All recordings). */
+.mice-layout { height: 100%; min-height: 0; }
+.mice-layout .mice-card { align-self: start; max-height: 100%; }
+.mice-table td.rec-open-col { width: 34px; }
+.mice-sheet { min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 22px; padding: 6px 4px 12px 6px; }
+.mice-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.mice-sheet-head h2 { margin: 0; font-size: 22px; font-weight: 650; color: var(--rs-ink); display: flex; align-items: center; gap: 8px; }
+.mice-sheet-head .home-recent-session { width: 8px; height: 8px; border-radius: 50%; background: #3E9B6E; }
+.mice-sheet-open { height: 30px; padding: 0 12px; border: 1px solid #d3e0ec; border-radius: 8px; background: #eaf1f8; color: var(--rs-accent); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.mice-sheet-open:hover { background: #dde9f5; }
+.mice-sheet-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 18px; }
+.mice-sheet-fields div { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.mice-sheet-fields span { font-size: 11px; color: var(--rs-ink-3); }
+.mice-sheet-fields b { font-size: 14px; font-weight: 500; color: var(--rs-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mice-sheet-counts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px; }
+.mice-sheet-counts div { display: grid; grid-template-columns: 8px 1fr auto; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--rs-line); font-size: 12.5px; color: var(--rs-ink-2); }
+.mice-sheet-counts i { width: 8px; height: 8px; border-radius: 50%; }
+.mice-sheet-counts b { color: var(--rs-ink); font-variant-numeric: tabular-nums; }
+.mice-sheet-counts div.zero { color: var(--rs-ink-3); }
+.mice-sheet-counts div.zero b { color: #c3cbd4; font-weight: 500; }
+.mice-sheet-timeline .home-timeline { margin: 0; padding: 0; border: 0; background: transparent; }
+.mice-sheet-timeline .activity-scroll { background: #fff; border-radius: 6px; }

@@ -39,7 +39,7 @@ function TopTabs({ items, active, onChange }: { items: readonly string[]; active
   return <nav className="top-tabs" aria-label="Page tabs">{items.map((item) => <button key={item} className={active === item ? 'active' : ''} onClick={() => onChange(item)}>{item}</button>)}</nav>
 }
 
-const mouseDataTabs: readonly (MouseDataTab | 'All mice')[] = ['All mice', 'Mouse overview', 'VFT sessions', 'Arena sessions', 'Session viewer', 'Behavior analysis', 'Tracking']
+const mouseDataTabs: readonly (MouseDataTab | 'All mice')[] = ['All mice', 'VFT sessions', 'Arena sessions', 'Session viewer', 'Behavior analysis', 'Tracking']
 const arenaTabs: readonly ArenaTab[] = ['Overview', 'Sessions']
 const recordingsTabs = ['All recordings', ...recordingTabs] as const
 
@@ -164,7 +164,7 @@ export default function App() {
                     mice={data.items}
                   />
                 : page === 'behavior' && mouseDataTab === 'All mice'
-                  ? <Suspense fallback={<LoadingState label="Loading mice…" />}><AllMicePage mice={pageMice} timeline={data.timeline} selected={selectedMouse} onOpen={(mouse) => { setSelectedMouse(mouse); setMouseDataTab('Mouse overview') }} /></Suspense>
+                  ? <Suspense fallback={<LoadingState label="Loading mice…" />}><AllMicePage mice={pageMice} timeline={data.timeline} profiles={profiles} profilesStatus={profilesStatus} selected={selectedMouse} onSelect={setSelectedMouse} onOpen={(mouse) => { setSelectedMouse(mouse); setMouseDataTab('VFT sessions') }} /></Suspense>
                 : page === 'behavior'
                   ? <Suspense fallback={<LoadingState label="Loading Mouse data…" />}><MouseDataPage mouse={selectedMouse} summary={data.items.find((item) => item.mouse === selectedMouse)} cachedProfile={profiles[selectedMouse]} profilesStatus={profilesStatus} timeline={data.timeline} tab={mouseDataTab as MouseDataTab} onTabChange={setMouseDataTab} /></Suspense>
                   : page === 'electrophysiology'

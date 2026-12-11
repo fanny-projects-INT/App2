@@ -94,8 +94,8 @@ function nextBucket(view: TimelineView, date: Date) {
   return next
 }
 
-function buildBuckets(view: TimelineView, first: Date): Bucket[] {
-  const end = bucketStart(view, startOfDay(new Date()))
+function buildBuckets(view: TimelineView, first: Date, last?: Date): Bucket[] {
+  const end = bucketStart(view, startOfDay(last ?? new Date()))
   const buckets: Bucket[] = []
   let cursor = bucketStart(view, first)
   let previous: Date | null = null
@@ -147,10 +147,10 @@ function defaultFirst(view: TimelineView, events: TimelineEvent[]) {
   return first < yearAgo ? first : yearAgo
 }
 
-function autoView(events: TimelineEvent[]): TimelineView {
+function autoView(events: TimelineEvent[], last?: Date): TimelineView {
   const earliest = earliestDate(events)
   if (!earliest) return 'days'
-  const days = (startOfDay(new Date()).getTime() - parseDay(earliest).getTime()) / 86_400_000
+  const days = (startOfDay(last ?? new Date()).getTime() - parseDay(earliest).getTime()) / 86_400_000
   return days <= 45 ? 'days' : days <= 7 * 40 ? 'weeks' : 'months'
 }
 
@@ -173,9 +173,12 @@ function tooltipFor(bucket: Bucket, view: TimelineView, items: TimelineEvent[]) 
   return [`${bucket.title} · ${items.length} session${items.length > 1 ? 's' : ''}`, ...lines].join('\n')
 }
 
-export function ActivityTimeline({ events, source, title = 'Global activity', fromFirstSession = false, daysOnly = false }: { events: TimelineEvent[]; source: string; title?: string; fromFirstSession?: boolean; daysOnly?: boolean }) {
+export function ActivityTimeline({ events, source, title = 'Global activity', fromFirstSession = false, daysOnly = false, toLastSession = false }: { events: TimelineEvent[]; source: string; title?: string; fromFirstSession?: boolean; daysOnly?: boolean; toLastSession?: boolean }) {
+  // toLastSession (one mouse's sheet): the timeline runs from its first to its last session and fits the width.
+  const latest = toLastSession ? events.reduce<string | null>((max, event) => (!max || event.date > max ? event.date : max), null) : null
+  const last = latest ? parseDay(latest) : undefined
   const [chosen, setChosen] = useState<TimelineView | null>(null)
-  const view: TimelineView = daysOnly ? 'days' : chosen ?? (fromFirstSession ? autoView(events) : 'days')
+  const view: TimelineView = daysOnly ? 'days' : chosen ?? (fromFirstSession ? autoView(events, last) : 'days')
   const earliest = earliestDate(events)
   // Home: the whole history is scrollable; the window opens on the latest columns (scrolled to the right).
   const usual = defaultFirst(view, events)
@@ -193,8 +196,8 @@ export function ActivityTimeline({ events, source, title = 'Global activity', fr
   }, [])
   // Days and weeks: the visible window holds exactly the last month (days) or the last 10 months (weeks);
   // earlier columns stay reachable by scrolling left.
-  const shown = view === 'months' ? 0 : buildBuckets(view, usual).length
-  const columnWidth = view === 'months' ? 44 : Math.max(view === 'days' ? 22 : 14, (visibleWidth - 124) / Math.max(1, shown))
+  const shown = last ? buildBuckets(view, first, last).length : view === 'months' ? 0 : buildBuckets(view, usual).length
+  const columnWidth = view === 'months' ? 44 : Math.max(view === 'days' ? 22 : 24, (visibleWidth - 124) / Math.max(1, shown))
   // Stay pinned to the latest column while the layout settles (fonts, data, window size),
   // until the user scrolls back in time themselves.
   const pinned = useRef(true)
@@ -213,7 +216,7 @@ export function ActivityTimeline({ events, source, title = 'Global activity', fr
     const element = scroller.current
     if (element) pinned.current = element.scrollLeft >= element.scrollWidth - element.clientWidth - 2
   }
-  const buckets = buildBuckets(view, first)
+  const buckets = buildBuckets(view, first, last)
   const grouped = new Map<string, TimelineEvent[]>()
   events.forEach((event) => {
     const key = `${event.kind}:${isoDay(bucketStart(view, parseDay(event.date)))}`
