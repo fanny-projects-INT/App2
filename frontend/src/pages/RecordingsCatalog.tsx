@@ -221,7 +221,7 @@ function AtlasScene({ atlas, rows, selected, onSelect, showRegions }: {
   }, [atlas])
 
   // Same brain-centred view for every probe: the axis ranges are the brain bounds, so (0, 0, 0) is the brain centre.
-  const camera = useMemo(() => ({ center: { x: 0, y: 0, z: 0 }, eye: { x: 0.74, y: -1.06, z: 0.83 }, up: { x: 0, y: 0, z: 1 } }), [])
+  const camera = useMemo(() => ({ center: { x: 0, y: 0, z: 0 }, eye: { x: 0.7, y: -1.0, z: 0.78 }, up: { x: 0, y: 0, z: 1 } }), [])
 
   const layout = useMemo(() => ({
     width: size.width, height: size.height, autosize: false,

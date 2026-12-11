@@ -858,3 +858,5 @@ main:has(.rec-detail) { padding-bottom: 16px; }
 .rec-layout { grid-template-columns: minmax(0, 1fr) clamp(380px, 29vw, 560px); }
 @media (min-width: 1700px) { .rec-layout { grid-template-columns: minmax(0, 1fr) clamp(560px, 34vw, 820px); } }
 @media (max-width: 1150px) { .rec-layout { grid-template-columns: minmax(0, 1fr); } }
+/* A bit more height for the 3D view: the lower pair is slightly flatter. */
+.rec-viewer-frame > .rec-viewer-pair { aspect-ratio: 2 / 1.6; }
