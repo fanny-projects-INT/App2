@@ -55,7 +55,7 @@ export function ActivityView({ row }: { row: RecordingRow }) {
     <Panel title="Response to the arrival on site" note={shown ? <><TrialCounts trials={{ Correct: shown.trials.Correct ?? 0 }} /> bouts · z-score vs before −0.5 s</> : undefined}>
       {body((data) => <Fill figure={data.regions_figure} empty="No region has at least 3 good units." />)}
     </Panel>
-    <Panel title="RMS over time" note="AP band, per channel">
+    <Panel title="RMS and good units over time" note="AP band per channel · unit rate vs its mean, 30 s bins">
       {rms.error ? <div className="empty-state">{rms.error}</div> : rms.dataKey === row.id && rms.data ? <Fill figure={rms.data.figure} empty="No saved RMS." /> : <LoadingState label="Loading RMS…" />}
     </Panel>
     <RawView row={row} />

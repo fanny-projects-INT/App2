@@ -253,6 +253,37 @@ def population_figures(result: dict, outcomes: tuple[str, ...] = OUTCOMES) -> di
     return {"regions_figure": grid, "units_figure": heat}
 
 
+UNIT_RATE_BIN_S = 30.0
+
+
+def unit_rates_over_time(data: ProbeSpikes, stop_s: float | None = None, bin_s: float = UNIT_RATE_BIN_S) -> dict | None:
+    """Firing rate of every packed (good) unit in ``bin_s`` windows of the ephys clock, units sorted by depth.
+
+    ``relative`` is log2(rate / the unit's mean rate), so units firing at 1 Hz and 20 Hz share one scale."""
+    a, b = data.clock
+    spikes = np.diff(data.offsets)
+    units = data.units.copy()
+    units["unit_id"] = units["unit_id"].astype(int)
+    units = units[(units["unit_id"] >= 0) & (units["unit_id"] < len(spikes))]
+    units = units[spikes[units["unit_id"].to_numpy()] > 0]
+    if units.empty:
+        return None
+    depth = units["depth_um"].astype(float) if "depth_um" in units else pd.Series(np.nan, index=units.index)
+    units = units.assign(depth=depth).sort_values(["depth", "unit_id"], na_position="first")
+    end = max(float(stop_s or 0.0), (data.stop_s - b) / a)
+    edges = np.arange(0.0, end + bin_s, bin_s)
+    if len(edges) < 2:
+        return None
+    rates = np.vstack([np.histogram((data.unit_times(unit) - b) / a, edges)[0] / bin_s for unit in units["unit_id"]])
+    mean = rates.mean(axis=1, keepdims=True)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        relative = np.log2(np.where(mean > 0, rates / mean, np.nan))
+    relative = np.clip(np.nan_to_num(relative, nan=np.nan, neginf=-3.0), -3.0, 3.0)
+    return {"times": (edges[:-1] + edges[1:]) / 2, "rates": rates, "relative": relative,
+            "unit_ids": units["unit_id"].to_numpy(), "depths": units["depth"].to_numpy(),
+            "regions": units["brain_region"].astype(str).to_numpy() if "brain_region" in units else np.full(len(units), "")}
+
+
 def unit_table(data: ProbeSpikes) -> list[dict]:
     """Units that have spikes: the spikepack keeps only the good ones (good and non-somatic good), not MUA nor noise."""
     columns = ["unit_id", "bombcell_label", "brain_region", "depth_um", "num_spikes", "firing_rate", "snr", "presence_ratio",
