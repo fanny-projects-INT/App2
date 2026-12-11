@@ -135,7 +135,7 @@ function surfaceTrack(row: RecordingRow) {
 }
 
 function AtlasScene({ atlas, rows, selected, onSelect, showRegions }: {
-  atlas: RecordingsAtlas; rows: RecordingRow[]; selected: RecordingRow; onSelect: (id: string) => void; showRegions: Record<Target, boolean>
+  atlas: RecordingsAtlas; rows: RecordingRow[]; selected: RecordingRow | null; onSelect: (id: string) => void; showRegions: Record<Target, boolean>
 }) {
   const box = useRef<HTMLDivElement | null>(null)
   const [size, setSize] = useState({ width: 0, height: 0 })
@@ -186,11 +186,11 @@ function AtlasScene({ atlas, rows, selected, onSelect, showRegions }: {
       text: landmarks.map(([name]) => name), textposition: 'top center', hovertemplate: '%{text}<extra></extra>', showlegend: false,
       marker: { size: 3, color: '#b7791f', line: { width: 0 } }, textfont: { color: '#b7791f', size: 11, family: 'Inter, system-ui, sans-serif' },
     } as Data)
-    const others = rows.filter((row) => row.id !== selected.id)
-    traces.push(line(others.filter((row) => row.mouse !== selected.mouse), 'rgba(10,14,20,0.62)', 1.4))
-    traces.push(line(others.filter((row) => row.mouse === selected.mouse), 'rgba(10,14,20,0.9)', 1.6, true))
-    const track = surfaceTrack(selected)
-    if (track) {
+    const others = rows.filter((row) => row.id !== selected?.id)
+    traces.push(line(others.filter((row) => row.mouse !== selected?.mouse), 'rgba(10,14,20,0.62)', 1.4))
+    traces.push(line(others.filter((row) => row.mouse === selected?.mouse), 'rgba(10,14,20,0.9)', 1.6, true))
+    const track = selected ? surfaceTrack(selected) : null
+    if (track && selected) {
       // One trace for the selected probe: the channel track (auto-alignment position when shown) from the tip up to the brain surface, in white.
       const path = [...(track.shank.length > 1 ? track.shank : [track.tip]), track.surface]
       const named = track.regions.length === path.length - 1
@@ -227,7 +227,7 @@ function AtlasScene({ atlas, rows, selected, onSelect, showRegions }: {
     width: size.width, height: size.height, autosize: false,
     margin: { l: 0, r: 0, t: 0, b: 0 }, paper_bgcolor: '#f4f7fa', plot_bgcolor: '#f4f7fa', showlegend: false,
     // Keyed to the selection: each new probe returns to the same brain-centred view; user rotation is kept while it stays selected.
-    uirevision: selected.id, hoverlabel: { bgcolor: '#ffffff', bordercolor: '#d3d8de', font: { family: 'Inter, system-ui, sans-serif', color: '#16202b', size: 12 } },
+    uirevision: selected?.id ?? 'none', hoverlabel: { bgcolor: '#ffffff', bordercolor: '#d3d8de', font: { family: 'Inter, system-ui, sans-serif', color: '#16202b', size: 12 } },
     scene: {
       aspectmode: 'data', bgcolor: '#f4f7fa', dragmode: 'turntable',
       xaxis: { visible: false, showbackground: false, range: bounds.x, autorange: false },
@@ -235,7 +235,7 @@ function AtlasScene({ atlas, rows, selected, onSelect, showRegions }: {
       zaxis: { visible: false, showbackground: false, range: [bounds.z[1], bounds.z[0]], autorange: false },
       camera,
     },
-  }) as Partial<Layout>, [size, selected.id, bounds, camera])
+  }) as Partial<Layout>, [size, selected?.id, bounds, camera])
 
   return <div className="rec-scene" ref={box}>
     {size.width > 0 && <Plot data={data} layout={layout} config={{ displayModeBar: false, displaylogo: false, scrollZoom: true, responsive: false }}
@@ -305,22 +305,25 @@ function ZoomBox({ className, children, label }: { className: string; children: 
   </div>
 }
 
-function CoronalView({ atlas, rows, selected, autoAlign = false }: { atlas: RecordingsAtlas; rows: RecordingRow[]; selected: RecordingRow; autoAlign?: boolean }) {
+function CoronalView({ atlas, rows, selected, autoAlign = false }: { atlas: RecordingsAtlas; rows: RecordingRow[]; selected: RecordingRow | null; autoAlign?: boolean }) {
   const resolution = atlas.resolution_um || 25
   const [width, height] = [atlas.shape?.[2] ?? 456, atlas.shape?.[1] ?? 320]
   const frames = atlas.shape?.[0] ?? 528
-  const track = surfaceTrack(selected)
-  const shank = track ? [...track.shank, track.surface] : selected.shank_ccf
+  const track = selected ? surfaceTrack(selected) : null
+  const shank = track ? [...track.shank, track.surface] : selected?.shank_ccf ?? []
   // The section through the middle of the probe (mean AP of its sites): the one that shows it best.
-  const index = shank.length ? Math.round(shank.reduce((sum, point) => sum + point[0], 0) / shank.length / resolution) : Math.round(frames / 3)
+  // With no probe selected: the median section of all the probes.
+  const mids = rows.filter((row) => row.geometry).map((row) => (row.geometry!.entry_ccf[0] + row.geometry!.tip_ccf[0]) / 2 / resolution).sort((a, b) => a - b)
+  const index = shank.length ? Math.round(shank.reduce((sum, point) => sum + point[0], 0) / shank.length / resolution)
+    : mids.length ? Math.round(mids[Math.floor(mids.length / 2)]) : Math.round(frames / 3)
   const apMm = (atlas.bregma.ap - index * resolution) / 1000
   const path = (points: number[][]) => points.map((point, order) => `${order ? 'L' : 'M'}${(point[2] / resolution).toFixed(1)},${(point[1] / resolution).toFixed(1)}`).join(' ')
-  const nearby = rows.filter((row) => row.id !== selected.id && row.geometry && Math.abs((row.geometry.entry_ccf[0] + row.geometry.tip_ccf[0]) / 2 / resolution - index) < 16)
-  const names = track?.regions ?? selected.shank_regions
+  const nearby = rows.filter((row) => row.id !== selected?.id && row.geometry && Math.abs((row.geometry.entry_ccf[0] + row.geometry.tip_ccf[0]) / 2 / resolution - index) < 16)
+  const names = track?.regions ?? selected?.shank_regions ?? []
   const coronalSrc = `/api/recordings/atlas/coronal/${index}.png?v=flat3`
   const coronalBox = useBrainBox(coronalSrc, width, height)
   return <div className={`rec-coronal ${autoAlign ? 'compact' : ''}`}>
-    <ZoomBox key={selected.id} className="rec-coronal-stage" >
+    <ZoomBox key={selected?.id ?? 'none'} className="rec-coronal-stage" >
       <svg viewBox={coronalBox.join(' ')} preserveAspectRatio="xMidYMid meet" role="img" aria-label={`Flat-skull coronal section at AP ${signed(apMm)} mm`}>
         <image href={coronalSrc} x={0} y={0} width={width} height={height} />
         {nearby.map((row) => <line key={row.id} x1={row.geometry!.entry_ccf[2] / resolution} y1={row.geometry!.entry_ccf[1] / resolution} x2={row.geometry!.tip_ccf[2] / resolution} y2={row.geometry!.tip_ccf[1] / resolution} className="rec-coronal-other"><title>{`${row.mouse} · ${row.date} · ${row.probe}`}</title></line>)}
@@ -375,12 +378,12 @@ function useBrainBox(src: string, width: number, height: number, pad = 0.05): [n
 const TOP_SRC = '/api/recordings/atlas/dorsal.png?v=flat3'
 
 /** Flat-skull view from above: dorsal brain map, bregma, lambda and every insertion point (for craniotomies). */
-function TopView({ atlas, rows, selected, onSelect }: { atlas: RecordingsAtlas; rows: RecordingRow[]; selected: RecordingRow; onSelect?: (id: string) => void }) {
+function TopView({ atlas, rows, selected, onSelect }: { atlas: RecordingsAtlas; rows: RecordingRow[]; selected: RecordingRow | null; onSelect?: (id: string) => void }) {
   const resolution = atlas.resolution_um || 25
   const [width, height] = [atlas.shape?.[2] ?? 456, atlas.shape?.[0] ?? 528]
   const at = (point: number[]) => ({ x: point[2] / resolution, y: point[0] / resolution })
-  const entries = rows.filter((row) => row.geometry && row.id !== selected.id)
-  const own = selected.geometry ? at(selected.geometry.entry_ccf) : null
+  const entries = rows.filter((row) => row.geometry && row.id !== selected?.id)
+  const own = selected?.geometry ? at(selected.geometry.entry_ccf) : null
   const landmarks = ([['Bregma', atlas.bregma], ['Lambda', atlas.lambda]] as Array<[string, RecordingsAtlas['bregma'] | undefined]>)
     .filter((item): item is [string, RecordingsAtlas['bregma']] => !!item[1])
   const topBox = useBrainBox(TOP_SRC, width, height, 0.03)
@@ -390,14 +393,14 @@ function TopView({ atlas, rows, selected, onSelect }: { atlas: RecordingsAtlas; 
         <image href={TOP_SRC} x={0} y={0} width={width} height={height} />
         {entries.map((row) => {
           const p = at(row.geometry!.entry_ccf)
-          return <circle key={row.id} cx={p.x} cy={p.y} r={4} className={`rec-top-entry ${row.mouse === selected.mouse ? 'same' : ''}`} onClick={() => onSelect?.(row.id)}>
+          return <circle key={row.id} cx={p.x} cy={p.y} r={4} className={`rec-top-entry ${row.mouse === selected?.mouse ? 'same' : ''}`} onClick={() => onSelect?.(row.id)}>
             <title>{`${row.mouse} · ${row.date} · ${row.probe}\nAP ${signed(row.geometry!.entry.ap)} · ML ${signed(row.geometry!.entry.ml)} mm`}</title>
           </circle>
         })}
         {landmarks.map(([name, p]) => <g key={name} className="rec-top-landmark">
           <path d={`M${p.ml / resolution - 6},${p.ap / resolution}h12M${p.ml / resolution},${p.ap / resolution - 6}v12`} />
         </g>)}
-        {own && <circle cx={own.x} cy={own.y} r={6.5} className="rec-top-selected"><title>{`${selected.probe} · AP ${signed(selected.geometry!.entry.ap)} · ML ${signed(selected.geometry!.entry.ml)} mm`}</title></circle>}
+        {own && selected && <circle cx={own.x} cy={own.y} r={6.5} className="rec-top-selected"><title>{`${selected.probe} · AP ${signed(selected.geometry!.entry.ap)} · ML ${signed(selected.geometry!.entry.ml)} mm`}</title></circle>}
       </svg>
     </ZoomBox>
   </div>
@@ -467,7 +470,7 @@ export function Fact({ label, value, hint, level }: { label: string; value: stri
 
 /** Dark atlas stage: 3D scene or coronal section. */
 export function AtlasStage({ atlas, atlasError, rows, selected, onSelect, className = '', autoAlign = false, fixedView }: {
-  atlas: RecordingsAtlas | null; atlasError: string; rows: RecordingRow[]; selected: RecordingRow; onSelect?: (id: string) => void; className?: string
+  atlas: RecordingsAtlas | null; atlasError: string; rows: RecordingRow[]; selected: RecordingRow | null; onSelect?: (id: string) => void; className?: string
   /** Show only this view, without the 3D / coronal switch. */
   fixedView?: View
   /** 3D only, every probe drawn at its auto-alignment position (side viewer of the table). */
@@ -575,8 +578,7 @@ export function RecordingSummary({ row, only }: { row: RecordingRow; only?: Summ
 function Viewer({ atlas, atlasError, rows, selected, onSelect }: {
   atlas: RecordingsAtlas | null; atlasError: string; rows: RecordingRow[]; selected: RecordingRow | null; onSelect: (id: string) => void
 }) {
-  if (!selected) return <aside className="rec-viewer"><div className="rec-empty">Select a recording to see where the probe was inserted.</div></aside>
-  const g = selected.geometry
+  const g = selected?.geometry
   return <aside className="rec-viewer twin">
     <div className="rec-viewer-frame">
       <div className="rec-insertion band" title="Histology track (flat skull): depth from the brain surface, angles, and entry point relative to bregma">
@@ -648,15 +650,15 @@ export function RecordingsCatalog({ selectedId, onSelect, openId, onOpenChange, 
       return sort.desc ? -order : order
     })
   }, [items, mouseFilter, query, sort])
-  const selected = rows.find((row) => row.id === selectedId) ?? rows[0] ?? null
+  // No probe is selected until the user picks one.
+  const selected = rows.find((row) => row.id === selectedId) ?? null
 
-  useEffect(() => { if (selected && selected.id !== selectedId) onSelect(selected.id) }, [selected, selectedId, onSelect])
   useEffect(() => { if (selected) rowRefs.current.get(selected.id)?.scrollIntoView({ block: 'nearest' }) }, [selected])
 
   const step = useCallback((delta: number) => {
     if (!rows.length) return
-    const current = Math.max(0, rows.findIndex((row) => row.id === selected?.id))
-    onSelect(rows[Math.min(rows.length - 1, Math.max(0, current + delta))].id)
+    const found = rows.findIndex((row) => row.id === selected?.id)
+    onSelect(rows[found < 0 ? 0 : Math.min(rows.length - 1, Math.max(0, found + delta))].id)
   }, [rows, selected, onSelect])
   const onKey = (event: KeyboardEvent) => {
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); step(event.key === 'ArrowDown' ? 1 : -1) }
