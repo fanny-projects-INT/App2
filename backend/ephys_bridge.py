@@ -425,9 +425,9 @@ class EphysService:
         layout = {"margin": {"l": 60, "r": 20, "t": 10, "b": 40}, "paper_bgcolor": "rgba(0,0,0,0)", "plot_bgcolor": "rgba(0,0,0,0)",
                   "font": {"color": "#263548"}, "title": {"text": ""}, "height": None}
         figure = raw_qc_heatmap(times, values, "", "Time (s)", "µV RMS")
-        figure.update_traces(colorbar={"title": {"text": "µV", "side": "right"}, "thickness": 12})
+        figure.update_traces(colorbar={"title": {"text": ""}, "thickness": 10, "ticksuffix": " µV", "len": 0.9})
         figure.update_layout(**layout)
-        figure.update_yaxes(title_text="Channel · tip at the bottom")
+        figure.update_yaxes(title_text="Channel")
         units_figure, units_error = None, None
         try:
             spikes = self.probe_spikes(mouse, date, probe)
@@ -440,15 +440,16 @@ class EphysService:
             labels = [f"#{unit} · {region} · {depth:.0f} µm" if np.isfinite(depth) else f"#{unit} · {region}"
                       for unit, region, depth in zip(rates["unit_ids"], rates["regions"], rates["depths"])]
             units_figure = go.Figure(go.Heatmap(
-                x=rates["times"], y=np.arange(len(labels)), z=rates["relative"], customdata=np.repeat(np.array(labels)[:, None], len(rates["times"]), axis=1),
-                text=np.round(rates["rates"], 2), zmin=-3, zmax=3, zmid=0, colorscale="RdBu_r",
-                colorbar={"title": {"text": "rate / mean", "side": "right"}, "thickness": 12,
-                          "tickvals": [-3, -2, -1, 0, 1, 2, 3], "ticktext": ["÷8", "÷4", "÷2", "×1", "×2", "×4", "×8"]},
+                x=rates["times"], y=np.arange(len(labels)), z=np.log10(np.maximum(rates["smooth"], 0.1)),
+                customdata=np.repeat(np.array(labels)[:, None], len(rates["times"]), axis=1),
+                text=np.round(rates["smooth"], 1), zmin=-1, zmax=float(np.log10(max(np.percentile(rates["smooth"], 99.5), 1.0))),
+                colorbar={"title": {"text": ""}, "thickness": 10, "len": 0.9, "tickvals": [-1, 0, 1, 2], "ticktext": ["0.1 Hz", "1 Hz", "10 Hz", "100 Hz"]},
+                colorscale=[[0, "#F4F7FB"], [0.4, "#BCD0EA"], [0.75, "#4F78B5"], [1, "#16294A"]], ygap=0, xgap=0,
                 hovertemplate="%{customdata}<br>%{x:.0f} s · %{text} Hz<extra></extra>"))
             ticks = np.linspace(0, len(labels) - 1, min(8, len(labels))).round().astype(int)
             units_figure.update_layout(**layout)
             units_figure.update_yaxes(tickvals=ticks, ticktext=[f"{rates['depths'][i]:.0f}" if np.isfinite(rates["depths"][i]) else "" for i in ticks],
-                                      title_text=f"{len(labels)} good units · depth (µm)")
+                                      title_text="Depth (µm)", showgrid=False)
             units_figure.update_xaxes(title_text="Time (s)", range=[0, float(times[-1]) if len(times) else None])
         return {"figure": figure_json(figure), "units_figure": figure_json(units_figure) if units_figure is not None else None,
                 "units_error": units_error}

@@ -52,14 +52,14 @@ export function ActivityView({ row }: { row: RecordingRow }) {
   const body = (content: (data: PopulationResponse) => ReactNode) => population.error ? <ErrorState error={population.error} />
     : shown ? content(shown) : <LoadingState label="Loading spikes and bouts…" />
   return <div className="neural-grid">
-    <Panel title="Response to the arrival on site" note={shown ? <><TrialCounts trials={{ Correct: shown.trials.Correct ?? 0 }} /> bouts · z-score vs before −0.5 s</> : undefined}>
+    <Panel title="Response to the arrival on site" note={shown ? `${shown.trials.Correct ?? 0} bouts` : undefined}>
       {body((data) => <Fill figure={data.regions_figure} empty="No region has at least 3 good units." />)}
     </Panel>
-    <Panel title="RMS over time" note="AP band, per channel">
+    <Panel title="RMS over time">
       {rms.error ? <div className="empty-state">{rms.error}</div> : rms.dataKey === row.id && rms.data ? <Fill figure={rms.data.figure} empty="No saved RMS." /> : <LoadingState label="Loading RMS…" />}
     </Panel>
     <RawView row={row} />
-    <Panel title="Good units over time" note="rate vs the unit's mean · 30 s bins">
+    <Panel title="Good units over time">
       {rms.error ? <div className="empty-state">{rms.error}</div> : rms.dataKey === row.id && rms.data
         ? <Fill figure={rms.data.units_figure} empty={rms.data.units_error ?? 'No good units.'} /> : <LoadingState label="Loading units…" />}
     </Panel>
@@ -73,7 +73,7 @@ function RawView({ row }: { row: RecordingRow }) {
   const [large, setLarge] = useState(false)
   useEffect(() => { setStart(Math.floor(duration / 2)); setLarge(false) }, [row.id, duration])
   const go = (value: number) => setStart(Math.max(0, Math.min(duration, value)))
-  const note = `${start} – ${start + 1} s · destriped AP band · ±100 µV`
+  const note = `${start} – ${start + 1} s`
   return <Panel title="Raw data" note={<>{note}<button type="button" className="neural-expand" onClick={() => setLarge(true)} title="Open full screen" aria-label="Open the raw data full screen">⤢</button></>}>
     <RawPicture row={row} start={start} duration={duration} onGo={go} columns={1000} />
     {large && createPortal(<RawOverlay title={`${row.mouse} · ${row.date} · ${row.probe} · ${note}`} onClose={() => setLarge(false)}>

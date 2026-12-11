@@ -4,7 +4,9 @@ import json
 from functools import lru_cache
 from pathlib import Path
 
+import logging
 import numpy as np
+log = logging.getLogger(__name__)
 import tifffile
 from scipy.ndimage import gaussian_filter, label, map_coordinates
 
@@ -126,8 +128,27 @@ def _native_layout(fiji_folder, signature):
     margin = int(.04 * max(y1 - y0, x1 - x0))
     box = (max(0, y0 - margin), min(height, y1 + margin), max(0, x0 - margin), min(width, x1 + margin))
     inside = smooth > threshold  # tissue pixels of every sampled slice
-    limits = {channel: tuple(float(v) for v in np.percentile(stack[inside], (2, 99.6))) for channel, stack in stacks.items()}
-    return {"count": int(count), "box": box, "limits": limits, "channels": channels}
+    return {"count": int(count), "box": box, "limits": auto_limits({c: stack[inside] for c, stack in stacks.items()}), "channels": channels}
+
+
+PROBE_CHANNEL = 1  # DiI: the brightest-tailed channel in every mouse but VF074, where both channels have bright spots
+
+
+def auto_limits(tissue):
+    """Display limits per channel from its tissue pixels.
+
+    The anatomy channel spans its tissue (2nd-99.6th percentile). The probe channel (DiI, C1) starts at its
+    tissue median and ends at its 99.9th percentile, so the brain is dark and the track stands out."""
+    stats = {c: np.percentile(v, (2, 50, 95, 99.6, 99.9)) for c, v in tissue.items() if v.size}
+    tails = {c: (p[4] - p[1]) / max(p[2] - p[1], 1.0) for c, p in stats.items()}
+    log.info("histology tails %s", {c: round(float(t), 2) for c, t in tails.items()})
+    probe = PROBE_CHANNEL if PROBE_CHANNEL in stats and len(stats) > 1 else None
+    sparse = probe is not None
+    limits = {}
+    for c, p in stats.items():
+        low, high = (p[1], p[4]) if sparse and c == probe else (p[0], p[3])
+        limits[c] = (float(low), float(max(high, low + 1)))
+    return limits
 
 
 LAYOUT_CACHE = Path(__file__).resolve().parents[1] / ".cache" / "histology"
@@ -138,7 +159,7 @@ def native_layout(fiji_folder):
     folder = Path(fiji_folder)
     signature = tuple((p.name, p.stat().st_mtime_ns, p.stat().st_size) for p in sorted(folder.glob("brain_C*.tif")))
     key = hashlib.sha1(repr((str(folder), signature)).encode()).hexdigest()[:16]
-    saved = LAYOUT_CACHE / f"{folder.parent.name}_{key}.json"
+    saved = LAYOUT_CACHE / f"{folder.parent.name}_{key}_v5.json"  # v5: auto contrast per channel
     try:
         value = json.loads(saved.read_text(encoding="utf-8"))
         return {**value, "box": tuple(value["box"]), "limits": {int(k): tuple(v) for k, v in value["limits"].items()}}

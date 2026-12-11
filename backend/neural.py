@@ -253,13 +253,14 @@ def population_figures(result: dict, outcomes: tuple[str, ...] = OUTCOMES) -> di
     return {"regions_figure": grid, "units_figure": heat}
 
 
-UNIT_RATE_BIN_S = 30.0
+UNIT_RATE_BIN_S = 10.0
 
 
 def unit_rates_over_time(data: ProbeSpikes, stop_s: float | None = None, bin_s: float = UNIT_RATE_BIN_S) -> dict | None:
     """Firing rate of every packed (good) unit in ``bin_s`` windows of the ephys clock, units sorted by depth.
 
-    ``relative`` is log2(rate / the unit's mean rate), so units firing at 1 Hz and 20 Hz share one scale."""
+    ``relative`` is log2(rate / the unit's mean rate), so units firing at 1 Hz and 20 Hz share one scale.
+    ``normalized`` is the rate smoothed over ~1 min and stretched between the unit's own 2nd and 98th percentiles."""
     a, b = data.clock
     spikes = np.diff(data.offsets)
     units = data.units.copy()
@@ -279,7 +280,12 @@ def unit_rates_over_time(data: ProbeSpikes, stop_s: float | None = None, bin_s: 
     with np.errstate(divide="ignore", invalid="ignore"):
         relative = np.log2(np.where(mean > 0, rates / mean, np.nan))
     relative = np.clip(np.nan_to_num(relative, nan=np.nan, neginf=-3.0), -3.0, 3.0)
-    return {"times": (edges[:-1] + edges[1:]) / 2, "rates": rates, "relative": relative,
+    from scipy.ndimage import gaussian_filter1d
+    smooth = gaussian_filter1d(rates, sigma=max(1.0, 30.0 / bin_s), axis=1, mode="nearest")
+    low, top = np.percentile(smooth, 2, axis=1, keepdims=True), np.percentile(smooth, 98, axis=1, keepdims=True)
+    span = np.where(top - low > 0, top - low, 1.0)
+    normalized = np.clip((smooth - low) / span, 0.0, 1.0)
+    return {"times": (edges[:-1] + edges[1:]) / 2, "rates": rates, "relative": relative, "normalized": normalized, "smooth": smooth,
             "unit_ids": units["unit_id"].to_numpy(), "depths": units["depth"].to_numpy(),
             "regions": units["brain_region"].astype(str).to_numpy() if "brain_region" in units else np.full(len(units), "")}
 

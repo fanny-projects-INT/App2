@@ -860,3 +860,8 @@ main:has(.rec-detail) { padding-bottom: 16px; }
 @media (max-width: 1150px) { .rec-layout { grid-template-columns: minmax(0, 1fr); } }
 /* A bit more height for the 3D view: the lower pair is slightly flatter. */
 .rec-viewer-frame > .rec-viewer-pair { aspect-ratio: 2 / 1.6; }
+
+/* Histology: slider and channel switch sit on the page. Units: list and figures without cards. */
+.histology-toolbar { padding: 0; border: 0; border-radius: 0; background: transparent; gap: 14px; }
+.neural-units > .rec-card, .neural-unit-grid > .neural-panel { background: transparent; border: 0; box-shadow: none; border-radius: 0; padding: 0; }
+.neural-units .neural-table { border: 0; border-top: 1px solid var(--rs-line); border-radius: 0; }

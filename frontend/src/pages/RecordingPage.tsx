@@ -13,7 +13,7 @@ import { AtlasStage, RecordingSummary, ShankStrip, fmtDate } from './RecordingsC
 import type { RecordingTab } from './recordingTabs'
 
 type HistologyMode = 'split' | 'merge' | '0' | '1'
-const HISTOLOGY_MODES: Array<[HistologyMode, string]> = [['split', 'C0 | C1'], ['merge', 'Merge'], ['0', 'C0'], ['1', 'C1']]
+const HISTOLOGY_MODES: Array<[HistologyMode, string]> = [['split', 'C0 | C1'], ['merge', 'Merge']]
 
 /**
  * The latest image of ``src`` that finished loading. One request at a time: while one is in flight, a new
@@ -59,7 +59,7 @@ function HistologyImage({ base, index, count, channel, dragging, label }: {
   const sharp = !dragging && full === fullSrc
   const waiting = !sharp && preview !== previewSrc
   return <figure className="histology-figure">
-    <figcaption>{label}{!sharp && preview === previewSrc ? ' · preview' : ''}</figcaption>
+    {null}
     <div className="histology-frame">
       {preview && <img src={preview} alt={label} />}
       {sharp && <img src={full} alt={label} />}
@@ -96,24 +96,18 @@ function HistologyView({ mouse }: { mouse: string }) {
   const shown = both ? mode : String(info.channels[0]) as HistologyMode
   const base = `/api/mice/${encodeURIComponent(mouse)}/ephys/histology`
   const image = (channel: string, label: string) => <HistologyImage key={channel} base={base} index={index} count={info.count} channel={channel} dragging={dragging} label={label} />
-  const step = (delta: number) => setIndex((value) => Math.max(0, Math.min(info.count - 1, value + delta)))
   return <section className="histology-view">
     <div className="histology-toolbar">
-      <span className="histology-count">Slice <strong>{index + 1}</strong> / {info.count}</span>
-      <button type="button" className="rec-icon-button" onClick={() => step(-10)} disabled={index <= 0} title="10 slices back">«</button>
-      <button type="button" className="rec-icon-button" onClick={() => step(-1)} disabled={index <= 0} title="Previous slice">‹</button>
       <input type="range" min={0} max={info.count - 1} value={index} onChange={(event) => setIndex(Number(event.target.value))} aria-label="Slice"
         onPointerDown={() => setDragging(true)} onPointerUp={() => setDragging(false)} onPointerCancel={() => setDragging(false)} onBlur={() => setDragging(false)} />
-      <button type="button" className="rec-icon-button" onClick={() => step(1)} disabled={index >= info.count - 1} title="Next slice">›</button>
-      <button type="button" className="rec-icon-button" onClick={() => step(10)} disabled={index >= info.count - 1} title="10 slices forward">»</button>
       {both && <div className="rec-segmented light" role="radiogroup" aria-label="Channels">
         {HISTOLOGY_MODES.map(([value, label]) => <button key={value} type="button" role="radio" aria-checked={mode === value} className={mode === value ? 'on' : ''} onClick={() => setMode(value)}>{label}</button>)}
       </div>}
     </div>
     <div className={`histology-images ${shown === 'split' ? 'two' : 'one'}`}>
       {shown === 'split'
-        ? <>{image('0', 'Channel 0')}{image('1', 'Channel 1')}</>
-        : image(shown, shown === 'merge' ? 'C0 green · C1 magenta' : `Channel ${shown}`)}
+        ? <>{image('0', '')}{image('1', '')}</>
+        : image(shown, '')}
     </div>
   </section>
 }
