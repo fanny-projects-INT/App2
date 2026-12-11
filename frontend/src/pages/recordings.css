@@ -793,3 +793,16 @@ main:has(.rec-detail) { padding-bottom: 16px; }
 .rec-table col.w-offset { width: 64px; }
 .rec-table col.w-good { width: 62px; }
 .rec-table col.w-depth { width: 68px; }
+
+/* Viewers: no blue selection while dragging, other probes as thin dark lines. */
+.rec-zoom, .rec-zoom * { user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.rec-zoom img { -webkit-user-drag: none; pointer-events: none; }
+.rec-zoom:focus, .rec-zoom:focus-visible { outline: none; }
+.rec-coronal-other, .rec-coronal.compact .rec-coronal-other { stroke: rgb(15 20 28 / 45%); stroke-width: 0.8; }
+.rec-top-entry { fill: rgb(15 20 28 / 40%); }
+.rec-top-entry.same { fill: rgb(15 20 28 / 70%); }
+.rec-stage-bar:empty { display: none; }
+/* Coordinates band without separators. */
+.rec-insertion.band > div + div { border-left: 0; }
+/* Blue header carried over the scroll-thumb lane. */
+.rec-scroll-area { background: linear-gradient(#eaf1f8, #eaf1f8) right top / 10px var(--rec-head-h, 38px) no-repeat; }

@@ -182,13 +182,13 @@ function AtlasScene({ atlas, rows, selected, onSelect, showRegions }: {
     const landmarks = ([['Bregma', atlas.bregma], ['Lambda', atlas.lambda]] as Array<[string, RecordingsAtlas['bregma'] | undefined]>)
       .filter((item): item is [string, RecordingsAtlas['bregma']] => !!item[1])
     traces.push({
-      type: 'scatter3d', mode: 'markers+text', x: landmarks.map(([, p]) => p.ml), y: landmarks.map(([, p]) => p.ap), z: landmarks.map(([, p]) => p.dv),
+      type: 'scatter3d', mode: 'markers', x: landmarks.map(([, p]) => p.ml), y: landmarks.map(([, p]) => p.ap), z: landmarks.map(([, p]) => p.dv),
       text: landmarks.map(([name]) => name), textposition: 'top center', hovertemplate: '%{text}<extra></extra>', showlegend: false,
       marker: { size: 3, color: '#b7791f', line: { width: 0 } }, textfont: { color: '#b7791f', size: 11, family: 'Inter, system-ui, sans-serif' },
     } as Data)
     const others = rows.filter((row) => row.id !== selected.id)
-    traces.push(line(others.filter((row) => row.mouse !== selected.mouse), 'rgba(90,108,130,0.10)', 1))
-    traces.push(line(others.filter((row) => row.mouse === selected.mouse), 'rgba(70,88,110,0.22)', 1, true))
+    traces.push(line(others.filter((row) => row.mouse !== selected.mouse), 'rgba(15,20,28,0.30)', 1))
+    traces.push(line(others.filter((row) => row.mouse === selected.mouse), 'rgba(15,20,28,0.55)', 1, true))
     const track = surfaceTrack(selected)
     if (track) {
       // One trace for the selected probe: the channel track (auto-alignment position when shown) from the tip up to the brain surface, in white.
@@ -203,10 +203,6 @@ function AtlasScene({ atlas, rows, selected, onSelect, showRegions }: {
       traces.push({
         type: 'scatter3d', mode: 'markers', x: [top[2]], y: [top[0]], z: [top[1]], hoverinfo: 'skip', showlegend: false,
         marker: { size: 3.6, color: '#1b2a3a', symbol: 'x', line: { width: 0 } },
-      } as Data)
-      traces.push({
-        type: 'scatter3d', mode: 'text', x: [top[2]], y: [top[0]], z: [top[1]], text: [selected.probe], textposition: 'top center',
-        textfont: { color: '#1b2a3a', size: 13, family: 'Inter, system-ui, sans-serif' }, hoverinfo: 'skip', showlegend: false,
       } as Data)
     }
     return traces
@@ -322,7 +318,7 @@ function CoronalView({ atlas, rows, selected, autoAlign = false }: { atlas: Reco
   const nearby = rows.filter((row) => row.id !== selected.id && row.geometry && Math.abs((row.geometry.entry_ccf[0] + row.geometry.tip_ccf[0]) / 2 / resolution - index) < 16)
   const names = track?.regions ?? selected.shank_regions
   return <div className={`rec-coronal ${autoAlign ? 'compact' : ''}`}>
-    <ZoomBox key={selected.id} className="rec-coronal-stage" label={<span className="rec-coronal-ap">AP {signed(apMm)} mm</span>}>
+    <ZoomBox key={selected.id} className="rec-coronal-stage" >
       <img src={`/api/recordings/atlas/coronal/${index}.png?v=flat3`} alt={`Flat-skull coronal section at AP ${signed(apMm)} mm`} />
       <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="xMidYMid meet">
         {nearby.map((row) => <line key={row.id} x1={row.geometry!.entry_ccf[2] / resolution} y1={row.geometry!.entry_ccf[1] / resolution} x2={row.geometry!.tip_ccf[2] / resolution} y2={row.geometry!.tip_ccf[1] / resolution} className="rec-coronal-other"><title>{`${row.mouse} · ${row.date} · ${row.probe}`}</title></line>)}
@@ -360,7 +356,6 @@ function TopView({ atlas, rows, selected, onSelect }: { atlas: RecordingsAtlas; 
         })}
         {landmarks.map(([name, p]) => <g key={name} className="rec-top-landmark">
           <path d={`M${p.ml / resolution - 6},${p.ap / resolution}h12M${p.ml / resolution},${p.ap / resolution - 6}v12`} />
-          <text x={p.ml / resolution + 9} y={p.ap / resolution + 4}>{name}</text>
         </g>)}
         {own && <circle cx={own.x} cy={own.y} r={6.5} className="rec-top-selected"><title>{`${selected.probe} · AP ${signed(selected.geometry!.entry.ap)} · ML ${signed(selected.geometry!.entry.ml)} mm`}</title></circle>}
       </svg>
@@ -444,7 +439,7 @@ export function AtlasStage({ atlas, atlasError, rows, selected, onSelect, classN
   const current = view
   return <div className={`rec-stage ${className}`}>
     <div className="rec-stage-bar">
-      {autoAlign || fixedView ? <span className="rec-stage-tag">{view === 'coronal' ? 'Coronal' : view === 'top' ? 'Top' : '3D'}{autoAlign && view === '3d' ? ` · ${alignmentLabel(selected)}` : ''}</span> : <div className="rec-segmented" role="tablist">
+      {autoAlign || fixedView ? null : <div className="rec-segmented" role="tablist">
         {([['3d', '3D atlas'], ['coronal', 'Coronal']] as Array<[View, string]>).map(([key, label]) =>
           <button key={key} role="tab" aria-selected={current === key} className={current === key ? 'on' : ''} onClick={() => setView(key)}>{label}</button>)}
       </div>}
@@ -457,7 +452,6 @@ export function AtlasStage({ atlas, atlasError, rows, selected, onSelect, classN
         : current === '3d' ? <AtlasScene atlas={atlas} rows={rows} selected={selected} onSelect={onSelect ?? (() => undefined)} showRegions={showRegions} />
           : current === 'top' ? <TopView atlas={atlas} rows={rows} selected={selected} onSelect={onSelect} />
             : <CoronalView atlas={atlas} rows={rows} selected={selected} autoAlign={autoAlign} />}
-    {current === '3d' && <div className="rec-stage-legend"><span><i className="sel" />{`Selected probe (${alignmentLabel(selected)})`}</span><span><i className="same" />Same mouse</span><span><i className="other" />Other mice</span></div>}
   </div>
 }
 
