@@ -427,8 +427,14 @@ class EphysService:
                   "font": {"color": "#263548"}, "title": {"text": ""}, "height": None}
         figure = raw_qc_heatmap(times, values, "", "Time (s)", "µV RMS")
         figure.update_traces(colorbar={"title": {"text": ""}, "thickness": 10, "ticksuffix": " µV", "len": 1, "x": 1.02, "xanchor": "left"})
+        # Both figures share one depth axis along the probe (µm from the tip): channel n sits at n × 10 µm
+        # (two channels per 20 µm row), so a unit's depth lines up with the RMS of its channels.
+        top_um = float(values.shape[0] * 10)
+        channels = np.arange(values.shape[0])
+        figure.update_traces(y=channels * 10.0, customdata=np.repeat(channels[:, None], values.shape[1], axis=1),
+                             hovertemplate="Channel %{customdata} · %{y:.0f} µm<br>%{x:.0f} s · %{z:.1f} µV<extra></extra>")
         figure.update_layout(**layout)
-        figure.update_yaxes(title_text="Channel")
+        figure.update_yaxes(title_text="Depth (µm)", range=[-10, top_um], showgrid=False)
         units_figure, units_error = None, None
         try:
             spikes = self.probe_spikes(mouse, date, probe)
@@ -438,19 +444,32 @@ class EphysService:
         except (FileNotFoundError, OSError, KeyError, ValueError) as error:
             rates, units_error = None, str(error)
         if rates is not None:
-            labels = [f"#{unit} · {region} · {depth:.0f} µm" if np.isfinite(depth) else f"#{unit} · {region}"
-                      for unit, region, depth in zip(rates["unit_ids"], rates["regions"], rates["depths"])]
+            # One row per 20 µm of probe over its whole length; a unit paints ±20 µm around its depth, and where
+            # units overlap the most active one shows. Rows with no good unit stay empty (light grey).
+            step = 20.0
+            depths_grid = np.arange(0.0, top_um, step) + step / 2
+            smooth = np.maximum(rates["smooth"], 0.0)
+            grid = np.full((len(depths_grid), smooth.shape[1]), np.nan)
+            names = np.full(len(depths_grid), "", dtype=object)
+            for row_index, (unit, region, depth) in enumerate(zip(rates["unit_ids"], rates["regions"], rates["depths"])):
+                if not np.isfinite(depth):
+                    continue
+                rows = np.flatnonzero(np.abs(depths_grid - depth) <= step)
+                grid[rows] = np.fmax(grid[rows], smooth[row_index])
+                for r in rows:
+                    names[r] = f"{names[r]}, #{unit}" if names[r] else f"#{unit} · {region}"
+            labels = [f"{name} · {d:.0f} µm" if name else f"{d:.0f} µm" for name, d in zip(names, depths_grid)]
+            shown = grid[np.isfinite(grid)]
+            top_hz = float(np.percentile(shown, 99.5)) if shown.size else 10.0
             units_figure = go.Figure(go.Heatmap(
-                x=rates["times"], y=np.arange(len(labels)), z=np.log10(np.maximum(rates["smooth"], 0.1)),
-                customdata=np.repeat(np.array(labels)[:, None], len(rates["times"]), axis=1),
-                text=np.round(rates["smooth"], 1), zmin=-1, zmax=float(np.log10(max(np.percentile(rates["smooth"], 99.5), 1.0))),
+                x=rates["times"], y=depths_grid, z=np.log10(np.maximum(grid, 0.1)),
+                customdata=np.repeat(np.array(labels, dtype=object)[:, None], len(rates["times"]), axis=1),
+                text=np.round(grid, 1), zmin=-1, zmax=float(np.log10(max(top_hz, 1.0))),
                 colorbar={"title": {"text": ""}, "thickness": 10, "len": 1, "x": 1.02, "xanchor": "left", "tickvals": [-1, 0, 1, 2], "ticktext": ["0.1 Hz", "1 Hz", "10 Hz", "100 Hz"]},
-                colorscale="Viridis", ygap=0, xgap=0,
+                colorscale="Viridis", hoverongaps=False,
                 hovertemplate="%{customdata}<br>%{x:.0f} s · %{text} Hz<extra></extra>"))
-            ticks = np.linspace(0, len(labels) - 1, min(8, len(labels))).round().astype(int)
-            units_figure.update_layout(**layout)
-            units_figure.update_yaxes(tickvals=ticks, ticktext=[f"{rates['depths'][i]:.0f}" if np.isfinite(rates["depths"][i]) else "" for i in ticks],
-                                      title_text="Depth (µm)", showgrid=False)
+            units_figure.update_layout(**{**layout, "plot_bgcolor": "#e9edf2"})
+            units_figure.update_yaxes(title_text="Depth (µm)", range=[-10, top_um], showgrid=False)
             units_figure.update_xaxes(title_text="Time (s)", range=[0, float(times[-1]) if len(times) else None])
         return {"figure": figure_json(figure), "units_figure": figure_json(units_figure) if units_figure is not None else None,
                 "units_error": units_error}

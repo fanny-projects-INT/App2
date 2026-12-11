@@ -253,7 +253,7 @@ def population_figures(result: dict, outcomes: tuple[str, ...] = OUTCOMES) -> di
     return {"regions_figure": grid, "units_figure": heat}
 
 
-UNIT_RATE_BIN_S = 10.0
+UNIT_RATE_BIN_S = 5.0
 
 
 def unit_rates_over_time(data: ProbeSpikes, stop_s: float | None = None, bin_s: float = UNIT_RATE_BIN_S) -> dict | None:
@@ -281,7 +281,7 @@ def unit_rates_over_time(data: ProbeSpikes, stop_s: float | None = None, bin_s: 
         relative = np.log2(np.where(mean > 0, rates / mean, np.nan))
     relative = np.clip(np.nan_to_num(relative, nan=np.nan, neginf=-3.0), -3.0, 3.0)
     from scipy.ndimage import gaussian_filter1d
-    smooth = gaussian_filter1d(rates, sigma=max(1.0, 30.0 / bin_s), axis=1, mode="nearest")
+    smooth = gaussian_filter1d(rates, sigma=max(1.0, 15.0 / bin_s), axis=1, mode="nearest")
     low, top = np.percentile(smooth, 2, axis=1, keepdims=True), np.percentile(smooth, 98, axis=1, keepdims=True)
     span = np.where(top - low > 0, top - low, 1.0)
     normalized = np.clip((smooth - low) / span, 0.0, 1.0)

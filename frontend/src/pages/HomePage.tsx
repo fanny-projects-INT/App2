@@ -308,13 +308,11 @@ export function HomePage({
           <span className="home-summary-icon"><AppIcon name="calendar" /></span>
           <div><span>Total sessions</span><strong>{totalSessions}</strong></div>
         </div>
-        <div className="home-summary-item home-summary-history">
-          <span className="home-summary-icon"><AppIcon name="clock" /></span>
-          <div>
-            <span>Session history</span>
-            <div className="home-summary-chips">{categoryTotals.map((category) => <span key={category.name}><i style={{ background: category.color }} /><b>{category.count}</b>{category.name}</span>)}</div>
-          </div>
-        </div>
+        {([['Task', 'Task sessions', 'behavior'], ['NP recording', 'NP recordings', 'ephys'], ['Arena', 'Arena tests', 'arena']] as const).map(([lane, label, icon]) =>
+          <div className="home-summary-item" key={lane}>
+            <span className="home-summary-icon"><AppIcon name={icon} /></span>
+            <div><span>{label}</span><strong>{categoryTotals.find((category) => category.name === lane)?.count ?? 0}</strong></div>
+          </div>)}
       </div>
 
       <ActivityTimeline events={timeline} source={timelineSource} title="Timeline" />

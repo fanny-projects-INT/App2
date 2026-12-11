@@ -164,3 +164,8 @@
 /* No cards for the summary band and the timeline (2026-12-11). */
 .home-page .home-summary, .home-page .home-timeline { padding-left: 0; padding-right: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
 .home-page .home-summary-item:first-child { padding-left: 0; }
+/* Timeline grid on white, still without a card around it. */
+.home-page .activity-scroll { background: #fff; border: 0; border-radius: 6px; }
+.home-page .activity-grid, .home-page .activity-corner, .home-page .activity-label, .home-page .activity-day { background-color: #fff; }
+/* Summary: Mice, total sessions, then Task / NP recordings / Arena counts, side by side. */
+.home-page .home-summary { grid-template-columns: repeat(5, auto); justify-content: start; }

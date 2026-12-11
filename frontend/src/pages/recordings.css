@@ -944,3 +944,4 @@ main:has(.rec-detail) { padding-bottom: 16px; }
 .neural-units table.neural-table tbody tr:hover { background: #f3f7fb; }
 .neural-units table.neural-table tbody tr.on { background: #e8f0f6; }
 .neural-units table.neural-table th:first-child, .neural-units table.neural-table td:first-child { padding-left: 12px; }
+.neural-units table.neural-table { padding: 0; }
