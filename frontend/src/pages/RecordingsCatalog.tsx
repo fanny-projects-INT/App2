@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
 import Plot from 'react-plotly.js'
+import Plotly from 'plotly.js/dist/plotly'
 import type { Data, Layout } from 'plotly.js'
 import { api } from '../api'
 import { ErrorState, LoadingState } from '../components/AsyncState'
@@ -93,11 +94,34 @@ function surfaceTrack(row: RecordingRow) {
   }
 }
 
-function AtlasScene({ atlas, rows, selected, onSelect, showRegions, distance = 1 }: {
+/** One colour per mouse for the Home brain (calm, distinct hues). */
+export const MOUSE_COLORS = ['#3d6fb6', '#d1603d', '#2f9e7a', '#8a5cc2', '#d99a2b', '#c2457a', '#4aa3c7', '#6f8f2f', '#b5553c', '#5d6ad1']
+
+export function AtlasScene({ atlas, rows, selected, onSelect, showRegions, distance = 1, spin = false }: {
   atlas: RecordingsAtlas; rows: RecordingRow[]; selected: RecordingRow | null; onSelect: (id: string) => void; showRegions: Record<Target, boolean>
   /** Camera distance factor (1 = the table's side viewer). */
   distance?: number
+  /** Home: the brain turns slowly, each mouse's insertions in its own colour; a drag pauses the turn for a few seconds. */
+  spin?: boolean
 }) {
+  const [graph, setGraph] = useState<HTMLElement | null>(null)
+  useEffect(() => {
+    if (!spin || !graph) return
+    let frame = 0, last = 0, angle = Math.atan2(-1.0, 0.7), pausedUntil = 0
+    const radius = Math.hypot(0.7, 1.0) * distance, height = 0.62 * distance
+    const pause = () => { pausedUntil = performance.now() + 4000 }
+    graph.addEventListener('pointerdown', pause)
+    graph.addEventListener('wheel', pause, { passive: true })
+    const tick = (now: number) => {
+      frame = requestAnimationFrame(tick)
+      if (now < pausedUntil || now - last < 40) return
+      angle += (last ? now - last : 40) / 1000 * 0.22
+      last = now
+      Plotly.relayout(graph, { 'scene.camera.eye': { x: radius * Math.cos(angle), y: radius * Math.sin(angle), z: height } })
+    }
+    frame = requestAnimationFrame(tick)
+    return () => { cancelAnimationFrame(frame); graph.removeEventListener('pointerdown', pause); graph.removeEventListener('wheel', pause) }
+  }, [spin, graph, distance])
   const box = useRef<HTMLDivElement | null>(null)
   const [size, setSize] = useState({ width: 0, height: 0 })
   useEffect(() => {
@@ -148,6 +172,11 @@ function AtlasScene({ atlas, rows, selected, onSelect, showRegions, distance = 1
       marker: { size: 3, color: '#b7791f', line: { width: 0 } }, textfont: { color: '#b7791f', size: 11, family: 'Inter, system-ui, sans-serif' },
     } as Data)
     const others = rows.filter((row) => row.id !== selected?.id)
+    if (spin) {
+      const mice = [...new Set(rows.map((row) => row.mouse))].sort()
+      mice.forEach((mouse, index) => traces.push(line(rows.filter((row) => row.mouse === mouse), MOUSE_COLORS[index % MOUSE_COLORS.length], 4)))
+      return traces
+    }
     traces.push(line(others.filter((row) => row.mouse !== selected?.mouse), 'rgba(10,14,20,0.62)', 1.4))
     traces.push(line(others.filter((row) => row.mouse === selected?.mouse), 'rgba(10,14,20,0.9)', 1.6, true))
     const track = selected ? surfaceTrack(selected) : null
@@ -167,7 +196,7 @@ function AtlasScene({ atlas, rows, selected, onSelect, showRegions, distance = 1
       } as Data)
     }
     return traces
-  }, [atlas, rows, selected, showRegions])
+  }, [atlas, rows, selected, showRegions, spin])
 
   // Fixed axis ranges (brain bounds) so the camera can be aimed at the selected probe in normalized scene units.
   const bounds = useMemo(() => {
@@ -201,6 +230,7 @@ function AtlasScene({ atlas, rows, selected, onSelect, showRegions, distance = 1
   return <div className="rec-scene" ref={box}>
     {size.width > 0 && <Plot data={data} layout={layout} config={{ displayModeBar: false, displaylogo: false, scrollZoom: true, responsive: false }}
       style={{ width: size.width, height: size.height }}
+      onInitialized={(_, element) => setGraph(element as HTMLElement)}
       onClick={(event) => { const id = event.points?.[0]?.customdata; if (typeof id === 'string') onSelect(id) }} />}
   </div>
 }

@@ -162,6 +162,7 @@ export default function App() {
                     timeline={data.timeline}
                     timelineSource={data.timeline_source}
                     mice={data.items}
+                    onOpenRecordings={() => navigate('electrophysiology')}
                   />
                 : page === 'behavior' && mouseDataTab === 'All mice'
                   ? <Suspense fallback={<LoadingState label="Loading mice…" />}><AllMicePage mice={pageMice} timeline={data.timeline} profiles={profiles} profilesStatus={profilesStatus} selected={selectedMouse} onSelect={setSelectedMouse} onOpen={(mouse) => { setSelectedMouse(mouse); setMouseDataTab('VFT sessions') }} /></Suspense>

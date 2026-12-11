@@ -1,7 +1,9 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useLayoutEffect, useRef, useState } from 'react'
 import { AppIcon } from '../components/AppIcon'
 import type { HomeTotals, MouseSummary, TimelineEvent } from '../types'
 import '../home-restyle.css'
+
+const HomeBrain = lazy(() => import('./HomeBrain').then((module) => ({ default: module.HomeBrain })))
 
 export const lanes = [
   { name: '1st training', color: '#e8c766', textColor: '#263548' },
@@ -268,11 +270,12 @@ export const mouseFilters = [
 export type MouseFilter = typeof mouseFilters[number]['label']
 type MouseSort = 'default' | 'recent' | 'name' | 'sessions'
 
-export function HomePage({ totals, timeline, timelineSource, mice }: {
+export function HomePage({ totals, timeline, timelineSource, mice, onOpenRecordings }: {
   totals: HomeTotals
   timeline: TimelineEvent[]
   timelineSource: string
   mice: MouseSummary[]
+  onOpenRecordings: () => void
 }) {
   const categoryTotals = lanes.map((lane) => ({
     ...lane,
@@ -296,6 +299,8 @@ export function HomePage({ totals, timeline, timelineSource, mice }: {
             <div><span>{label}</span><strong>{categoryTotals.find((category) => category.name === lane)?.count ?? 0}</strong></div>
           </div>)}
       </div>
+
+      <Suspense fallback={<div className="home-brain loading" />}><HomeBrain onOpenRecordings={onOpenRecordings} /></Suspense>
 
       <ActivityTimeline events={timeline} source={timelineSource} title="Timeline" />
 

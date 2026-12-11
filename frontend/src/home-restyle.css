@@ -174,3 +174,14 @@
 /* Summary counters centred across the page. */
 .home-page .home-summary { justify-content: center; }
 .home-page .home-summary-item:first-child { padding-left: 28px; }
+
+/* Home: counters, the turning brain in the middle, the timeline at the bottom; one screen. */
+.home-page { display: flex; flex-direction: column; height: calc(100dvh - 40px); min-height: 640px; }
+.home-page .home-summary { flex: none; }
+.home-page .home-timeline { flex: none; margin-bottom: 0; }
+.home-brain { position: relative; flex: 1 1 auto; min-height: 260px; margin-bottom: 14px; }
+.home-brain .rec-scene { position: absolute; inset: 0; }
+.home-brain-legend { position: absolute; left: 0; bottom: 4px; display: flex; flex-wrap: wrap; gap: 6px 14px; max-width: 70%; font-size: 12px; color: var(--hr-ink-2, #4b5a6b); pointer-events: none; }
+.home-brain-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.home-brain-legend span:first-child { font-weight: 600; color: var(--hr-ink, #16202b); }
+.home-brain-legend i { width: 9px; height: 9px; border-radius: 50%; }
