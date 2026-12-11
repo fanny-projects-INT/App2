@@ -191,9 +191,9 @@ function UnitDetail({ row, unit }: { row: RecordingRow; unit: NeuralUnit }) {
   const body = (figure: (value: UnitResponse) => unknown, empty: string) => error ? <ErrorState error={error} />
     : shown ? <Fill figure={figure(shown)} empty={empty} /> : <LoadingState label="Loading unit…" />
   return <div className="neural-unit-grid">
-    <Panel>{body((value) => raw?.waveform_figure ?? value.waveform_figure, 'No waveform saved for this unit.')}</Panel>
-    <Panel>{body((value) => value.acg_figure, 'Not enough spikes.')}</Panel>
-    <Panel>{body((value) => value.raster_figure, 'No bout.')}</Panel>
-    <Panel>{body((value) => value.psth_figure, 'No bout.')}</Panel>
+    <Panel title="Waveform">{body((value) => raw?.waveform_figure ?? value.waveform_figure, 'No waveform saved for this unit.')}</Panel>
+    <Panel title="Autocorrelogram">{body((value) => value.acg_figure, 'Not enough spikes.')}</Panel>
+    <Panel title="Raster">{body((value) => value.raster_figure, 'No bout.')}</Panel>
+    <Panel title="Firing rate">{body((value) => value.psth_figure, 'No bout.')}</Panel>
   </div>
 }

@@ -58,7 +58,7 @@ export default function App() {
   const [mouseDataTab, setMouseDataTab] = useState<MouseDataTab>('Mouse overview')
   const [recordingId, setRecordingId] = useState('')
   const [openRecordingId, setOpenRecordingId] = useState<string | null>(null)
-  const [recordingTab, setRecordingTab] = useState<RecordingTab>('Summary')
+  const [recordingTab, setRecordingTab] = useState<RecordingTab>('Alignment')
   const [arenaTab, setArenaTab] = useState<ArenaTab>('Overview')
   useEffect(() => {
     const controller = new AbortController()

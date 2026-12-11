@@ -5,11 +5,10 @@ import { ErrorState, LoadingState } from '../components/AsyncState'
 import { MouseSelector } from '../components/MouseSelector'
 import type { MouseSummary, RecordingRow, RecordingsAtlas } from '../types'
 import { AutoAlignmentCard } from './AutoAlignmentCard'
-import { ProbeSheet } from './ProbeSheet'
 import { ActivityView, UnitsView } from './NeuralTabs'
 import { SessionFocus } from './MouseDataPage'
 import type { BehaviorSessionOption } from '../types'
-import { AtlasStage, RecordingSummary, ShankStrip, fmtDate } from './RecordingsCatalog'
+import { ShankStrip, fmtDate } from './RecordingsCatalog'
 import type { RecordingTab } from './recordingTabs'
 
 type HistologyMode = 'split' | 'merge' | '0' | '1'
@@ -187,7 +186,6 @@ export function RecordingPage({ row, rows, atlas, atlasError, tab, onRowChange, 
     </div>, slot)}
 
     <div className="rec-detail-body">
-      {tab === 'Summary' && <ProbeSheet row={row} atlas={atlas} atlasError={atlasError} />}
 
       {tab === 'Alignment' && <div className="rec-align-page">
         {row.auto_alignment.available ? <AutoAlignmentCard row={row} className="onepage" onRowChange={onRowChange} />

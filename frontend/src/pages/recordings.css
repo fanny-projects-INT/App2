@@ -926,3 +926,8 @@ main:has(.rec-detail) { padding-bottom: 16px; }
 .sheet-track span { font-size: 11px; color: var(--rs-ink-3); }
 .sheet-track b { font-size: 14px; font-weight: 500; color: var(--rs-ink); font-variant-numeric: tabular-nums; }
 @media (max-width: 1150px) { .probe-sheet { grid-template-columns: 1fr; height: auto; } .rec-detail-body:has(> .probe-sheet) { overflow-y: auto; } .probe-sheet .rec-stage.full { height: 480px; } }
+
+/* Units: the white table carries its own border; the list scrolls beside it, so the scroll bar sits outside. */
+.neural-units .neural-table { background: transparent; border: 0; border-radius: 0; padding-right: 10px; }
+.neural-units .neural-table table { background: #fff; border: 1px solid var(--rs-line); border-radius: 8px; border-collapse: separate; border-spacing: 0; overflow: hidden; }
+.neural-units .neural-table th { background: var(--rs-subtle); }
