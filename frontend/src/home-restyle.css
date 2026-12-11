@@ -169,3 +169,5 @@
 .home-page .activity-grid, .home-page .activity-corner, .home-page .activity-label, .home-page .activity-day { background-color: #fff; }
 /* Summary: Mice, total sessions, then Task / NP recordings / Arena counts, side by side. */
 .home-page .home-summary { grid-template-columns: repeat(5, auto); justify-content: start; }
+/* Lane names a little away from the white area's left edge. */
+.home-page .activity-label { padding-left: 14px; }

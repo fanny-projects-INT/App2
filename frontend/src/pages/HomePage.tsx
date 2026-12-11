@@ -195,7 +195,7 @@ export function ActivityTimeline({ events, source, title = 'Global activity', fr
   // Days and weeks: the visible window holds exactly the last month (days) or the last 10 months (weeks);
   // earlier columns stay reachable by scrolling left.
   const shown = view === 'months' ? 0 : buildBuckets(view, usual).length
-  const columnWidth = view === 'months' ? 44 : Math.max(view === 'days' ? 22 : 14, (visibleWidth - 112) / Math.max(1, shown))
+  const columnWidth = view === 'months' ? 44 : Math.max(view === 'days' ? 22 : 14, (visibleWidth - 124) / Math.max(1, shown))
   // Stay pinned to the latest column while the layout settles (fonts, data, window size),
   // until the user scrolls back in time themselves.
   const pinned = useRef(true)
@@ -231,7 +231,7 @@ export function ActivityTimeline({ events, source, title = 'Global activity', fr
         </div>}
       </div>
       <div className="activity-scroll" ref={scroller} onScroll={onTimelineScroll}>
-        <div className={`activity-grid view-${view}`} style={{ gridTemplateColumns: `112px repeat(${buckets.length}, minmax(${columnWidth}px, 1fr))`, minWidth: 112 + buckets.length * columnWidth }}>
+        <div className={`activity-grid view-${view}`} style={{ gridTemplateColumns: `124px repeat(${buckets.length}, minmax(${columnWidth}px, 1fr))`, minWidth: 124 + buckets.length * columnWidth }}>
           <div className="activity-corner" />
           {buckets.map((bucket) => (
             <div key={`head-${bucket.key}`} title={bucket.title} className={`activity-day ${bucket.shade ? 'week-even' : 'week-odd'} ${bucket.boundary ? 'week-start' : ''} ${bucket.current ? 'today' : ''}`}>
