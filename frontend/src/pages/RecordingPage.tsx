@@ -9,7 +9,7 @@ import { AutoAlignmentCard } from './AutoAlignmentCard'
 import { ActivityView, UnitsView } from './NeuralTabs'
 import { SessionFocus } from './MouseDataPage'
 import type { BehaviorSessionOption } from '../types'
-import { AtlasViews, RecordingSummary, ShankStrip, fmtDate } from './RecordingsCatalog'
+import { AtlasStage, RecordingSummary, ShankStrip, fmtDate } from './RecordingsCatalog'
 import type { RecordingTab } from './recordingTabs'
 
 type HistologyMode = 'split' | 'merge' | '0' | '1'
@@ -223,7 +223,7 @@ export function RecordingPage({ row, rows, atlas, atlasError, tab, onRowChange, 
 
     <div className="rec-detail-body">
       {tab === 'Summary' && <div className="rec-summary-page">
-        <AtlasViews atlas={atlas} atlasError={atlasError} rows={rows} selected={row} onSelect={onPick} />
+        <AtlasStage atlas={atlas} atlasError={atlasError} rows={rows} selected={row} onSelect={onPick} className="full" plain />
         <div className="rec-onepage-col">
           <section className="rec-card rec-summary-strip">
             <div className="rec-card-head"><h3>Along the probe</h3><span>tip at the bottom</span></div>

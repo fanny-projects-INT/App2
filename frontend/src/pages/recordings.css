@@ -830,6 +830,10 @@ main:has(.rec-detail) { padding-bottom: 16px; }
 /* Alignment: the figure sits on the page, without its white card. */
 .rec-align-page .rec-card.rec-autoalign { background: transparent; border: 0; box-shadow: none; border-radius: 0; padding: 4px 0 0; }
 
-/* Summary: the table's three atlas views, without frame or background. */
-.rec-summary-page > .rec-viewer-frame.plain { min-height: 0; height: 100%; border: 0; border-radius: 0; background: transparent; }
-@media (max-width: 1150px) { .rec-summary-page > .rec-viewer-frame.plain { height: 760px; } }
+/* Summary: one large atlas view with a 3D / coronal / top switch, on the page (no frame, no legend). */
+.rec-stage.plain { border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.rec-stage.plain .rec-stage-bar { justify-content: flex-start; }
+.rec-stage.plain .rec-segmented { background: #e8eef4; backdrop-filter: none; }
+.rec-stage.plain .rec-segmented button { color: #5b6b7c; }
+.rec-stage.plain .rec-segmented button:hover:not(:disabled) { color: #16202b; }
+.rec-stage.plain .rec-segmented button.on { background: #fff; color: #16202b; box-shadow: 0 1px 2px rgb(15 24 38 / 12%); }

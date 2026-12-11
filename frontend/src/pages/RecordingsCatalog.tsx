@@ -469,24 +469,26 @@ export function Fact({ label, value, hint, level }: { label: string; value: stri
 }
 
 /** Dark atlas stage: 3D scene or coronal section. */
-export function AtlasStage({ atlas, atlasError, rows, selected, onSelect, className = '', autoAlign = false, fixedView }: {
+export function AtlasStage({ atlas, atlasError, rows, selected, onSelect, className = '', autoAlign = false, fixedView, plain = false }: {
   atlas: RecordingsAtlas | null; atlasError: string; rows: RecordingRow[]; selected: RecordingRow | null; onSelect?: (id: string) => void; className?: string
   /** Show only this view, without the 3D / coronal switch. */
   fixedView?: View
   /** 3D only, every probe drawn at its auto-alignment position (side viewer of the table). */
   autoAlign?: boolean
+  /** 3D / coronal / top switch, without region toggles or caption (recording Summary tab). */
+  plain?: boolean
 }) {
   const [chosenView, setView] = useState<View>('3d')
   const view = fixedView ?? (autoAlign ? '3d' : chosenView)
   const [showRegions, setShowRegions] = useState<Record<Target, boolean>>({ ALM: true, CP: true, ORB: true })
   const current = view
-  return <div className={`rec-stage ${className}`}>
+  return <div className={`rec-stage ${className} ${plain ? 'plain' : ''}`}>
     <div className="rec-stage-bar">
       {autoAlign || fixedView ? null : <div className="rec-segmented" role="tablist">
-        {([['3d', '3D atlas'], ['coronal', 'Coronal']] as Array<[View, string]>).map(([key, label]) =>
+        {((plain ? [['3d', '3D'], ['coronal', 'Coronal'], ['top', 'Top']] : [['3d', '3D atlas'], ['coronal', 'Coronal']]) as Array<[View, string]>).map(([key, label]) =>
           <button key={key} role="tab" aria-selected={current === key} className={current === key ? 'on' : ''} onClick={() => setView(key)}>{label}</button>)}
       </div>}
-      {current === '3d' && atlas && !autoAlign && <div className="rec-region-toggles">{TARGETS.map((target) => atlas.regions[target] && <button key={target} type="button" className={showRegions[target] ? 'on' : ''} onClick={() => setShowRegions((value) => ({ ...value, [target]: !value[target] }))}>
+      {current === '3d' && atlas && !autoAlign && !plain && <div className="rec-region-toggles">{TARGETS.map((target) => atlas.regions[target] && <button key={target} type="button" className={showRegions[target] ? 'on' : ''} onClick={() => setShowRegions((value) => ({ ...value, [target]: !value[target] }))}>
         <i style={{ background: atlas.regions[target].color }} />{target}
       </button>)}</div>}
     </div>
@@ -494,7 +496,7 @@ export function AtlasStage({ atlas, atlasError, rows, selected, onSelect, classN
       : !atlas ? <div className="rec-stage-empty"><span className="spinner" aria-hidden="true" />Loading Allen atlas…</div>
         : current === '3d' ? <AtlasScene atlas={atlas} rows={rows} selected={selected} onSelect={onSelect ?? (() => undefined)} showRegions={showRegions} />
           : current === 'top' ? <TopView atlas={atlas} rows={rows} selected={selected} onSelect={onSelect} />
-            : <CoronalView atlas={atlas} rows={rows} selected={selected} autoAlign={autoAlign} />}
+            : <CoronalView atlas={atlas} rows={rows} selected={selected} autoAlign={autoAlign || plain} />}
   </div>
 }
 
@@ -574,19 +576,6 @@ export function RecordingSummary({ row, only }: { row: RecordingRow; only?: Summ
 }
 
 /* ---------------------------------------------------------------- slim side viewer */
-
-/** The three atlas views of the table's side panel, without frame or legend (recording Summary tab). */
-export function AtlasViews({ atlas, atlasError, rows, selected, onSelect }: {
-  atlas: RecordingsAtlas | null; atlasError: string; rows: RecordingRow[]; selected: RecordingRow | null; onSelect?: (id: string) => void
-}) {
-  return <div className="rec-viewer-frame plain">
-    <AtlasStage atlas={atlas} atlasError={atlasError} rows={rows} selected={selected} onSelect={onSelect} className="half" autoAlign fixedView="3d" />
-    <div className="rec-viewer-pair">
-      <AtlasStage atlas={atlas} atlasError={atlasError} rows={rows} selected={selected} className="half" autoAlign fixedView="coronal" />
-      <AtlasStage atlas={atlas} atlasError={atlasError} rows={rows} selected={selected} onSelect={onSelect} className="half" autoAlign fixedView="top" />
-    </div>
-  </div>
-}
 
 function Viewer({ atlas, atlasError, rows, selected, onSelect }: {
   atlas: RecordingsAtlas | null; atlasError: string; rows: RecordingRow[]; selected: RecordingRow | null; onSelect: (id: string) => void
