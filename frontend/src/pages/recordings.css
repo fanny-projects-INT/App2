@@ -986,3 +986,9 @@ main:has(.rec-detail) { padding-bottom: 16px; }
 .mice-sheet-counts div.zero b { color: #c3cbd4; font-weight: 500; }
 .mice-sheet-timeline .home-timeline { margin: 0; padding: 0; border: 0; background: transparent; }
 .mice-sheet-timeline .activity-scroll { background: #fff; border-radius: 6px; }
+
+/* All mice: use the whole width; the table keeps to its column. */
+.rec-page.mice-page { max-width: none; width: 100%; margin: 0; }
+.mice-layout { grid-template-columns: minmax(0, 1fr) clamp(380px, 34vw, 640px); }
+.mice-layout .mice-card { min-width: 0; }
+.mice-table { width: 100%; }
