@@ -820,3 +820,5 @@ main:has(.rec-detail) { padding-bottom: 16px; }
 /* The lower pair takes the height its fitted images need; the 3D view takes the rest. */
 .rec-viewer-frame > .rec-viewer-pair { flex: none; aspect-ratio: 2 / 1.85; }
 .rec-viewer-frame > .rec-stage.half { flex: 1 1 0; min-height: 220px; }
+/* Info band is the head of the viewers' frame. */
+.rec-viewer-frame > .rec-insertion.band { flex: none; margin: 0; border: 0; border-bottom: 1px solid var(--rs-line); border-radius: 0; background: var(--rs-surface, #fff); }

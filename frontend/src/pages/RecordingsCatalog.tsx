@@ -221,7 +221,7 @@ function AtlasScene({ atlas, rows, selected, onSelect, showRegions }: {
   }, [atlas])
 
   // Same brain-centred view for every probe: the axis ranges are the brain bounds, so (0, 0, 0) is the brain centre.
-  const camera = useMemo(() => ({ center: { x: 0, y: 0, z: 0 }, eye: { x: 1.12, y: -1.02, z: 0.98 }, up: { x: 0, y: 0, z: 1 } }), [])
+  const camera = useMemo(() => ({ center: { x: 0, y: 0, z: 0 }, eye: { x: 0.74, y: -1.06, z: 0.83 }, up: { x: 0, y: 0, z: 1 } }), [])
 
   const layout = useMemo(() => ({
     width: size.width, height: size.height, autosize: false,
@@ -578,18 +578,18 @@ function Viewer({ atlas, atlasError, rows, selected, onSelect }: {
   if (!selected) return <aside className="rec-viewer"><div className="rec-empty">Select a recording to see where the probe was inserted.</div></aside>
   const g = selected.geometry
   return <aside className="rec-viewer twin">
-    <div className="rec-insertion band" title="Histology track (flat skull): depth from the brain surface, angles, and entry point relative to bregma">
-      {([
-        ['Depth', g ? String(Math.round(g.depth_mm * 1000)) : null, 'µm'],
-        ['θ', g ? g.theta_deg.toFixed(1) : null, '°'],
-        ['φ', g ? g.phi_deg.toFixed(0) : null, '°'],
-        ['AP', g ? signed(g.entry.ap) : null, 'mm'],
-        ['ML', g ? signed(g.entry.ml) : null, 'mm'],
-        ['DV', g ? signed(g.entry.dv) : null, 'mm'],
-      ] as Array<[string, string | null, string]>).map(([name, value, unit]) =>
-        <div key={name}><span>{name}</span><b>{value ?? dash}{value && <small>{unit}</small>}</b></div>)}
-    </div>
     <div className="rec-viewer-frame">
+      <div className="rec-insertion band" title="Histology track (flat skull): depth from the brain surface, angles, and entry point relative to bregma">
+        {([
+          ['Depth', g ? String(Math.round(g.depth_mm * 1000)) : null, 'µm'],
+          ['θ', g ? g.theta_deg.toFixed(1) : null, '°'],
+          ['φ', g ? g.phi_deg.toFixed(0) : null, '°'],
+          ['AP', g ? signed(g.entry.ap) : null, 'mm'],
+          ['ML', g ? signed(g.entry.ml) : null, 'mm'],
+          ['DV', g ? signed(g.entry.dv) : null, 'mm'],
+        ] as Array<[string, string | null, string]>).map(([name, value, unit]) =>
+          <div key={name}><span>{name}</span><b>{value ?? dash}{value && <small>{unit}</small>}</b></div>)}
+      </div>
       <AtlasStage atlas={atlas} atlasError={atlasError} rows={rows} selected={selected} onSelect={onSelect} className="half" autoAlign fixedView="3d" />
       <div className="rec-viewer-pair">
         <AtlasStage atlas={atlas} atlasError={atlasError} rows={rows} selected={selected} className="half" autoAlign fixedView="coronal" />
