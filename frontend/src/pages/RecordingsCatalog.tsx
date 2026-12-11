@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
 import Plot from 'react-plotly.js'
 import type { Data, Layout } from 'plotly.js'
 import { api } from '../api'
@@ -158,7 +158,7 @@ function AtlasScene({ atlas, rows, selected, onSelect, showRegions }: {
       lighting: { ambient: 0.7, diffuse: 0.6, specular: 0.15, roughness: 0.8, fresnel: 0.2 },
       lightposition: { x: 9000, y: -12000, z: 6000 },
     } as Data)
-    if (atlas.brain) traces.push(mesh(atlas.brain, '#9fb3c8', 0.075, false))
+    if (atlas.brain) traces.push(mesh(atlas.brain, '#8a9bb0', 0.09, false))
     for (const target of TARGETS) {
       const region = atlas.regions[target]
       if (region && showRegions[target]) traces.push(mesh(region, region.color, 0.16, true))
@@ -184,11 +184,11 @@ function AtlasScene({ atlas, rows, selected, onSelect, showRegions }: {
     traces.push({
       type: 'scatter3d', mode: 'markers+text', x: landmarks.map(([, p]) => p.ml), y: landmarks.map(([, p]) => p.ap), z: landmarks.map(([, p]) => p.dv),
       text: landmarks.map(([name]) => name), textposition: 'top center', hovertemplate: '%{text}<extra></extra>', showlegend: false,
-      marker: { size: 3, color: '#f5c542', line: { width: 0 } }, textfont: { color: '#f5c542', size: 11, family: 'Inter, system-ui, sans-serif' },
+      marker: { size: 3, color: '#b7791f', line: { width: 0 } }, textfont: { color: '#b7791f', size: 11, family: 'Inter, system-ui, sans-serif' },
     } as Data)
     const others = rows.filter((row) => row.id !== selected.id)
-    traces.push(line(others.filter((row) => row.mouse !== selected.mouse), 'rgba(140,158,180,0.06)', 1))
-    traces.push(line(others.filter((row) => row.mouse === selected.mouse), 'rgba(170,188,210,0.11)', 1, true))
+    traces.push(line(others.filter((row) => row.mouse !== selected.mouse), 'rgba(90,108,130,0.10)', 1))
+    traces.push(line(others.filter((row) => row.mouse === selected.mouse), 'rgba(70,88,110,0.22)', 1, true))
     const track = surfaceTrack(selected)
     if (track) {
       // One trace for the selected probe: the channel track (auto-alignment position when shown) from the tip up to the brain surface, in white.
@@ -196,17 +196,17 @@ function AtlasScene({ atlas, rows, selected, onSelect, showRegions }: {
       const named = track.regions.length === path.length - 1
       traces.push({
         type: 'scatter3d', mode: 'lines', x: path.map((q) => q[2]), y: path.map((q) => q[0]), z: path.map((q) => q[1]),
-        text: named ? [...track.regions, 'surface'] : undefined, line: { color: '#ffffff', width: 10 },
+        text: named ? [...track.regions, 'surface'] : undefined, line: { color: '#1b2a3a', width: 10 },
         hovertemplate: named ? `<b>%{text}</b> · ${selected.probe}<extra></extra>` : `${selected.probe}<extra></extra>`, showlegend: false,
       } as Data)
       const top = track.surface
       traces.push({
         type: 'scatter3d', mode: 'markers', x: [top[2]], y: [top[0]], z: [top[1]], hoverinfo: 'skip', showlegend: false,
-        marker: { size: 3.6, color: '#ffffff', symbol: 'x', line: { width: 0 } },
+        marker: { size: 3.6, color: '#1b2a3a', symbol: 'x', line: { width: 0 } },
       } as Data)
       traces.push({
         type: 'scatter3d', mode: 'text', x: [top[2]], y: [top[0]], z: [top[1]], text: [selected.probe], textposition: 'top center',
-        textfont: { color: '#ffffff', size: 13, family: 'Inter, system-ui, sans-serif' }, hoverinfo: 'skip', showlegend: false,
+        textfont: { color: '#1b2a3a', size: 13, family: 'Inter, system-ui, sans-serif' }, hoverinfo: 'skip', showlegend: false,
       } as Data)
     }
     return traces
@@ -229,11 +229,11 @@ function AtlasScene({ atlas, rows, selected, onSelect, showRegions }: {
 
   const layout = useMemo(() => ({
     width: size.width, height: size.height, autosize: false,
-    margin: { l: 0, r: 0, t: 0, b: 0 }, paper_bgcolor: '#0f1826', plot_bgcolor: '#0f1826', showlegend: false,
+    margin: { l: 0, r: 0, t: 0, b: 0 }, paper_bgcolor: '#f4f7fa', plot_bgcolor: '#f4f7fa', showlegend: false,
     // Keyed to the selection: each new probe returns to the same brain-centred view; user rotation is kept while it stays selected.
     uirevision: selected.id, hoverlabel: { bgcolor: '#ffffff', bordercolor: '#d3d8de', font: { family: 'Inter, system-ui, sans-serif', color: '#16202b', size: 12 } },
     scene: {
-      aspectmode: 'data', bgcolor: '#0f1826', dragmode: 'turntable',
+      aspectmode: 'data', bgcolor: '#f4f7fa', dragmode: 'turntable',
       xaxis: { visible: false, showbackground: false, range: bounds.x, autorange: false },
       yaxis: { visible: false, showbackground: false, range: bounds.y, autorange: false },
       zaxis: { visible: false, showbackground: false, range: [bounds.z[1], bounds.z[0]], autorange: false },
@@ -266,7 +266,7 @@ function useZoomPan() {
       const box = element.getBoundingClientRect()
       const cx = event.clientX - box.left, cy = event.clientY - box.top
       setView((current) => {
-        const scale = Math.min(12, Math.max(1, current.scale * Math.exp(-event.deltaY * 0.0015)))
+        const scale = Math.min(8, Math.max(1, current.scale * Math.exp(-event.deltaY * 0.0015)))
         if (scale === 1) return { scale: 1, x: 0, y: 0 }
         const k = scale / current.scale
         return { scale, x: cx - (cx - current.x) * k, y: cy - (cy - current.y) * k }
@@ -275,18 +275,25 @@ function useZoomPan() {
     element.addEventListener('wheel', onWheel, { passive: false })
     return () => element.removeEventListener('wheel', onWheel)
   }, [])
+  const moved = useRef(false)
   const handlers = {
     ref,
     onPointerDown: (event: ReactPointerEvent<HTMLDivElement>) => {
+      moved.current = false
       if (view.scale === 1 || event.button !== 0) return
       drag.current = { x: event.clientX, y: event.clientY, vx: view.x, vy: view.y }
-      event.currentTarget.setPointerCapture(event.pointerId)
     },
     onPointerMove: (event: ReactPointerEvent<HTMLDivElement>) => {
       const start = drag.current
-      if (start) setView((current) => ({ ...current, x: start.vx + event.clientX - start.x, y: start.vy + event.clientY - start.y }))
+      if (!start) return
+      const dx = event.clientX - start.x, dy = event.clientY - start.y
+      if (!moved.current && Math.hypot(dx, dy) < 4) return
+      if (!moved.current) { moved.current = true; event.currentTarget.setPointerCapture(event.pointerId) }
+      setView((current) => ({ ...current, x: start.vx + dx, y: start.vy + dy }))
     },
     onPointerUp: () => { drag.current = null },
+    // A drag must not also click the probe it ends on.
+    onClickCapture: (event: ReactMouseEvent) => { if (moved.current) { event.stopPropagation(); moved.current = false } },
     onDoubleClick: () => setView({ scale: 1, x: 0, y: 0 }),
   }
   const style = { transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})`, transformOrigin: '0 0' }
@@ -316,12 +323,12 @@ function CoronalView({ atlas, rows, selected, autoAlign = false }: { atlas: Reco
   const names = track?.regions ?? selected.shank_regions
   return <div className={`rec-coronal ${autoAlign ? 'compact' : ''}`}>
     <ZoomBox key={selected.id} className="rec-coronal-stage" label={<span className="rec-coronal-ap">AP {signed(apMm)} mm</span>}>
-      <img src={`/api/recordings/atlas/coronal/${index}.png?v=flat1`} alt={`Flat-skull coronal section at AP ${signed(apMm)} mm`} />
+      <img src={`/api/recordings/atlas/coronal/${index}.png?v=flat2`} alt={`Flat-skull coronal section at AP ${signed(apMm)} mm`} />
       <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="xMidYMid meet">
         {nearby.map((row) => <line key={row.id} x1={row.geometry!.entry_ccf[2] / resolution} y1={row.geometry!.entry_ccf[1] / resolution} x2={row.geometry!.tip_ccf[2] / resolution} y2={row.geometry!.tip_ccf[1] / resolution} className="rec-coronal-other"><title>{`${row.mouse} · ${row.date} · ${row.probe}`}</title></line>)}
         {shank.slice(1).map((point, order) => {
           const previous = shank[order]
-          return <line key={order} x1={previous[2] / resolution} y1={previous[1] / resolution} x2={point[2] / resolution} y2={point[1] / resolution} stroke="#ffffff" className="rec-coronal-shank"><title>{names[order + 1]}</title></line>
+          return <line key={order} x1={previous[2] / resolution} y1={previous[1] / resolution} x2={point[2] / resolution} y2={point[1] / resolution} stroke="#1b2a3a" className="rec-coronal-shank"><title>{names[order + 1]}</title></line>
         })}
         {track && <path d={`M${track.surface[2] / resolution - 3.5},${track.surface[1] / resolution - 3.5}l7,7m0,-7l-7,7`} className="rec-coronal-entry" />}
       </svg>
@@ -343,7 +350,7 @@ function TopView({ atlas, rows, selected, onSelect }: { atlas: RecordingsAtlas; 
     .filter((item): item is [string, RecordingsAtlas['bregma']] => !!item[1])
   return <div className="rec-coronal compact rec-top">
     <ZoomBox className="rec-coronal-stage rec-top-stage">
-      <img src="/api/recordings/atlas/dorsal.png?v=flat1" alt="Flat-skull dorsal view of the brain" />
+      <img src="/api/recordings/atlas/dorsal.png?v=flat2" alt="Flat-skull dorsal view of the brain" />
       <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="xMidYMid meet">
         {entries.map((row) => {
           const p = at(row.geometry!.entry_ccf)
@@ -673,10 +680,10 @@ export function RecordingsCatalog({ selectedId, onSelect, openId, onOpenChange, 
               {header('depth', 'Depth µm', true, 'Brain surface to the deepest site (histology track)')}
               {header('theta', 'θ °', true, 'Probe angle from vertical, flat skull (bregma and lambda level)')}
               {header('offset', 'Δ align', true, 'Median move of the channels along the track, alignment in use (manual, shifted or auto) vs the initial manual alignment. + = towards the surface')}
-              {header('alignment', 'Alignment', false, 'Alignment used downstream: manual (histology) or auto, as chosen in the Alignment tab', 'rec-align-col')}
-              {header('confidence', 'Confidence', true, 'Auto-alignment confidence: mean p(good) of the channels after alignment', 'rec-center-col')}
-              {header('histology', 'Histology', false, 'xyz_picks.json and channel_locations.json present in alf/', 'rec-histo-col')}
-              {header('bouts', 'Correct bouts', true, 'Correct bouts (licked and deactivated the site) of the VFT session(s) of the recording day', 'rec-bouts-col')}
+              {header('alignment', 'Align.', false, 'Alignment used downstream: manual (histology) or auto, as chosen in the Alignment tab', 'rec-align-col')}
+              {header('confidence', 'Conf.', true, 'Auto-alignment confidence: mean p(good) of the channels after alignment', 'rec-center-col')}
+              {header('histology', 'Histo.', false, 'Histology: xyz_picks.json and channel_locations.json present in alf/', 'rec-histo-col')}
+              {header('bouts', 'Bouts', true, 'Correct bouts (licked and deactivated the site) of the VFT session(s) of the recording day', 'rec-bouts-col')}
               <th className="rec-open-col" aria-label="Open" />
             </tr></thead>
             <tbody>

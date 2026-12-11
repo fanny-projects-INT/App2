@@ -643,3 +643,108 @@ main:has(.rec-detail) { padding-bottom: 16px; }
 .rec-zoom-layer { position: absolute; inset: 0; will-change: transform; }
 .rec-zoom-reset { position: absolute; right: 6px; bottom: 6px; z-index: 2; height: 22px; padding: 0 8px; border: 1px solid rgb(255 255 255 / 22%); border-radius: 6px; background: rgb(15 24 38 / 80%); color: #d6e0ea; font: inherit; font-size: 11px; cursor: pointer; }
 .rec-zoom .rec-coronal-ap { z-index: 2; }
+
+/* ---- Light viewers, one blue for the table header, the filter bar and the info band ---- */
+.rec-stage { background: #f4f7fa; border: 1px solid var(--rs-line); }
+.rec-stage-tag { background: rgb(255 255 255 / 85%); color: #34506b; border: 1px solid #d3e0ec; backdrop-filter: none; }
+.rec-segmented { background: rgb(255 255 255 / 85%); border: 1px solid #d3e0ec; backdrop-filter: none; }
+.rec-segmented button { color: #5b6f84; }
+.rec-segmented button:hover:not(:disabled) { color: #16202b; }
+.rec-segmented button.on { background: #eaf1f8; color: #16202b; }
+.rec-region-toggles button { border-color: #d3e0ec; background: rgb(255 255 255 / 85%); color: #7f90a3; }
+.rec-region-toggles button.on { color: #16202b; border-color: #b9cbdc; }
+.rec-stage-empty, .rec-stage-legend, .rec-coronal .rec-caption { color: #5b6f84; }
+.rec-stage-legend i.sel { border-color: #1b2a3a; }
+.rec-stage-legend i.same { border-color: rgb(70 88 110 / 45%); }
+.rec-stage-legend i.other { border-color: rgb(90 108 130 / 25%); }
+.rec-coronal-ap { color: #34506b; }
+.rec-coronal-other, .rec-coronal.compact .rec-coronal-other { stroke: rgb(60 78 100 / 30%); }
+.rec-coronal.compact .rec-coronal-shank { filter: drop-shadow(0 0 1.4px #ffffff); }
+.rec-coronal-entry { stroke: #1b2a3a; }
+.rec-coronal-controls button { border-color: #d3e0ec; color: #34506b; background: #fff; }
+.rec-top-entry { fill: rgb(40 58 80 / 28%); }
+.rec-top-entry.same { fill: rgb(40 58 80 / 60%); }
+.rec-top-selected { fill: #1b2a3a; stroke: #ffffff; stroke-width: 1.6; }
+.rec-top-landmark path { stroke: #9a6a12; }
+.rec-top-landmark text { fill: #9a6a12; }
+.rec-zoom-reset { border-color: #d3e0ec; background: rgb(255 255 255 / 92%); color: #34506b; }
+.rec-zoom-layer img { image-rendering: auto; }
+
+.rec-table th, .rec-table th.target-col { background: #eaf1f8; }
+.rec-toolbar { background: #eaf1f8; border-bottom-color: #d3e0ec; }
+.rec-toolbar .rec-search input { background-color: #fff; }
+.rec-insertion.band { background: #eaf1f8; border-color: #d3e0ec; }
+.rec-insertion.band > div + div { border-left-color: #d3e0ec; }
+.rec-insertion.band span { color: #34506b; }
+
+/* Compact table that fits its card (no hidden columns behind a horizontal scroll). */
+.rec-layout { grid-template-columns: minmax(0, 1fr) clamp(380px, 29vw, 520px); }
+.rec-table th, .rec-table td { padding-left: 5px; padding-right: 5px; }
+.rec-table th:first-child, .rec-table td:first-child { padding-left: 12px; }
+.rec-table td.rec-open-col, .rec-table th:last-child { padding-right: 14px; }
+.rec-table col.w-recording { width: 92px; }
+.rec-table col.w-good { width: 80px; }
+.rec-table col.w-target { width: 36px; }
+.rec-table col.w-drift { width: 50px; }
+.rec-table col.w-sorted { width: 62px; }
+.rec-table col.w-depth { width: 44px; }
+.rec-table col.w-theta { width: 36px; }
+.rec-table col.w-offset { width: 60px; }
+.rec-table col.w-align { width: 56px; }
+.rec-table col.w-confidence { width: 54px; }
+.rec-table col.w-histo { width: 46px; }
+.rec-table col.w-bouts { width: 48px; }
+.rec-table col.w-open { width: 46px; }
+.rec-table { min-width: 750px; }
+.rec-table col.w-recording { width: 90px; }
+.rec-table col.w-good { width: 78px; }
+.rec-table col.w-target { width: 40px; }
+.rec-table td.target-col, .rec-table th.target-col { padding-left: 3px; padding-right: 3px; text-align: center; }
+/* Final widths: a slightly narrower side viewer leaves the table room for every column. */
+.rec-layout { grid-template-columns: minmax(0, 1fr) clamp(340px, 25vw, 500px); }
+.rec-table col.w-recording { width: 92px; }
+.rec-table col.w-good { width: 80px; }
+.rec-table col.w-target { width: 40px; }
+.rec-table col.w-drift { width: 52px; }
+.rec-table col.w-sorted { width: 66px; }
+.rec-table col.w-depth { width: 46px; }
+.rec-table col.w-theta { width: 38px; }
+.rec-table col.w-offset { width: 66px; }
+.rec-table col.w-align { width: 60px; }
+.rec-table col.w-confidence { width: 60px; }
+.rec-table col.w-histo { width: 50px; }
+.rec-table col.w-bouts { width: 50px; }
+.rec-table col.w-open { width: 44px; }
+.rec-table { min-width: 0; }
+/* The custom scroll thumb gets its own lane, so it never covers the open button. */
+.rec-scroll-area .rec-table-scroll { margin-right: 10px; }
+.rec-table col.w-recording { width: 90px; }
+.rec-table col.w-drift { width: 48px; }
+.rec-table col.w-sorted { width: 64px; }
+.rec-table col.w-theta { width: 36px; }
+.rec-table col.w-histo { width: 46px; }
+.rec-table col.w-bouts { width: 48px; }
+.rec-table col.w-open { width: 36px; }
+.rec-table td.rec-open-col, .rec-table th:last-child { padding-right: 6px; }
+.rec-heat span { min-width: 30px; padding: 3px 4px; text-align: center; }
+.rec-table col.w-good { width: 76px; }
+.rec-table col.w-open { width: 40px; }
+.rec-table th { white-space: normal; overflow-wrap: anywhere; }
+.rec-table th { overflow-wrap: normal; word-break: keep-all; padding-left: 3px; padding-right: 3px; }
+.rec-table th:first-child { padding-left: 12px; }
+.rec-table td { font-size: 12.5px; }
+.rec-table col.w-offset { width: 68px; }
+.rec-table col.w-align { width: 62px; }
+.rec-table col.w-depth { width: 42px; }
+.rec-table col.w-bouts { width: 44px; }
+/* The open button stays visible at the right edge, whatever the window width. */
+.rec-table th:last-child, .rec-table td.rec-open-col { position: sticky; right: 0; z-index: 1; background: var(--rs-surface, #fff); box-shadow: -1px 0 0 #eef1f4; }
+.rec-table th:last-child { z-index: 3; background: #eaf1f8; box-shadow: -1px 0 0 #d3e0ec; }
+.rec-table tbody tr:hover td.rec-open-col { background: inherit; }
+.rec-table tbody tr.selected td.rec-open-col { background: #e8f0f6; }
+.rec-table col.w-drift { width: 54px; }
+.rec-table th.target-col { white-space: nowrap; }
+/* Info band: smaller numbers so six cells fit in a narrow viewer. */
+.rec-insertion.band b { font-size: 13.5px; }
+.rec-insertion.band b small { font-size: 10px; }
+.rec-insertion.band > div { padding: 7px 2px; }

@@ -320,26 +320,55 @@ def _alm_mesh(annotation_path: str, structures_path: str) -> dict | None:
     }
 
 
-def _label_rgba(labels: np.ndarray, structures_path: str) -> np.ndarray:
-    """Muted Allen colors on a dark canvas, light region edges, outlined brain, transparent outside."""
+ATLAS_IMAGE_SCALE = 3
+
+
+def _smooth_upsample(labels: np.ndarray, scale: int = ATLAS_IMAGE_SCALE, sigma: float = 0.7) -> np.ndarray:
+    """Labels at ``scale`` times the atlas resolution with smooth region borders: each region's mask is
+    blurred, upsampled linearly, and every fine pixel takes the region with the highest value."""
+    from scipy.ndimage import find_objects, gaussian_filter, zoom
+    unique, inverse = np.unique(labels, return_inverse=True)
+    index = inverse.reshape(labels.shape) + 1
+    shape = (labels.shape[0] * scale, labels.shape[1] * scale)
+    best = np.full(shape, -1.0, dtype=np.float32)
+    out = np.zeros(shape, dtype=labels.dtype)
+    pad = 3
+    for k, box in enumerate(find_objects(index), start=1):
+        if box is None:
+            continue
+        y0, y1 = max(0, box[0].start - pad), min(labels.shape[0], box[0].stop + pad)
+        x0, x1 = max(0, box[1].start - pad), min(labels.shape[1], box[1].stop + pad)
+        mask = gaussian_filter((index[y0:y1, x0:x1] == k).astype(np.float32), sigma)
+        fine = zoom(mask, scale, order=1, grid_mode=True, mode="nearest")
+        target = best[y0 * scale:y1 * scale, x0 * scale:x1 * scale]
+        better = fine > target
+        target[better] = fine[better]
+        out[y0 * scale:y1 * scale, x0 * scale:x1 * scale][better] = unique[k - 1]
+    return out
+
+
+def _label_rgba(labels: np.ndarray, structures_path: str, scale: int = ATLAS_IMAGE_SCALE) -> np.ndarray:
+    """Light Allen colors with thin grey region borders and a darker brain outline, transparent outside;
+    drawn at ``scale`` times the atlas resolution so it stays sharp when zoomed."""
     colors = {}
     if Path(structures_path).is_file():
         with open(structures_path, encoding="utf-8") as handle:
             colors = {int(item["id"]): item.get("rgb_triplet", [200, 200, 200]) for item in json.load(handle)}
+    if scale > 1:
+        labels = _smooth_upsample(labels, scale)
     unique, inverse = np.unique(labels, return_inverse=True)
     palette = np.array([colors.get(int(value), [190, 196, 204]) for value in unique], dtype=float)
     rgb = palette[inverse.reshape(labels.shape)]
-    background = np.array([22.0, 32.0, 46.0])
-    rgb = rgb * 0.58 + background * 0.42
+    rgb = rgb * 0.72 + 255.0 * 0.28
     inside = labels > 0
     edges = inside & ((labels != np.roll(labels, 1, axis=0)) | (labels != np.roll(labels, 1, axis=1)))
-    rgb[edges] = rgb[edges] * 0.55 + np.array([255.0, 255.0, 255.0]) * 0.18
+    rgb[edges] = rgb[edges] * 0.62 + np.array([70.0, 82.0, 96.0]) * 0.38
     outline = inside != np.roll(inside, 1, axis=0)
     outline |= inside != np.roll(inside, 1, axis=1)
     rgba = np.zeros((*labels.shape, 4), dtype=np.uint8)
     rgba[..., :3] = np.clip(rgb, 0, 255).astype(np.uint8)
     rgba[..., 3] = np.where(inside, 255, 0)
-    rgba[outline, :3] = [148, 166, 186]
+    rgba[outline, :3] = [96, 110, 126]
     rgba[outline, 3] = 255
     return rgba
 
