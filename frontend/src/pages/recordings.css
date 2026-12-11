@@ -853,3 +853,8 @@ main:has(.rec-detail) { padding-bottom: 16px; }
 .rec-insertion.band b { font-weight: 400; }
 .rec-insertion.band b small { font-weight: 400; }
 .rec-split-track { background: transparent; }
+
+/* A slightly narrower table, slightly larger viewers (Conf. and Sorted freed some width). */
+.rec-layout { grid-template-columns: minmax(0, 1fr) clamp(380px, 29vw, 560px); }
+@media (min-width: 1700px) { .rec-layout { grid-template-columns: minmax(0, 1fr) clamp(560px, 34vw, 820px); } }
+@media (max-width: 1150px) { .rec-layout { grid-template-columns: minmax(0, 1fr); } }

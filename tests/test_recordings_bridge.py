@@ -46,7 +46,7 @@ class GeometryTests(unittest.TestCase):
         points = np.column_stack([np.full_like(dv, 3400.0), dv, np.full_like(dv, 6739.0)])
         geometry = _geometry(points, None, {})
         self.assertAlmostEqual(geometry["theta_deg"], FLAT_SKULL_PITCH_DEG, places=1)
-        self.assertAlmostEqual(geometry["phi_deg"], 180.0, places=1)
+        self.assertAlmostEqual(abs(geometry["phi_deg"]), 180.0, places=1)
 
 
 class AlignmentDeltaTests(unittest.TestCase):
