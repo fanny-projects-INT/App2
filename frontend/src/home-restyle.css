@@ -171,3 +171,6 @@
 .home-page .home-summary { grid-template-columns: repeat(5, auto); justify-content: start; }
 /* Lane names a little away from the white area's left edge. */
 .home-page .activity-label { padding-left: 14px; }
+/* Summary counters centred across the page. */
+.home-page .home-summary { justify-content: center; }
+.home-page .home-summary-item:first-child { padding-left: 28px; }
