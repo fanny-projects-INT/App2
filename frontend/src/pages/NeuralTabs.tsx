@@ -8,7 +8,7 @@ import { createPortal } from 'react-dom'
 import { api } from '../api'
 import { ErrorState, LoadingState } from '../components/AsyncState'
 import { PlotlyFigure, type PlotlyFigureJson } from '../components/PlotlyFigure'
-import type { NeuralUnit, PopulationResponse, RecordingRow, UnitResponse, UnitWaveformResponse } from '../types'
+import type { NeuralUnit, RecordingRow, UnitResponse, UnitWaveformResponse } from '../types'
 
 const EVENT = 'arrival'
 
@@ -27,9 +27,9 @@ function useFetch<T>(key: string, load: (signal: AbortSignal) => Promise<T>) {
 }
 
 /** A card whose plot fills the card (the page is a fixed grid, nothing scrolls). */
-function Panel({ title, note, children, className = '' }: { title: string; note?: ReactNode; children: ReactNode; className?: string }) {
+function Panel({ title, note, children, className = '' }: { title?: string; note?: ReactNode; children: ReactNode; className?: string }) {
   return <section className={`rec-card neural-panel ${className}`}>
-    <div className="rec-card-head"><h3>{title}</h3>{note && <span>{note}</span>}</div>
+    {(title || note) && <div className="rec-card-head">{title ? <h3>{title}</h3> : <span />}{note && <span>{note}</span>}</div>}
     <div className="neural-panel-body">{children}</div>
   </section>
 }
@@ -38,31 +38,17 @@ function Fill({ figure, empty }: { figure: unknown; empty: string }) {
   return figure ? <PlotlyFigure figure={figure as PlotlyFigureJson} fill /> : <div className="empty-state">{empty}</div>
 }
 
-const OUTCOME_COLORS: Record<string, string> = { Correct: '#3E9B6E', Error: '#E39B3B', Missed: '#D2504C' }
-
-function TrialCounts({ trials }: { trials: Record<string, number> }) {
-  return <span className="neural-trials">{Object.entries(trials).map(([name, count]) =>
-    <span key={name}><i style={{ background: OUTCOME_COLORS[name] }} />{name} {count}</span>)}</span>
-}
-
 export function ActivityView({ row }: { row: RecordingRow }) {
-  const population = useFetch<PopulationResponse>(row.id, (signal) => api.ephysPopulation(row.mouse, row.date, row.probe, EVENT, signal))
   const rms = useFetch<{ figure: unknown; units_figure: unknown; units_error: string | null }>(row.id, (signal) => api.ephysRms(row.mouse, row.date, row.probe, signal))
-  const shown = population.dataKey === row.id ? population.data : null
-  const body = (content: (data: PopulationResponse) => ReactNode) => population.error ? <ErrorState error={population.error} />
-    : shown ? content(shown) : <LoadingState label="Loading spikes and bouts…" />
   return <div className="neural-grid">
-    <Panel title="Response to the arrival on site" note={shown ? `${shown.trials.Correct ?? 0} bouts` : undefined}>
-      {body((data) => <Fill figure={data.regions_figure} empty="No region has at least 3 good units." />)}
-    </Panel>
-    <Panel title="RMS over time">
+    <Panel>
       {rms.error ? <div className="empty-state">{rms.error}</div> : rms.dataKey === row.id && rms.data ? <Fill figure={rms.data.figure} empty="No saved RMS." /> : <LoadingState label="Loading RMS…" />}
     </Panel>
-    <RawView row={row} />
-    <Panel title="Good units over time">
+    <Panel>
       {rms.error ? <div className="empty-state">{rms.error}</div> : rms.dataKey === row.id && rms.data
         ? <Fill figure={rms.data.units_figure} empty={rms.data.units_error ?? 'No good units.'} /> : <LoadingState label="Loading units…" />}
     </Panel>
+    <RawView row={row} />
   </div>
 }
 
@@ -74,7 +60,7 @@ function RawView({ row }: { row: RecordingRow }) {
   useEffect(() => { setStart(Math.floor(duration / 2)); setLarge(false) }, [row.id, duration])
   const go = (value: number) => setStart(Math.max(0, Math.min(duration, value)))
   const note = `${start} – ${start + 1} s`
-  return <Panel title="Raw data" note={<>{note}<button type="button" className="neural-expand" onClick={() => setLarge(true)} title="Open full screen" aria-label="Open the raw data full screen">⤢</button></>}>
+  return <Panel className="wide" note={<><button type="button" className="neural-expand" onClick={() => setLarge(true)} title="Open full screen" aria-label="Open the raw data full screen">⤢</button></>}>
     <RawPicture row={row} start={start} duration={duration} onGo={go} columns={1000} />
     {large && createPortal(<RawOverlay title={`${row.mouse} · ${row.date} · ${row.probe} · ${note}`} onClose={() => setLarge(false)}>
       <RawPicture row={row} start={start} duration={duration} onGo={go} columns={2400} />
@@ -204,11 +190,10 @@ function UnitDetail({ row, unit }: { row: RecordingRow; unit: NeuralUnit }) {
   const raw = rawFetch.dataKey === key ? rawFetch.data : null
   const body = (figure: (value: UnitResponse) => unknown, empty: string) => error ? <ErrorState error={error} />
     : shown ? <Fill figure={figure(shown)} empty={empty} /> : <LoadingState label="Loading unit…" />
-  const title = `Unit ${unit.unit_id} · ${unit.brain_region ?? '—'} · ${unit.depth_um == null ? '—' : `${Math.round(unit.depth_um)} µm`}${unit.firing_rate != null ? ` · ${unit.firing_rate.toFixed(1)} Hz` : ''}`
   return <div className="neural-unit-grid">
-    <Panel title="Waveform" note={raw ? `${title} · mean and ${raw.raw_spikes} single spikes` : shown ? `${title} · loading single spikes…` : title}>{body((value) => raw?.waveform_figure ?? value.waveform_figure, 'No waveform saved for this unit.')}</Panel>
-    <Panel title="Autocorrelogram" note="±50 ms · red: ±1.5 ms">{body((value) => value.acg_figure, 'Not enough spikes.')}</Panel>
-    <Panel title="Raster · arrival on site" note={shown ? `Valid bouts · ${shown.valid_trials} · −5 to +5 s` : undefined}>{body((value) => value.raster_figure, 'No bout.')}</Panel>
-    <Panel title="Firing rate · arrival on site" note={shown ? `Valid bouts · ${shown.valid_trials} · mean ± SEM` : undefined}>{body((value) => value.psth_figure, 'No bout.')}</Panel>
+    <Panel>{body((value) => raw?.waveform_figure ?? value.waveform_figure, 'No waveform saved for this unit.')}</Panel>
+    <Panel>{body((value) => value.acg_figure, 'Not enough spikes.')}</Panel>
+    <Panel>{body((value) => value.raster_figure, 'No bout.')}</Panel>
+    <Panel>{body((value) => value.psth_figure, 'No bout.')}</Panel>
   </div>
 }

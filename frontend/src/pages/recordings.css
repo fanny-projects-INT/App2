@@ -865,3 +865,22 @@ main:has(.rec-detail) { padding-bottom: 16px; }
 .histology-toolbar { padding: 0; border: 0; border-radius: 0; background: transparent; gap: 14px; }
 .neural-units > .rec-card, .neural-unit-grid > .neural-panel { background: transparent; border: 0; box-shadow: none; border-radius: 0; padding: 0; }
 .neural-units .neural-table { border: 0; border-top: 1px solid var(--rs-line); border-radius: 0; }
+
+/* Activity: RMS and good units side by side on top, raw data across the bottom. Units: more air, white table. */
+.neural-grid > .neural-panel.wide { grid-column: 1 / -1; }
+.neural-unit-grid { gap: 30px 34px; }
+.neural-units { gap: 28px; }
+.neural-units .neural-list { background: transparent; }
+.neural-units .neural-table { background: #fff; border: 1px solid var(--rs-line); border-radius: 8px; }
+/* Alignment: a little air between the controls and the column titles. */
+.rec-autoalign .rec-aa-box { margin-top: 14px; }
+/* Session replay inside Recordings: no cards, and room under the play bar. */
+.rec-session-replay { box-sizing: border-box; padding-bottom: 12px; }
+.rec-session-replay .info-card, .rec-session-replay .session-reconstruction-block, .rec-session-replay .session-ephys-block,
+.rec-session-replay .ephys-activity-probe, .rec-session-replay .plot-panel, .rec-session-replay .session-analysis-group {
+  background: transparent; border: 0; box-shadow: none; border-radius: 0;
+}
+.rec-session-replay .session-focus { height: 100%; }
+@media (max-width: 1280px) { .rec-session-replay .session-focus { height: 100%; } }
+.rec-session-replay .ephys-replay-native, .rec-session-replay .ephys-replay-columns { background: transparent; }
+.rec-session-replay .session-ephys-block .main-svg { background: transparent !important; }

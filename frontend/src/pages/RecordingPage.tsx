@@ -2,9 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { api } from '../api'
 import { ErrorState, LoadingState } from '../components/AsyncState'
-import { PlotlyFigure, type PlotlyFigureJson } from '../components/PlotlyFigure'
 import { MouseSelector } from '../components/MouseSelector'
-import type { EphysAnalysis, MouseSummary, RecordingRow, RecordingsAtlas } from '../types'
+import type { MouseSummary, RecordingRow, RecordingsAtlas } from '../types'
 import { AutoAlignmentCard } from './AutoAlignmentCard'
 import { ActivityView, UnitsView } from './NeuralTabs'
 import { SessionFocus } from './MouseDataPage'
@@ -112,30 +111,6 @@ function HistologyView({ mouse }: { mouse: string }) {
   </section>
 }
 
-function plot(figure: unknown, empty: string) {
-  return figure ? <PlotlyFigure figure={figure as PlotlyFigureJson} /> : <div className="empty-state">{empty}</div>
-}
-
-/** Behavior replay, activity and QC all come from the same per-probe analysis request. */
-function useAnalysis(row: RecordingRow, needed: boolean, profileMetric: string) {
-  const key = `${row.id}|${profileMetric}`
-  const [result, setResult] = useState<{ key: string; data: EphysAnalysis | null; error: string }>({ key: '', data: null, error: '' })
-  const [loading, setLoading] = useState(false)
-  useEffect(() => {
-    if (!needed || result.key === key) return
-    const controller = new AbortController()
-    setLoading(true)
-    api.ephysAnalysis(row.mouse, row.date, row.probe, true, controller.signal, profileMetric)
-      .then((data) => setResult({ key, data, error: '' }))
-      .catch((reason: Error) => { if (reason.name !== 'AbortError') setResult({ key, data: null, error: reason.message }) })
-      .finally(() => { if (!controller.signal.aborted) setLoading(false) })
-    return () => controller.abort()
-  }, [key, needed, profileMetric, result.key, row])
-  // While another profile metric loads, keep showing the same recording's previous analysis.
-  const sameRecording = result.key.startsWith(`${row.id}|`)
-  return { data: sameRecording ? result.data : null, error: result.key === key ? result.error : '', loading: loading || (needed && !sameRecording) }
-}
-
 /** The Mouse data session viewer, on the behavior session of this recording's day (the one with ephys). */
 function RecordingSessionReplay({ row }: { row: RecordingRow }) {
   const [state, setState] = useState<{ mouse: string; options: BehaviorSessionOption[] | null; error: string }>({ mouse: '', options: null, error: '' })
@@ -174,11 +149,6 @@ export function RecordingPage({ row, rows, atlas, atlasError, tab, onRowChange, 
   tab: RecordingTab; onTab?: (tab: RecordingTab) => void; onRowChange?: (row: RecordingRow) => void; onBack: () => void; onStep: (delta: number) => void; onPick: (id: string) => void
   position: { index: number; total: number }
 }) {
-  const [profileMetric, setProfileMetric] = useState('')
-  useEffect(() => setProfileMetric(''), [row.id])
-  const analysis = useAnalysis(row, tab === 'Quality control', profileMetric)
-  const data = analysis.data
-
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null
@@ -238,28 +208,9 @@ export function RecordingPage({ row, rows, atlas, atlasError, tab, onRowChange, 
           </section>}
       </div>}
 
-      {tab === 'Quality control' && <>
-        {analysis.loading && !data && <LoadingState label="Loading electrophysiology analysis…" />}
-        {analysis.error && <ErrorState error={analysis.error} />}
-      </>}
-
       {tab === 'Session replay' && <RecordingSessionReplay row={row} />}
       {tab === 'Activity' && <ActivityView row={row} />}
       {tab === 'Units' && <UnitsView row={row} />}
-
-      {data && tab === 'Quality control' && <div className="ephys-page">
-        <div className="ephys-two-columns">
-          <section><h3>Bombcell classification</h3>{plot(data.quality_figure, 'QC metrics are unavailable for this probe.')}</section>
-          <section><h3>QC criterion selectivity</h3>{plot(data.selectivity_figure, 'QC metrics are unavailable for this probe.')}</section>
-        </div>
-        <h3 className="subplot-heading">RMS over time</h3>
-        {data.raw_qc_figure ? <PlotlyFigure figure={data.raw_qc_figure as PlotlyFigureJson} /> : <div className="empty-state">{data.raw_qc_error ?? 'Saved RMS is not available for this probe.'}</div>}
-        <div className="profile-heading">
-          <h3 className="subplot-heading">Probe profile</h3>
-          <select value={data.profile_metric} onChange={(event) => setProfileMetric(event.target.value)}>{data.profile_metrics.map((metric) => <option value={metric} key={metric}>{metric.replaceAll('_', ' ')}</option>)}</select>
-        </div>
-        {plot(data.profile_figure, 'Channel depths are not available for this probe.')}
-      </div>}
 
       {tab === 'Histology' && <HistologyView mouse={row.mouse} />}
     </div>

@@ -96,7 +96,6 @@ export function AutoAlignmentCard({ row, className = '', onRowChange }: { row: R
   return <section className={`rec-card rec-autoalign ${className}`}>
     <div className="rec-card-head rec-aa-head-row">
       <h3>Alignment</h3>
-      {data && <div className="rec-aa-stat inline"><span>Proposed shift</span><strong>{data.offset_um === null ? '—' : fmtShift(data.offset_um)}</strong></div>}
       <AlignmentChoice row={row} shift={shift} onShift={setShift} onSaved={onSaved} />
     </div>
     <div className="rec-aa-box" ref={box}>
@@ -322,7 +321,7 @@ function AlignmentPlot({ data, row, inUse, width, height }: {
       <text x={AXIS - 5} y={y(value) + 3.5} className="rec-aa-tick end">{value / 1000} mm</text>
     </g>)}
     {single('histology', ['Histology', 'Histo'], 'as traced')}
-    {single('auto', ['Auto-alignment', 'Auto-align', 'Auto'], 'proposed')}
+    {single('auto', ['Auto-alignment', 'Auto-align', 'Auto'], data.offset_um === null ? 'proposed' : `shift ${fmtShift(data.offset_um)}`)}
     {single('pgood', ['p(good)'], 'auto')}
     {xgb && pair('xgb', 'xgb-all', ['XGBoost', 'XGB'], 'prediction · all classes')}
     {tf && pair('tf', 'tf-all', ['ProbeTransformer', 'Transformer', 'PT'], 'prediction · all classes')}
