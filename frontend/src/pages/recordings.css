@@ -841,3 +841,6 @@ main:has(.rec-detail) { padding-bottom: 16px; }
 /* Activity: four equal plots on the page, without their cards. */
 .neural-grid > .neural-panel { background: transparent; border: 0; border-radius: 0; box-shadow: none; padding: 0; }
 .neural-grid { gap: 14px 22px; }
+
+/* Sync residual column (replaces Conf. and Sorted). */
+.rec-table col.w-sync { width: 60px; }

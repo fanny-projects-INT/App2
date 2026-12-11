@@ -715,19 +715,18 @@ export function RecordingsCatalog({ selectedId, onSelect, openId, onOpenChange, 
             <colgroup>
               <col className="w-recording" /><col className="w-good" />
               {TARGETS.map((target) => <col key={target} className="w-target" />)}
-              <col className="w-drift" /><col className="w-sorted" /><col className="w-depth" /><col className="w-theta" /><col className="w-offset" /><col className="w-align" /><col className="w-confidence" /><col className="w-histo" /><col className="w-bouts" /><col className="w-open" />
+              <col className="w-drift" /><col className="w-depth" /><col className="w-theta" /><col className="w-offset" /><col className="w-align" /><col className="w-sync" /><col className="w-histo" /><col className="w-bouts" /><col className="w-open" />
             </colgroup>
             <thead><tr>
               {header('recording', 'Recording', false)}
               {header('good', 'Good units', false, 'Good units / all sorted units; bar: good · MUA · noise')}
               {TARGETS.map((target) => header(target, target, true, `Good units in ${TARGET_LABEL[target]}`, 'target-col'))}
               {header('drift', 'Drift', true, 'Motion drift, median P1–P99 range across depth windows')}
-              {header('sorted', 'Sorted', true, 'Day the spike sorting in use was written. Red: sorted between 17 Sep and the fix, with the analyzer on the unfiltered signal (unit channels, depths, waveforms, Bombcell labels and RMS wrong). Green: reprocessed with the corrected pipeline.')}
               {header('depth', 'Depth (µm)', true, 'Brain surface to the deepest site (histology track)')}
               {header('theta', 'θ °', true, 'Probe angle from vertical, flat skull (bregma and lambda level)')}
               {header('offset', 'Δ align', true, 'Median move of the channels along the track, alignment in use (manual, shifted or auto) vs the initial manual alignment. + = towards the surface')}
               {header('alignment', 'Align.', false, 'Alignment used downstream: manual (histology) or auto, as chosen in the Alignment tab', 'rec-align-col')}
-              {header('confidence', 'Conf.', true, 'Auto-alignment confidence: mean p(good) of the channels after alignment', 'rec-center-col')}
+              {header('sync', 'Sync', true, 'Behavior sync residual: gap left between the ephys and behavior sync pulses after the clock conversion (median, ms). Hover a cell for P95 and QC.')}
               {header('histology', 'Histo.', false, 'Histology: xyz_picks.json and channel_locations.json present in alf/', 'rec-histo-col')}
               {header('bouts', 'Bouts', true, 'Correct bouts (licked and deactivated the site) of the VFT session(s) of the recording day', 'rec-bouts-col')}
               <th className="rec-open-col" aria-label="Open" />
@@ -736,7 +735,6 @@ export function RecordingsCatalog({ selectedId, onSelect, openId, onOpenChange, 
               {rows.map((row) => {
                 const u = row.units
                 const total = u.total ?? 0
-                const aa = row.auto_alignment
                 return <tr key={row.id} ref={(node) => { if (node) rowRefs.current.set(row.id, node); else rowRefs.current.delete(row.id) }}
                   className={row.id === selected?.id ? 'selected' : ''} onClick={() => onSelect(row.id)} onDoubleClick={() => onOpen(row)}>
                   <td className="rec-id">
@@ -763,7 +761,6 @@ export function RecordingsCatalog({ selectedId, onSelect, openId, onOpenChange, 
                     </td>
                   })}
                   <td className="num"><span className={`rec-level lvl-${driftLevel(row.motion.drift_um)}`}>{row.motion.drift_um != null ? `${Math.round(row.motion.drift_um)} µm` : dash}</span></td>
-                  <td className="num"><span className={`rec-sorted ${row.results ?? ''}`} title={row.results === 'outdated' ? 'Outdated sorting: reprocess this probe' : row.results === 'reprocessed' ? 'Reprocessed with the corrected pipeline' : undefined}>{row.sorted_at ? row.sorted_at.slice(2).split('-').reverse().join('/') : dash}</span></td>
                   <td className="num">{row.geometry ? Math.round(row.geometry.depth_mm * 1000) : <span className="rec-muted">{dash}</span>}</td>
                   <td className="num">{row.geometry ? row.geometry.theta_deg.toFixed(1) : <span className="rec-muted">{dash}</span>}</td>
                   <td className="num"><span className={`rec-level lvl-${offsetLevel(row.alignment?.delta_um)}`} title={row.alignment ? `Alignment in use: ${row.alignment.used}${row.alignment.manual_shift_um ? ` (shift ${signed(row.alignment.manual_shift_um, 0)} µm)` : ""}` : undefined}>{row.alignment?.delta_um != null ? `${signed(row.alignment.delta_um, 0)} µm` : dash}</span></td>
@@ -771,7 +768,8 @@ export function RecordingsCatalog({ selectedId, onSelect, openId, onOpenChange, 
                     const used = row.alignment?.used ?? 'manual', chosen = Boolean(row.alignment?.choice)
                     return <span className={`rec-align-tag ${used} ${chosen ? '' : 'default'}`} title={chosen ? `Chosen${row.alignment?.decided_by ? ` by ${row.alignment.decided_by}` : ''}` : 'Not chosen yet: manual by default'}>{used === 'auto' ? 'Auto' : 'Manual'}</span>
                   })()}</td>
-                  <td className="rec-center-col">{aa.p_good != null ? <span className={`rec-level lvl-${confidenceLevel(aa.p_good)}`}>{Math.round(aa.p_good * 100)}%</span> : <span className="rec-muted">{dash}</span>}</td>
+                  <td className="num" title={row.sync.available ? `${row.sync.qc_pass ? 'QC pass' : 'QC fail'}${row.sync.residual_p95_ms != null ? ` · P95 ${row.sync.residual_p95_ms.toFixed(2)} ms` : ''}` : 'No behavior sync'}>
+                    {row.sync.residual_ms != null ? `${row.sync.residual_ms.toFixed(2)} ms` : <span className="rec-muted">{dash}</span>}</td>
                   <td className="rec-histo-col">{(() => {
                     const xyz = Boolean(row.histology.has_xyz_picks), locations = Boolean(row.histology.has_channel_locations)
                     const state = xyz && locations ? 'ok' : xyz || locations ? 'warn' : 'none'
