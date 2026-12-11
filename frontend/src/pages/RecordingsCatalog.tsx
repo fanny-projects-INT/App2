@@ -496,7 +496,7 @@ export function AtlasStage({ atlas, atlasError, rows, selected, onSelect, classN
     </div>
     {atlasError ? <div className="rec-stage-empty">{atlasError}</div>
       : !atlas ? <div className="rec-stage-empty"><span className="spinner" aria-hidden="true" />Loading Allen atlas…</div>
-        : current === '3d' ? <AtlasScene atlas={atlas} rows={rows} selected={selected} onSelect={onSelect ?? (() => undefined)} showRegions={showRegions} distance={plain ? 1.2 : 1} />
+        : current === '3d' ? <AtlasScene atlas={atlas} rows={rows} selected={selected} onSelect={onSelect ?? (() => undefined)} showRegions={showRegions} distance={plain ? 1.2 : 0.9} />
           : current === 'top' ? <TopView atlas={atlas} rows={rows} selected={selected} onSelect={onSelect} />
             : <CoronalView atlas={atlas} rows={rows} selected={selected} autoAlign={autoAlign || plain} />}
   </div>

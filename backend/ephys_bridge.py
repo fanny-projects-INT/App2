@@ -422,10 +422,11 @@ class EphysService:
             raise FileNotFoundError("Saved RMS (_iblqc_ephysTimeRmsAP) is not available for this probe")
         signature = tuple((path.name, path.stat().st_size, path.stat().st_mtime_ns) for path in files)
         times, values = prepare_display_rms(*load_saved_rms(str(folder), signature))
-        layout = {"margin": {"l": 60, "r": 20, "t": 10, "b": 40}, "paper_bgcolor": "rgba(0,0,0,0)", "plot_bgcolor": "rgba(0,0,0,0)",
+        # Same fixed margins and colour bar for both figures, so their plot areas are exactly the same size.
+        layout = {"margin": {"l": 62, "r": 78, "t": 10, "b": 40, "autoexpand": False}, "paper_bgcolor": "rgba(0,0,0,0)", "plot_bgcolor": "rgba(0,0,0,0)",
                   "font": {"color": "#263548"}, "title": {"text": ""}, "height": None}
         figure = raw_qc_heatmap(times, values, "", "Time (s)", "µV RMS")
-        figure.update_traces(colorbar={"title": {"text": ""}, "thickness": 10, "ticksuffix": " µV", "len": 0.9})
+        figure.update_traces(colorbar={"title": {"text": ""}, "thickness": 10, "ticksuffix": " µV", "len": 1, "x": 1.02, "xanchor": "left"})
         figure.update_layout(**layout)
         figure.update_yaxes(title_text="Channel")
         units_figure, units_error = None, None
@@ -443,8 +444,8 @@ class EphysService:
                 x=rates["times"], y=np.arange(len(labels)), z=np.log10(np.maximum(rates["smooth"], 0.1)),
                 customdata=np.repeat(np.array(labels)[:, None], len(rates["times"]), axis=1),
                 text=np.round(rates["smooth"], 1), zmin=-1, zmax=float(np.log10(max(np.percentile(rates["smooth"], 99.5), 1.0))),
-                colorbar={"title": {"text": ""}, "thickness": 10, "len": 0.9, "tickvals": [-1, 0, 1, 2], "ticktext": ["0.1 Hz", "1 Hz", "10 Hz", "100 Hz"]},
-                colorscale=[[0, "#F4F7FB"], [0.4, "#BCD0EA"], [0.75, "#4F78B5"], [1, "#16294A"]], ygap=0, xgap=0,
+                colorbar={"title": {"text": ""}, "thickness": 10, "len": 1, "x": 1.02, "xanchor": "left", "tickvals": [-1, 0, 1, 2], "ticktext": ["0.1 Hz", "1 Hz", "10 Hz", "100 Hz"]},
+                colorscale="Viridis", ygap=0, xgap=0,
                 hovertemplate="%{customdata}<br>%{x:.0f} s · %{text} Hz<extra></extra>"))
             ticks = np.linspace(0, len(labels) - 1, min(8, len(labels))).round().astype(int)
             units_figure.update_layout(**layout)

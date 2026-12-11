@@ -95,7 +95,7 @@ export function AutoAlignmentCard({ row, className = '', onRowChange }: { row: R
 
   return <section className={`rec-card rec-autoalign ${className}`}>
     <div className="rec-card-head rec-aa-head-row">
-      <h3>Alignment</h3>
+      <span />
       <AlignmentChoice row={row} shift={shift} onShift={setShift} onSaved={onSaved} />
     </div>
     <div className="rec-aa-box" ref={box}>

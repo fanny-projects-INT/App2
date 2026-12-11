@@ -884,3 +884,11 @@ main:has(.rec-detail) { padding-bottom: 16px; }
 @media (max-width: 1280px) { .rec-session-replay .session-focus { height: 100%; } }
 .rec-session-replay .ephys-replay-native, .rec-session-replay .ephys-replay-columns { background: transparent; }
 .rec-session-replay .session-ephys-block .main-svg { background: transparent !important; }
+
+/* Histology slider in the app's blue; the recordings table's scroll thumb sits just outside the table. */
+.histology-toolbar input { accent-color: var(--rs-accent); }
+.rec-table-card { overflow: visible; }
+.rec-table-card > :first-child { border-top-left-radius: 10px; border-top-right-radius: 10px; }
+.rec-scroll-area .rec-table-scroll { border-bottom-left-radius: 10px; border-bottom-right-radius: 10px; }
+.rec-scroll-thumb { right: -12px; }
+.rec-layout { column-gap: 22px; }

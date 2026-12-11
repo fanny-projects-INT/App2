@@ -41,10 +41,10 @@ function Fill({ figure, empty }: { figure: unknown; empty: string }) {
 export function ActivityView({ row }: { row: RecordingRow }) {
   const rms = useFetch<{ figure: unknown; units_figure: unknown; units_error: string | null }>(row.id, (signal) => api.ephysRms(row.mouse, row.date, row.probe, signal))
   return <div className="neural-grid">
-    <Panel>
+    <Panel title="RMS over time">
       {rms.error ? <div className="empty-state">{rms.error}</div> : rms.dataKey === row.id && rms.data ? <Fill figure={rms.data.figure} empty="No saved RMS." /> : <LoadingState label="Loading RMS…" />}
     </Panel>
-    <Panel>
+    <Panel title="Good units over time">
       {rms.error ? <div className="empty-state">{rms.error}</div> : rms.dataKey === row.id && rms.data
         ? <Fill figure={rms.data.units_figure} empty={rms.data.units_error ?? 'No good units.'} /> : <LoadingState label="Loading units…" />}
     </Panel>
@@ -60,7 +60,7 @@ function RawView({ row }: { row: RecordingRow }) {
   useEffect(() => { setStart(Math.floor(duration / 2)); setLarge(false) }, [row.id, duration])
   const go = (value: number) => setStart(Math.max(0, Math.min(duration, value)))
   const note = `${start} – ${start + 1} s`
-  return <Panel className="wide" note={<><button type="button" className="neural-expand" onClick={() => setLarge(true)} title="Open full screen" aria-label="Open the raw data full screen">⤢</button></>}>
+  return <Panel title="Raw data" className="wide" note={<><button type="button" className="neural-expand" onClick={() => setLarge(true)} title="Open full screen" aria-label="Open the raw data full screen">⤢</button></>}>
     <RawPicture row={row} start={start} duration={duration} onGo={go} columns={1000} />
     {large && createPortal(<RawOverlay title={`${row.mouse} · ${row.date} · ${row.probe} · ${note}`} onClose={() => setLarge(false)}>
       <RawPicture row={row} start={start} duration={duration} onGo={go} columns={2400} />
