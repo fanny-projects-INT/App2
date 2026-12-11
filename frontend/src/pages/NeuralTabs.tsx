@@ -47,7 +47,7 @@ function TrialCounts({ trials }: { trials: Record<string, number> }) {
 
 export function ActivityView({ row }: { row: RecordingRow }) {
   const population = useFetch<PopulationResponse>(row.id, (signal) => api.ephysPopulation(row.mouse, row.date, row.probe, EVENT, signal))
-  const rms = useFetch<{ figure: unknown }>(row.id, (signal) => api.ephysRms(row.mouse, row.date, row.probe, signal))
+  const rms = useFetch<{ figure: unknown; units_figure: unknown; units_error: string | null }>(row.id, (signal) => api.ephysRms(row.mouse, row.date, row.probe, signal))
   const shown = population.dataKey === row.id ? population.data : null
   const body = (content: (data: PopulationResponse) => ReactNode) => population.error ? <ErrorState error={population.error} />
     : shown ? content(shown) : <LoadingState label="Loading spikes and bouts…" />
@@ -55,10 +55,14 @@ export function ActivityView({ row }: { row: RecordingRow }) {
     <Panel title="Response to the arrival on site" note={shown ? <><TrialCounts trials={{ Correct: shown.trials.Correct ?? 0 }} /> bouts · z-score vs before −0.5 s</> : undefined}>
       {body((data) => <Fill figure={data.regions_figure} empty="No region has at least 3 good units." />)}
     </Panel>
-    <Panel title="RMS and good units over time" note="AP band per channel · unit rate vs its mean, 30 s bins">
+    <Panel title="RMS over time" note="AP band, per channel">
       {rms.error ? <div className="empty-state">{rms.error}</div> : rms.dataKey === row.id && rms.data ? <Fill figure={rms.data.figure} empty="No saved RMS." /> : <LoadingState label="Loading RMS…" />}
     </Panel>
     <RawView row={row} />
+    <Panel title="Good units over time" note="rate vs the unit's mean · 30 s bins">
+      {rms.error ? <div className="empty-state">{rms.error}</div> : rms.dataKey === row.id && rms.data
+        ? <Fill figure={rms.data.units_figure} empty={rms.data.units_error ?? 'No good units.'} /> : <LoadingState label="Loading units…" />}
+    </Panel>
   </div>
 }
 
@@ -70,7 +74,7 @@ function RawView({ row }: { row: RecordingRow }) {
   useEffect(() => { setStart(Math.floor(duration / 2)); setLarge(false) }, [row.id, duration])
   const go = (value: number) => setStart(Math.max(0, Math.min(duration, value)))
   const note = `${start} – ${start + 1} s · destriped AP band · ±100 µV`
-  return <Panel title="Raw data" className="wide" note={<>{note}<button type="button" className="neural-expand" onClick={() => setLarge(true)} title="Open full screen" aria-label="Open the raw data full screen">⤢</button></>}>
+  return <Panel title="Raw data" note={<>{note}<button type="button" className="neural-expand" onClick={() => setLarge(true)} title="Open full screen" aria-label="Open the raw data full screen">⤢</button></>}>
     <RawPicture row={row} start={start} duration={duration} onGo={go} columns={1000} />
     {large && createPortal(<RawOverlay title={`${row.mouse} · ${row.date} · ${row.probe} · ${note}`} onClose={() => setLarge(false)}>
       <RawPicture row={row} start={start} duration={duration} onGo={go} columns={2400} />

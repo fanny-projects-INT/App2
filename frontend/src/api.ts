@@ -78,7 +78,7 @@ export const api = {
   ephysPopulation: (mouse: string, date: string, probe: string, event: string, signal?: AbortSignal) =>
     getJson<PopulationResponse>(`/api/mice/${encodeURIComponent(mouse)}/ephys/sessions/${date}/${encodeURIComponent(probe)}/population?event=${encodeURIComponent(event)}`, signal),
   ephysRms: (mouse: string, date: string, probe: string, signal?: AbortSignal) =>
-    getJson<{ figure: unknown }>(`/api/mice/${encodeURIComponent(mouse)}/ephys/sessions/${date}/${encodeURIComponent(probe)}/rms`, signal),
+    getJson<{ figure: unknown; units_figure: unknown; units_error: string | null }>(`/api/mice/${encodeURIComponent(mouse)}/ephys/sessions/${date}/${encodeURIComponent(probe)}/rms`, signal),
   ephysUnits: (mouse: string, date: string, probe: string, signal?: AbortSignal) =>
     getJson<{ units: NeuralUnit[]; events: NeuralEvent[] }>(`/api/mice/${encodeURIComponent(mouse)}/ephys/sessions/${date}/${encodeURIComponent(probe)}/units`, signal),
   ephysUnit: (mouse: string, date: string, probe: string, unit: number, event: string, signal?: AbortSignal) =>

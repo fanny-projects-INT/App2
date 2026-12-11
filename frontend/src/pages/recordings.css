@@ -837,3 +837,7 @@ main:has(.rec-detail) { padding-bottom: 16px; }
 .rec-stage.plain .rec-segmented button { color: #5b6b7c; }
 .rec-stage.plain .rec-segmented button:hover:not(:disabled) { color: #16202b; }
 .rec-stage.plain .rec-segmented button.on { background: #fff; color: #16202b; box-shadow: 0 1px 2px rgb(15 24 38 / 12%); }
+
+/* Activity: four equal plots on the page, without their cards. */
+.neural-grid > .neural-panel { background: transparent; border: 0; border-radius: 0; box-shadow: none; padding: 0; }
+.neural-grid { gap: 14px 22px; }

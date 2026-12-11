@@ -11,7 +11,6 @@ import re
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
-from plotly.subplots import make_subplots
 from PIL import Image
 
 from backend.behavior_bridge import BehaviorService, figure_json
@@ -423,37 +422,36 @@ class EphysService:
             raise FileNotFoundError("Saved RMS (_iblqc_ephysTimeRmsAP) is not available for this probe")
         signature = tuple((path.name, path.stat().st_size, path.stat().st_mtime_ns) for path in files)
         times, values = prepare_display_rms(*load_saved_rms(str(folder), signature))
-        rms_trace = raw_qc_heatmap(times, values, "", "Time (s)", "µV RMS").data[0]
+        layout = {"margin": {"l": 60, "r": 20, "t": 10, "b": 40}, "paper_bgcolor": "rgba(0,0,0,0)", "plot_bgcolor": "rgba(0,0,0,0)",
+                  "font": {"color": "#263548"}, "title": {"text": ""}, "height": None}
+        figure = raw_qc_heatmap(times, values, "", "Time (s)", "µV RMS")
+        figure.update_traces(colorbar={"title": {"text": "µV", "side": "right"}, "thickness": 12})
+        figure.update_layout(**layout)
+        figure.update_yaxes(title_text="Channel · tip at the bottom")
+        units_figure, units_error = None, None
         try:
             spikes = self.probe_spikes(mouse, date, probe)
             rates = neural.unit_rates_over_time(spikes, float(times[-1]) if len(times) else None) if spikes is not None else None
-            units_note = None if rates is not None else "No good units in the spikepack."
+            if rates is None:
+                units_error = "No good units in the spikepack."
         except (FileNotFoundError, OSError, KeyError, ValueError) as error:
-            rates, units_note = None, str(error)
-        figure = make_subplots(rows=2, cols=1, shared_xaxes=True, vertical_spacing=0.06, row_heights=[0.5, 0.5])
-        rms_trace.update(colorbar={"title": {"text": "µV", "side": "right"}, "y": 0.77, "len": 0.46, "thickness": 12})
-        figure.add_trace(rms_trace, row=1, col=1)
+            rates, units_error = None, str(error)
         if rates is not None:
             labels = [f"#{unit} · {region} · {depth:.0f} µm" if np.isfinite(depth) else f"#{unit} · {region}"
                       for unit, region, depth in zip(rates["unit_ids"], rates["regions"], rates["depths"])]
-            figure.add_trace(go.Heatmap(
+            units_figure = go.Figure(go.Heatmap(
                 x=rates["times"], y=np.arange(len(labels)), z=rates["relative"], customdata=np.repeat(np.array(labels)[:, None], len(rates["times"]), axis=1),
                 text=np.round(rates["rates"], 2), zmin=-3, zmax=3, zmid=0, colorscale="RdBu_r",
-                colorbar={"title": {"text": "rate / mean", "side": "right"}, "y": 0.23, "len": 0.46, "thickness": 12,
+                colorbar={"title": {"text": "rate / mean", "side": "right"}, "thickness": 12,
                           "tickvals": [-3, -2, -1, 0, 1, 2, 3], "ticktext": ["÷8", "÷4", "÷2", "×1", "×2", "×4", "×8"]},
-                hovertemplate="%{customdata}<br>%{x:.0f} s · %{text} Hz<extra></extra>"), row=2, col=1)
-            ticks = np.linspace(0, len(labels) - 1, min(6, len(labels))).round().astype(int)
-            figure.update_yaxes(tickvals=ticks, ticktext=[f"{rates['depths'][i]:.0f}" if np.isfinite(rates["depths"][i]) else "" for i in ticks],
-                                title_text=f"{len(labels)} units · µm", row=2, col=1)
-        else:
-            figure.add_annotation(text=units_note or "Unit rates are unavailable.", x=0.5, y=0.23, xref="paper", yref="paper", showarrow=False,
-                                  font={"color": "#6b7a8c", "size": 12})
-            figure.update_yaxes(visible=False, row=2, col=1)
-        figure.update_yaxes(title_text="Channel", row=1, col=1)
-        figure.update_xaxes(title_text="Time (s)", row=2, col=1)
-        figure.update_layout(margin={"l": 60, "r": 20, "t": 10, "b": 40}, paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-                             font={"color": "#263548"})
-        return {"figure": figure_json(figure)}
+                hovertemplate="%{customdata}<br>%{x:.0f} s · %{text} Hz<extra></extra>"))
+            ticks = np.linspace(0, len(labels) - 1, min(8, len(labels))).round().astype(int)
+            units_figure.update_layout(**layout)
+            units_figure.update_yaxes(tickvals=ticks, ticktext=[f"{rates['depths'][i]:.0f}" if np.isfinite(rates["depths"][i]) else "" for i in ticks],
+                                      title_text=f"{len(labels)} good units · depth (µm)")
+            units_figure.update_xaxes(title_text="Time (s)", range=[0, float(times[-1]) if len(times) else None])
+        return {"figure": figure_json(figure), "units_figure": figure_json(units_figure) if units_figure is not None else None,
+                "units_error": units_error}
 
     def raw_cbin(self, mouse: str, date: str, probe: str) -> Path | None:
         row = self._probe_row(mouse, date, probe)
