@@ -160,3 +160,7 @@
 .home-page .home-mouse-rows > .home-mouse-row + .home-mouse-row::before {
   content: ""; position: absolute; top: 0; left: 10px; right: 0; height: 1px; background: var(--hr-line); pointer-events: none;
 }
+
+/* No cards for the summary band and the timeline (2026-12-11). */
+.home-page .home-summary, .home-page .home-timeline { padding-left: 0; padding-right: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.home-page .home-summary-item:first-child { padding-left: 0; }

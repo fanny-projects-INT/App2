@@ -140,8 +140,8 @@ function buildBuckets(view: TimelineView, first: Date): Bucket[] {
 
 function defaultFirst(view: TimelineView, events: TimelineEvent[]) {
   const today = startOfDay(new Date())
-  if (view === 'days') { const first = new Date(today); first.setDate(first.getDate() - 29); return first }
-  if (view === 'weeks') { const first = startOfWeek(today); first.setDate(first.getDate() - 25 * 7); return first }
+  if (view === 'days') { const first = new Date(today); first.setMonth(first.getMonth() - 1); first.setDate(first.getDate() + 1); return first }
+  if (view === 'weeks') { const first = new Date(today); first.setMonth(first.getMonth() - 10); return startOfWeek(first) }
   const earliest = earliestDate(events)
   const first = earliest ? startOfMonth(parseDay(earliest)) : startOfMonth(today)
   const yearAgo = new Date(today.getFullYear(), today.getMonth() - 11, 1)
@@ -159,8 +159,8 @@ function rangeLabel(view: TimelineView, buckets: Bucket[], firstSession: string 
   if (!buckets.length) return ''
   if (firstSession) return `Since first session · ${parseDay(firstSession).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`
   const since = buckets[0].start.toLocaleDateString('en-GB', view === 'months' ? { month: 'short', year: 'numeric' } : { day: 'numeric', month: 'short', year: 'numeric' })
-  if (view === 'days') return 'Last 30 days'
-  if (view === 'weeks') return 'Last 26 weeks'
+  if (view === 'days') return 'Last month'
+  if (view === 'weeks') return 'Last 10 months'
   return `Since ${since}`
 }
 
@@ -182,6 +182,20 @@ export function ActivityTimeline({ events, source, title = 'Global activity', fr
   const usual = defaultFirst(view, events)
   const first = fromFirstSession && earliest ? parseDay(earliest) : earliest && parseDay(earliest) < usual ? parseDay(earliest) : usual
   const scroller = useRef<HTMLDivElement>(null)
+  const [visibleWidth, setVisibleWidth] = useState(0)
+  useLayoutEffect(() => {
+    const element = scroller.current
+    if (!element) return
+    const measure = () => setVisibleWidth(element.clientWidth)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
+  // Days and weeks: the visible window holds exactly the last month (days) or the last 10 months (weeks);
+  // earlier columns stay reachable by scrolling left.
+  const shown = view === 'months' ? 0 : buildBuckets(view, usual).length
+  const columnWidth = view === 'months' ? 44 : Math.max(view === 'days' ? 22 : 14, (visibleWidth - 112) / Math.max(1, shown))
   // Stay pinned to the latest column while the layout settles (fonts, data, window size),
   // until the user scrolls back in time themselves.
   const pinned = useRef(true)
@@ -195,7 +209,7 @@ export function ActivityTimeline({ events, source, title = 'Global activity', fr
     observer.observe(element)
     if (element.firstElementChild) observer.observe(element.firstElementChild)
     return () => observer.disconnect()
-  }, [view, events.length, earliest])
+  }, [view, events.length, earliest, columnWidth])
   const onTimelineScroll = () => {
     const element = scroller.current
     if (element) pinned.current = element.scrollLeft >= element.scrollWidth - element.clientWidth - 2
@@ -206,7 +220,6 @@ export function ActivityTimeline({ events, source, title = 'Global activity', fr
     const key = `${event.kind}:${isoDay(bucketStart(view, parseDay(event.date)))}`
     grouped.set(key, [...(grouped.get(key) ?? []), event])
   })
-  const columnWidth = view === 'months' ? 44 : 32
   return (
     <section className="home-timeline">
       <div className="activity-head">
