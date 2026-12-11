@@ -3,6 +3,7 @@
  * Activity shows the response by region (correct bouts), the RMS and a raw-data view that opens full screen;
  * Units lists the spikepack units and shows the selected one.
  */
+import { ScrollArea } from './RecordingsCatalog'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { api } from '../api'
@@ -158,16 +159,16 @@ export function UnitsView({ row }: { row: RecordingRow }) {
   if (list.error) return <ErrorState error={list.error} />
   if (!list.data || list.dataKey !== row.id) return <LoadingState label="Loading units…" />
   return <div className="neural-units">
-    <section className="rec-card neural-list">
-      <div className="neural-list-tools">
+    <section className="rec-table-card neural-list">
+      <div className="rec-toolbar neural-list-tools">
         <select value={region} onChange={(event) => setRegion(event.target.value)} aria-label="Region">
           <option value="all">All regions</option>
           {regions.map((name) => <option key={name} value={name}>{name}</option>)}
         </select>
-        <span title="The spikepack keeps the spikes of the good units only (good and non-somatic good)">{shown.length} good units · ↑ ↓</span>
+        <span className="rec-count" title="The spikepack keeps the spikes of the good units only (good and non-somatic good)">{shown.length} good units</span>
       </div>
-      <div className="neural-table">
-        <table>
+      <ScrollArea topInset={36}>
+        <table className="neural-table">
           <thead><tr>{COLUMNS.map(([key, label]) => <th key={key} onClick={() => setSort((value) => ({ key, down: value.key === key ? !value.down : key !== 'region' && key !== 'unit_id' }))} className={sort.key === key ? 'on' : ''}>
             {label}{sort.key === key ? (sort.down ? ' ↓' : ' ↑') : ''}
           </th>)}</tr></thead>
@@ -175,7 +176,7 @@ export function UnitsView({ row }: { row: RecordingRow }) {
             {COLUMNS.map(([key, , format]) => <td key={key}>{key === 'unit_id' ? <><i className={`neural-label ${item.bombcell_label}`} title={item.bombcell_label} />{format(item)}</> : format(item)}</td>)}
           </tr>)}</tbody>
         </table>
-      </div>
+      </ScrollArea>
     </section>
     {unit ? <UnitDetail row={row} unit={unit} /> : <div className="empty-state">No unit in this region.</div>}
   </div>

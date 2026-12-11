@@ -58,7 +58,7 @@ function sortValue(row: RecordingRow, key: SortKey): number | string | null {
 /* ---------------------------------------------------------------- table scroll area */
 
 /** Scroll box with a slim overlay scrollbar, so rows (and the selection) span the full width. */
-function ScrollArea({ children, onKeyDown, topInset = 40 }: { children: ReactNode; onKeyDown?: (event: KeyboardEvent) => void; topInset?: number }) {
+export function ScrollArea({ children, onKeyDown, topInset = 40 }: { children: ReactNode; onKeyDown?: (event: KeyboardEvent) => void; topInset?: number }) {
   const box = useRef<HTMLDivElement | null>(null)
   const [thumb, setThumb] = useState<{ top: number; height: number } | null>(null)
   const drag = useRef<{ y: number; scrollTop: number } | null>(null)

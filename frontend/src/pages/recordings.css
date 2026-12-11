@@ -931,3 +931,16 @@ main:has(.rec-detail) { padding-bottom: 16px; }
 .neural-units .neural-table { background: transparent; border: 0; border-radius: 0; padding-right: 10px; }
 .neural-units .neural-table table { background: #fff; border: 1px solid var(--rs-line); border-radius: 8px; border-collapse: separate; border-spacing: 0; overflow: hidden; }
 .neural-units .neural-table th { background: var(--rs-subtle); }
+
+/* Units list: same frame as the All recordings table (white card, blue band, sticky blue header, outside scroll bar). */
+.neural-units .neural-list.rec-table-card { padding: 0; border: 1px solid var(--rs-line); border-radius: 10px; background: var(--rs-surface); }
+.neural-units .neural-list-tools { margin: 0; padding: 8px 12px; border-radius: 10px 10px 0 0; }
+.neural-units .neural-list-tools span { margin-left: auto; }
+.neural-units table.neural-table { width: 100%; border: 0; border-radius: 0; background: transparent; border-collapse: separate; border-spacing: 0; font-size: 12.5px; overflow: visible; }
+.neural-units table.neural-table th { position: sticky; top: 0; z-index: 2; height: 36px; padding: 0 8px; border-bottom: 1px solid #d3e0ec; background: #eaf1f8; color: #34506b; font-size: 11.5px; font-weight: 600; }
+.neural-units table.neural-table th.on { color: var(--rs-accent); }
+.neural-units table.neural-table td { height: 32px; padding: 0 8px; border-top: 0; border-bottom: 1px solid #eef1f4; }
+.neural-units table.neural-table tbody tr:nth-child(odd) { background: #fbfcfd; }
+.neural-units table.neural-table tbody tr:hover { background: #f3f7fb; }
+.neural-units table.neural-table tbody tr.on { background: #e8f0f6; }
+.neural-units table.neural-table th:first-child, .neural-units table.neural-table td:first-child { padding-left: 12px; }
