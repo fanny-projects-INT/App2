@@ -270,12 +270,11 @@ export const mouseFilters = [
 export type MouseFilter = typeof mouseFilters[number]['label']
 type MouseSort = 'default' | 'recent' | 'name' | 'sessions'
 
-export function HomePage({ totals, timeline, timelineSource, mice, onOpenRecordings }: {
+export function HomePage({ totals, timeline, timelineSource, mice }: {
   totals: HomeTotals
   timeline: TimelineEvent[]
   timelineSource: string
   mice: MouseSummary[]
-  onOpenRecordings: () => void
 }) {
   const categoryTotals = lanes.map((lane) => ({
     ...lane,
@@ -300,7 +299,7 @@ export function HomePage({ totals, timeline, timelineSource, mice, onOpenRecordi
           </div>)}
       </div>
 
-      <Suspense fallback={<div className="home-brain loading" />}><HomeBrain onOpenRecordings={onOpenRecordings} /></Suspense>
+      <Suspense fallback={<div className="home-brain loading" />}><HomeBrain /></Suspense>
 
       <ActivityTimeline events={timeline} source={timelineSource} title="Timeline" />
 

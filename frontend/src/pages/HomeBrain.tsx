@@ -1,12 +1,12 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { api } from '../api'
 import type { RecordingRow, RecordingsAtlas } from '../types'
-import { AtlasScene, MOUSE_COLORS } from './RecordingsCatalog'
+import { AtlasScene } from './RecordingsCatalog'
 
-const ALL_REGIONS = { ALM: true, CP: true, ORB: true }
+const NO_REGIONS = { ALM: false, CP: false, ORB: false }
 
-/** Home: the brain turning slowly with every insertion, one colour per mouse. Loaded lazily (Plotly). */
-export function HomeBrain({ onOpenRecordings }: { onOpenRecordings: () => void }) {
+/** Home: the brain turning slowly with every insertion. Not interactive. Loaded lazily (Plotly). */
+export function HomeBrain() {
   const [atlas, setAtlas] = useState<RecordingsAtlas | null>(null)
   const [rows, setRows] = useState<RecordingRow[]>([])
   useEffect(() => {
@@ -15,13 +15,8 @@ export function HomeBrain({ onOpenRecordings }: { onOpenRecordings: () => void }
     api.recordings(controller.signal).then((value) => setRows(value.items)).catch(() => undefined)
     return () => controller.abort()
   }, [])
-  const mice = useMemo(() => [...new Set(rows.map((row) => row.mouse))].sort(), [rows])
   if (!atlas) return <div className="home-brain loading" />
-  return <div className="home-brain">
-    <AtlasScene atlas={atlas} rows={rows} selected={null} onSelect={onOpenRecordings} showRegions={ALL_REGIONS} distance={0.78} spin />
-    {!!mice.length && <div className="home-brain-legend">
-      <span>{rows.length} insertions</span>
-      {mice.map((mouse, index) => <span key={mouse}><i style={{ background: MOUSE_COLORS[index % MOUSE_COLORS.length] }} />{mouse}</span>)}
-    </div>}
+  return <div className="home-brain" aria-hidden="true">
+    <AtlasScene atlas={atlas} rows={rows} selected={null} onSelect={() => undefined} showRegions={NO_REGIONS} distance={1} spin />
   </div>
 }

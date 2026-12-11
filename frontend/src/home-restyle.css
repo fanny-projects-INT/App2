@@ -185,3 +185,5 @@
 .home-brain-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .home-brain-legend span:first-child { font-weight: 600; color: var(--hr-ink, #16202b); }
 .home-brain-legend i { width: 9px; height: 9px; border-radius: 50%; }
+.home-brain { pointer-events: none; user-select: none; }
+.home-brain .rec-scene { overflow: hidden; }

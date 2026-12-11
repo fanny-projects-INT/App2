@@ -94,8 +94,6 @@ function surfaceTrack(row: RecordingRow) {
   }
 }
 
-/** One colour per mouse for the Home brain (calm, distinct hues). */
-export const MOUSE_COLORS = ['#3d6fb6', '#d1603d', '#2f9e7a', '#8a5cc2', '#d99a2b', '#c2457a', '#4aa3c7', '#6f8f2f', '#b5553c', '#5d6ad1']
 
 export function AtlasScene({ atlas, rows, selected, onSelect, showRegions, distance = 1, spin = false }: {
   atlas: RecordingsAtlas; rows: RecordingRow[]; selected: RecordingRow | null; onSelect: (id: string) => void; showRegions: Record<Target, boolean>
@@ -107,20 +105,17 @@ export function AtlasScene({ atlas, rows, selected, onSelect, showRegions, dista
   const [graph, setGraph] = useState<HTMLElement | null>(null)
   useEffect(() => {
     if (!spin || !graph) return
-    let frame = 0, last = 0, angle = Math.atan2(-1.0, 0.7), pausedUntil = 0
-    const radius = Math.hypot(0.7, 1.0) * distance, height = 0.62 * distance
-    const pause = () => { pausedUntil = performance.now() + 4000 }
-    graph.addEventListener('pointerdown', pause)
-    graph.addEventListener('wheel', pause, { passive: true })
+    let frame = 0, last = 0, angle = Math.atan2(-1.0, 0.7)
+    const radius = 1.7 * distance, height = 0.5 * distance
     const tick = (now: number) => {
       frame = requestAnimationFrame(tick)
-      if (now < pausedUntil || now - last < 40) return
-      angle += (last ? now - last : 40) / 1000 * 0.22
+      if (now - last < 40) return
+      angle += (last ? now - last : 40) / 1000 * 0.2
       last = now
-      Plotly.relayout(graph, { 'scene.camera.eye': { x: radius * Math.cos(angle), y: radius * Math.sin(angle), z: height } })
+      Plotly.relayout(graph, { 'scene.camera': { eye: { x: radius * Math.cos(angle), y: radius * Math.sin(angle), z: height }, center: { x: 0, y: 0, z: 0 }, up: { x: 0, y: 0, z: 1 } } })
     }
     frame = requestAnimationFrame(tick)
-    return () => { cancelAnimationFrame(frame); graph.removeEventListener('pointerdown', pause); graph.removeEventListener('wheel', pause) }
+    return () => cancelAnimationFrame(frame)
   }, [spin, graph, distance])
   const box = useRef<HTMLDivElement | null>(null)
   const [size, setSize] = useState({ width: 0, height: 0 })
@@ -143,6 +138,24 @@ export function AtlasScene({ atlas, rows, selected, onSelect, showRegions, dista
       lighting: { ambient: 0.7, diffuse: 0.6, specular: 0.15, roughness: 0.8, fresnel: 0.2 },
       lightposition: { x: 9000, y: -12000, z: 6000 },
     } as Data)
+    if (spin) {
+      // Home: a glassy brain and every insertion in one colour; nothing else.
+      if (atlas.brain) traces.push({
+        type: 'mesh3d', x: atlas.brain.ml, y: atlas.brain.ap, z: atlas.brain.dv, i: atlas.brain.i, j: atlas.brain.j, k: atlas.brain.k,
+        color: '#bcd0e8', opacity: 0.22, flatshading: false, hoverinfo: 'skip',
+        lighting: { ambient: 0.6, diffuse: 0.7, specular: 0.25, roughness: 0.6, fresnel: 0.6 },
+        lightposition: { x: 6000, y: -14000, z: 12000 },
+      } as Data)
+      const x: Array<number | null> = [], y: Array<number | null> = [], z: Array<number | null> = []
+      for (const row of rows) {
+        const track = surfaceTrack(row)
+        if (!track) continue
+        for (const point of [track.surface, track.tip]) { x.push(point[2]); y.push(point[0]); z.push(point[1]) }
+        x.push(null); y.push(null); z.push(null)
+      }
+      traces.push({ type: 'scatter3d', mode: 'lines', x, y, z, hoverinfo: 'skip', showlegend: false, line: { color: '#1f4e8c', width: 5 } } as Data)
+      return traces
+    }
     if (atlas.brain) traces.push(mesh(atlas.brain, '#8a9bb0', 0.09, false))
     for (const target of TARGETS) {
       const region = atlas.regions[target]
@@ -172,11 +185,6 @@ export function AtlasScene({ atlas, rows, selected, onSelect, showRegions, dista
       marker: { size: 3, color: '#b7791f', line: { width: 0 } }, textfont: { color: '#b7791f', size: 11, family: 'Inter, system-ui, sans-serif' },
     } as Data)
     const others = rows.filter((row) => row.id !== selected?.id)
-    if (spin) {
-      const mice = [...new Set(rows.map((row) => row.mouse))].sort()
-      mice.forEach((mouse, index) => traces.push(line(rows.filter((row) => row.mouse === mouse), MOUSE_COLORS[index % MOUSE_COLORS.length], 4)))
-      return traces
-    }
     traces.push(line(others.filter((row) => row.mouse !== selected?.mouse), 'rgba(10,14,20,0.62)', 1.4))
     traces.push(line(others.filter((row) => row.mouse === selected?.mouse), 'rgba(10,14,20,0.9)', 1.6, true))
     const track = selected ? surfaceTrack(selected) : null
@@ -211,7 +219,9 @@ export function AtlasScene({ atlas, rows, selected, onSelect, showRegions, dista
   }, [atlas])
 
   // Same brain-centred view for every probe: the axis ranges are the brain bounds, so (0, 0, 0) is the brain centre.
-  const camera = useMemo(() => ({ center: { x: 0, y: 0, z: distance < 1 ? -0.07 : 0 }, eye: { x: 0.7 * distance, y: -1.0 * distance, z: 0.78 * distance }, up: { x: 0, y: 0, z: 1 } }), [distance])
+  const camera = useMemo(() => spin
+    ? { center: { x: 0, y: 0, z: 0 }, eye: { x: 1.7 * distance * Math.cos(Math.atan2(-1, 0.7)), y: 1.7 * distance * Math.sin(Math.atan2(-1, 0.7)), z: 0.5 * distance }, up: { x: 0, y: 0, z: 1 } }
+    : { center: { x: 0, y: 0, z: distance < 1 ? -0.07 : 0 }, eye: { x: 0.7 * distance, y: -1.0 * distance, z: 0.78 * distance }, up: { x: 0, y: 0, z: 1 } }, [distance, spin])
 
   const layout = useMemo(() => ({
     width: size.width, height: size.height, autosize: false,
@@ -228,7 +238,7 @@ export function AtlasScene({ atlas, rows, selected, onSelect, showRegions, dista
   }) as Partial<Layout>, [size, selected?.id, bounds, camera])
 
   return <div className="rec-scene" ref={box}>
-    {size.width > 0 && <Plot data={data} layout={layout} config={{ displayModeBar: false, displaylogo: false, scrollZoom: true, responsive: false }}
+    {size.width > 0 && <Plot data={data} layout={layout} config={{ displayModeBar: false, displaylogo: false, scrollZoom: !spin, responsive: false }}
       style={{ width: size.width, height: size.height }}
       onInitialized={(_, element) => setGraph(element as HTMLElement)}
       onClick={(event) => { const id = event.points?.[0]?.customdata; if (typeof id === 'string') onSelect(id) }} />}
