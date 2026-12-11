@@ -5,6 +5,7 @@ import { ErrorState, LoadingState } from '../components/AsyncState'
 import { MouseSelector } from '../components/MouseSelector'
 import type { MouseSummary, RecordingRow, RecordingsAtlas } from '../types'
 import { AutoAlignmentCard } from './AutoAlignmentCard'
+import { ProbeSheet } from './ProbeSheet'
 import { ActivityView, UnitsView } from './NeuralTabs'
 import { SessionFocus } from './MouseDataPage'
 import type { BehaviorSessionOption } from '../types'
@@ -186,19 +187,7 @@ export function RecordingPage({ row, rows, atlas, atlasError, tab, onRowChange, 
     </div>, slot)}
 
     <div className="rec-detail-body">
-      {tab === 'Summary' && <div className="rec-summary-page">
-        <AtlasStage atlas={atlas} atlasError={atlasError} rows={[row]} selected={row} className="full" plain />
-        <div className="rec-onepage-col">
-          <section className="rec-card rec-summary-strip">
-            <div className="rec-card-head"><h3>Along the probe</h3><span>tip at the bottom</span></div>
-            <ShankStrip row={row} />
-          </section>
-          <RecordingSummary row={row} only={['insertion', 'alignment']} />
-        </div>
-        <div className="rec-onepage-col">
-          <RecordingSummary row={row} only={['units', 'motion']} />
-        </div>
-      </div>}
+      {tab === 'Summary' && <ProbeSheet row={row} atlas={atlas} atlasError={atlasError} />}
 
       {tab === 'Alignment' && <div className="rec-align-page">
         {row.auto_alignment.available ? <AutoAlignmentCard row={row} className="onepage" onRowChange={onRowChange} />

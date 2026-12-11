@@ -223,7 +223,7 @@ function AtlasScene({ atlas, rows, selected, onSelect, showRegions, distance = 1
   }, [atlas])
 
   // Same brain-centred view for every probe: the axis ranges are the brain bounds, so (0, 0, 0) is the brain centre.
-  const camera = useMemo(() => ({ center: { x: 0, y: 0, z: 0 }, eye: { x: 0.7 * distance, y: -1.0 * distance, z: 0.78 * distance }, up: { x: 0, y: 0, z: 1 } }), [distance])
+  const camera = useMemo(() => ({ center: { x: 0, y: 0, z: distance < 1 ? -0.07 : 0 }, eye: { x: 0.7 * distance, y: -1.0 * distance, z: 0.78 * distance }, up: { x: 0, y: 0, z: 1 } }), [distance])
 
   const layout = useMemo(() => ({
     width: size.width, height: size.height, autosize: false,
@@ -496,7 +496,7 @@ export function AtlasStage({ atlas, atlasError, rows, selected, onSelect, classN
     </div>
     {atlasError ? <div className="rec-stage-empty">{atlasError}</div>
       : !atlas ? <div className="rec-stage-empty"><span className="spinner" aria-hidden="true" />Loading Allen atlas…</div>
-        : current === '3d' ? <AtlasScene atlas={atlas} rows={rows} selected={selected} onSelect={onSelect ?? (() => undefined)} showRegions={showRegions} distance={plain ? 1.2 : 0.9} />
+        : current === '3d' ? <AtlasScene atlas={atlas} rows={rows} selected={selected} onSelect={onSelect ?? (() => undefined)} showRegions={showRegions} distance={plain ? 1.2 : 0.95} />
           : current === 'top' ? <TopView atlas={atlas} rows={rows} selected={selected} onSelect={onSelect} />
             : <CoronalView atlas={atlas} rows={rows} selected={selected} autoAlign={autoAlign || plain} />}
   </div>
