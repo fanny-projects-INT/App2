@@ -22,6 +22,7 @@ const emptyData: MiceResponse = {
   local_db_updated: null,
 }
 
+const AllMicePage = lazy(() => import('./pages/AllMicePage').then((module) => ({ default: module.AllMicePage })))
 const MouseDataPage = lazy(() => import('./pages/MouseDataPage').then((module) => ({ default: module.MouseDataPage })))
 const ArenaPage = lazy(() => import('./pages/ArenaPage').then((module) => ({ default: module.ArenaPage })))
 const AgentPage = lazy(() => import('./pages/AgentPage').then((module) => ({ default: module.AgentPage })))
@@ -38,7 +39,7 @@ function TopTabs({ items, active, onChange }: { items: readonly string[]; active
   return <nav className="top-tabs" aria-label="Page tabs">{items.map((item) => <button key={item} className={active === item ? 'active' : ''} onClick={() => onChange(item)}>{item}</button>)}</nav>
 }
 
-const mouseDataTabs: readonly MouseDataTab[] = ['Mouse overview', 'VFT sessions', 'Arena sessions', 'Session viewer', 'Behavior analysis', 'Tracking']
+const mouseDataTabs: readonly (MouseDataTab | 'All mice')[] = ['All mice', 'Mouse overview', 'VFT sessions', 'Arena sessions', 'Session viewer', 'Behavior analysis', 'Tracking']
 const arenaTabs: readonly ArenaTab[] = ['Overview', 'Sessions']
 const recordingsTabs = ['All recordings', ...recordingTabs] as const
 
@@ -55,7 +56,7 @@ export default function App() {
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)
   const refreshData = useCallback(() => setReload((value) => value + 1), [])
-  const [mouseDataTab, setMouseDataTab] = useState<MouseDataTab>('Mouse overview')
+  const [mouseDataTab, setMouseDataTab] = useState<MouseDataTab | 'All mice'>('All mice')
   const [recordingId, setRecordingId] = useState('')
   const [openRecordingId, setOpenRecordingId] = useState<string | null>(null)
   const [recordingTab, setRecordingTab] = useState<RecordingTab>('Alignment')
@@ -73,7 +74,7 @@ export default function App() {
   }, [data.items, page])
 
   const navigate = useCallback((nextPage: PageId) => {
-    if (nextPage === 'behavior') setMouseDataTab('Mouse overview')
+    if (nextPage === 'behavior') setMouseDataTab('All mice')
     if (nextPage === 'electrophysiology') setOpenRecordingId(null)
     setPage(nextPage)
     window.history.replaceState(null, '', nextPage === 'home' ? '#' : `#${nextPage}`)
@@ -138,7 +139,7 @@ export default function App() {
       <Sidebar page={page} onNavigate={navigate} username={authenticatedUser.username} onLogout={logout} onDataRefreshed={refreshData} localDbUpdated={catalogReady ? data.local_db_updated : undefined} />
       <div className="content-shell">
         {page !== 'home' && page !== 'agent' && <header className="topbar">
-          {page === 'behavior' && <TopTabs items={mouseDataTabs} active={mouseDataTab} onChange={(tab) => setMouseDataTab(tab as MouseDataTab)} />}
+          {page === 'behavior' && <TopTabs items={mouseDataTabs} active={mouseDataTab} onChange={(tab) => setMouseDataTab(tab as MouseDataTab | 'All mice')} />}
           {page === 'openfield' && <TopTabs items={arenaTabs} active={arenaTab} onChange={(tab) => setArenaTab(tab as ArenaTab)} />}
           {page === 'electrophysiology' && <TopTabs items={recordingsTabs} active={openRecordingId ? recordingTab : 'All recordings'}
             onChange={(tab) => {
@@ -149,7 +150,7 @@ export default function App() {
           <div className="topbar-actions">
             {page === 'behavior' && mouseDataTab === 'Session viewer' && <div id="session-selector-slot" />}
             {page === 'electrophysiology' ? <div id="recording-selector-slot" className="rec-selector-slot" />
-              : <MouseSelector mice={pageMice} selected={selectedMouse} onChange={setSelectedMouse} />}
+              : !(page === 'behavior' && mouseDataTab === 'All mice') && <MouseSelector mice={pageMice} selected={selectedMouse} onChange={setSelectedMouse} />}
           </div>
         </header>}
         <main>
@@ -161,12 +162,11 @@ export default function App() {
                     timeline={data.timeline}
                     timelineSource={data.timeline_source}
                     mice={data.items}
-                    selected={selectedMouse}
-                    onSelect={setSelectedMouse}
-                    onNavigate={navigate}
                   />
+                : page === 'behavior' && mouseDataTab === 'All mice'
+                  ? <Suspense fallback={<LoadingState label="Loading mice…" />}><AllMicePage mice={pageMice} timeline={data.timeline} selected={selectedMouse} onOpen={(mouse) => { setSelectedMouse(mouse); setMouseDataTab('Mouse overview') }} /></Suspense>
                 : page === 'behavior'
-                  ? <Suspense fallback={<LoadingState label="Loading Mouse data…" />}><MouseDataPage mouse={selectedMouse} summary={data.items.find((item) => item.mouse === selectedMouse)} cachedProfile={profiles[selectedMouse]} profilesStatus={profilesStatus} timeline={data.timeline} tab={mouseDataTab} onTabChange={setMouseDataTab} /></Suspense>
+                  ? <Suspense fallback={<LoadingState label="Loading Mouse data…" />}><MouseDataPage mouse={selectedMouse} summary={data.items.find((item) => item.mouse === selectedMouse)} cachedProfile={profiles[selectedMouse]} profilesStatus={profilesStatus} timeline={data.timeline} tab={mouseDataTab as MouseDataTab} onTabChange={setMouseDataTab} /></Suspense>
                   : page === 'electrophysiology'
                     ? <Suspense fallback={<LoadingState label="Loading recordings…" />}><RecordingsCatalog selectedId={recordingId} onSelect={setRecordingId} openId={openRecordingId} onOpenChange={setOpenRecordingId} tab={recordingTab} onTab={setRecordingTab} /></Suspense>
                   : page === 'openfield'

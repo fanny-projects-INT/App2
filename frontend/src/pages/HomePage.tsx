@@ -1,10 +1,9 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import type { PageId } from '../components/Sidebar'
 import { AppIcon } from '../components/AppIcon'
 import type { HomeTotals, MouseSummary, TimelineEvent } from '../types'
 import '../home-restyle.css'
 
-const lanes = [
+export const lanes = [
   { name: '1st training', color: '#e8c766', textColor: '#263548' },
   { name: '2nd training', color: '#e0993c', textColor: '#263548' },
   { name: 'Task', color: '#c46f5f' },
@@ -14,7 +13,7 @@ const lanes = [
   { name: 'Arena', color: '#4a85a6' },
 ]
 
-const mouseNumber = (mouse: string) => mouse.replace(/^VF/i, '')
+export const mouseNumber = (mouse: string) => mouse.replace(/^VF/i, '')
 const canonicalMouse = (mouse: string) => mouse.trim().toUpperCase().replace(/^([A-Z]+)0+(\d+)$/, '$1$2')
 
 const mouseCategories = [
@@ -33,7 +32,7 @@ function recentCategoryCount(timeline: TimelineEvent[], mouse: string, kind: str
   return timeline.filter((event) => canonicalMouse(event.mouse) === wanted && event.kind === kind).length
 }
 
-function mouseCategoryValue(mouse: MouseSummary, timeline: TimelineEvent[], label: string) {
+export function mouseCategoryValue(mouse: MouseSummary, timeline: TimelineEvent[], label: string) {
   const category = mouseCategories.find((item) => item.label === label)
   if (category) return categoryCount(mouse, category.label, category.keys)
   if (label === 'NP habituation') return mouse.category_counts?.[label] ?? recentCategoryCount(timeline, mouse.mouse, label)
@@ -41,7 +40,7 @@ function mouseCategoryValue(mouse: MouseSummary, timeline: TimelineEvent[], labe
   return mouse.category_counts?.Arena ?? mouse.openfield_sessions
 }
 
-function hasRecentSession(mouse: MouseSummary) {
+export function hasRecentSession(mouse: MouseSummary) {
   if (!mouse.latest_session) return false
   const lastSession = new Date(`${mouse.latest_session.slice(0, 10)}T00:00:00`)
   if (Number.isNaN(lastSession.getTime())) return false
@@ -51,7 +50,7 @@ function hasRecentSession(mouse: MouseSummary) {
   return daysAgo >= 0 && daysAgo < 7
 }
 
-function lastSessionLabel(latest: string | null | undefined) {
+export function lastSessionLabel(latest: string | null | undefined) {
   if (!latest) return null
   const day = new Date(`${latest.slice(0, 10)}T00:00:00`)
   if (Number.isNaN(day.getTime())) return null
@@ -257,46 +256,26 @@ export function ActivityTimeline({ events, source, title = 'Global activity', fr
   )
 }
 
-const mouseFilters = [
+export const mouseFilters = [
   { label: 'All', test: () => true },
   { label: 'Active', test: (mouse: MouseSummary) => hasRecentSession(mouse) },
   { label: 'Task', test: (mouse: MouseSummary, timeline: TimelineEvent[]) => mouseCategoryValue(mouse, timeline, 'Task') > 0 },
   { label: 'Recordings', test: (mouse: MouseSummary, timeline: TimelineEvent[]) => mouseCategoryValue(mouse, timeline, 'NP recording') > 0 },
 ] as const
-type MouseFilter = typeof mouseFilters[number]['label']
+export type MouseFilter = typeof mouseFilters[number]['label']
 type MouseSort = 'default' | 'recent' | 'name' | 'sessions'
 
-export function HomePage({
-  totals, timeline, timelineSource, mice, selected, onSelect, onNavigate,
-}: {
+export function HomePage({ totals, timeline, timelineSource, mice }: {
   totals: HomeTotals
   timeline: TimelineEvent[]
   timelineSource: string
   mice: MouseSummary[]
-  selected: string
-  onSelect: (mouse: string) => void
-  onNavigate: (page: PageId) => void
 }) {
   const categoryTotals = lanes.map((lane) => ({
     ...lane,
     count: mice.reduce((total, mouse) => total + mouseCategoryValue(mouse, timeline, lane.name), 0),
   }))
   const totalSessions = categoryTotals.reduce((total, category) => total + category.count, 0)
-  const [filter, setFilter] = useState<MouseFilter>('All')
-  const [sort, setSort] = useState<MouseSort>('default')
-  const [query, setQuery] = useState('')
-  const needle = query.trim().toLowerCase()
-  const totalOf = (mouse: MouseSummary) => lanes.reduce((total, lane) => total + mouseCategoryValue(mouse, timeline, lane.name), 0)
-  const passes = (mouse: MouseSummary, label: MouseFilter) => mouseFilters.find((item) => item.label === label)!.test(mouse, timeline)
-  const shownMice = mice.filter((mouse) => passes(mouse, filter) && (!needle || mouse.mouse.toLowerCase().includes(needle))).slice().sort((a, b) =>
-    sort === 'recent' ? (b.latest_session ?? '').localeCompare(a.latest_session ?? '')
-      : sort === 'name' ? a.mouse.localeCompare(b.mouse, undefined, { numeric: true })
-        : sort === 'sessions' ? totalOf(b) - totalOf(a)
-          : 0)
-  const open = (mouse: MouseSummary, page: PageId) => {
-    onSelect(mouse.mouse)
-    onNavigate(page)
-  }
   return (
     <section className="page home-page">
       <div className="home-summary">
@@ -317,48 +296,6 @@ export function HomePage({
 
       <ActivityTimeline events={timeline} source={timelineSource} title="Timeline" />
 
-      {!!mice.length && <div className="home-mouse-toolbar">
-        <div className="home-mouse-filters" aria-label="Filter mice">
-          {mouseFilters.map(({ label }) => (
-            <button key={label} aria-pressed={filter === label} className={filter === label ? 'on' : ''} onClick={() => setFilter(label)}>
-              {label}<b>{mice.filter((mouse) => passes(mouse, label)).length}</b>
-            </button>
-          ))}
-        </div>
-        <div className="home-mouse-tools">
-        <input className="home-mouse-search" type="search" placeholder="Search mouse" aria-label="Search mouse" value={query} onChange={(event) => setQuery(event.target.value)} />
-        <label className="home-mouse-sort">Sort by
-          <select value={sort} onChange={(event) => setSort(event.target.value as MouseSort)}>
-            <option value="default">Default</option>
-            <option value="recent">Last session</option>
-            <option value="name">Mouse</option>
-            <option value="sessions">Total sessions</option>
-          </select>
-        </label>
-        </div>
-      </div>}
-
-      {!mice.length ? <div className="empty-state">No data</div> : !shownMice.length ? <div className="empty-state">{needle ? `No mouse matches “${query.trim()}”.` : 'No mouse matches this filter.'}</div> : (
-        <div className="home-mouse-scroll"><div className="home-mouse-rows">
-          {shownMice.map((mouse) => (
-            <div className={`home-mouse-row ${mouse.mouse === selected ? 'selected' : ''}`} key={mouse.mouse}>
-              <button className="home-mouse-main" onClick={() => onSelect(mouse.mouse)}>
-                <span className="home-mouse-identity"><strong>{mouse.mouse}</strong>{hasRecentSession(mouse) && <span className="home-recent-session" title="Session within the last 7 days" aria-label="Session within the last 7 days" />}{lastSessionLabel(mouse.latest_session) && <small className="home-last-session" title={`Last session: ${mouse.latest_session?.slice(0, 10)}`}>{lastSessionLabel(mouse.latest_session)}</small>}</span>
-                <span className="home-mouse-stats">
-                  {mouseCategories.map((category) => <span key={category.label} className={mouseCategoryValue(mouse, timeline, category.label) ? '' : 'zero'}><i style={{ background: category.color }} /><b>{mouseCategoryValue(mouse, timeline, category.label)}</b><small>{category.label}</small></span>)}
-                  <span className={mouseCategoryValue(mouse, timeline, 'NP habituation') ? '' : 'zero'}><i style={{ background: '#94d4a9' }} /><b>{mouseCategoryValue(mouse, timeline, 'NP habituation')}</b><small>NP habituation</small></span>
-                  <span className={mouseCategoryValue(mouse, timeline, 'NP recording') ? '' : 'zero'}><i style={{ background: '#2f7a4d' }} /><b>{mouseCategoryValue(mouse, timeline, 'NP recording')}</b><small>NP recording</small></span>
-                  <span className={mouseCategoryValue(mouse, timeline, 'Arena') ? '' : 'zero'}><i style={{ background: '#4a85a6' }} /><b>{mouseCategoryValue(mouse, timeline, 'Arena')}</b><small>Arena</small></span>
-                </span>
-              </button>
-              <div className="home-mouse-actions">
-                <button title="Open Mouse data" disabled={!mouse.behavior_sessions} onClick={() => open(mouse, 'behavior')}><AppIcon name="behavior" /></button>
-                <button title="Open Recordings" disabled={!mouse.ephys_sessions} onClick={() => open(mouse, 'electrophysiology')}><AppIcon name="ephys" /></button>
-              </div>
-            </div>
-          ))}
-        </div></div>
-      )}
     </section>
   )
 }

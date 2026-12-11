@@ -945,3 +945,21 @@ main:has(.rec-detail) { padding-bottom: 16px; }
 .neural-units table.neural-table tbody tr.on { background: #e8f0f6; }
 .neural-units table.neural-table th:first-child, .neural-units table.neural-table td:first-child { padding-left: 12px; }
 .neural-units table.neural-table { padding: 0; }
+
+/* Mouse data › All mice: the mouse list in the All recordings frame. */
+.mice-page { height: 100%; min-height: 0; display: flex; flex-direction: column; }
+.mice-card { flex: 0 1 auto; max-height: 100%; }
+.rec-table.mice-table { table-layout: auto; min-width: 0; }
+.mice-table td { height: 42px; }
+.mice-table th button { white-space: nowrap; }
+.mice-table th.num, .mice-table td.num { text-align: right; }
+.mice-table th.num button { justify-content: flex-end; width: 100%; }
+.mice-table td:first-child strong { font-weight: 600; }
+.mice-table .home-recent-session { display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: #3E9B6E; vertical-align: middle; }
+.mice-table td.zero { color: #c3cbd4; }
+.mice-table td.mice-latest { color: var(--rs-ink-2); }
+.mice-dot { display: inline-block; width: 7px; height: 7px; margin-right: 5px; border-radius: 50%; }
+.mice-card .rec-mouse-filter button small { color: var(--rs-ink-3); font-size: 11.5px; }
+.mice-page .mice-card { width: 100%; }
+.mice-page .rec-table.mice-table { width: 100%; }
+.rec-page.mice-page { height: calc(100dvh - 62px - 60px); min-height: 420px; }
