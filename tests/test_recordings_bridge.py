@@ -40,12 +40,13 @@ class GeometryTests(unittest.TestCase):
         self.assertAlmostEqual(geometry["tip"]["dv"], -4.0, places=3)
 
     def test_ccf_vertical_probe_is_tilted_in_flat_skull(self):
-        # Vertical in the CCF (pitched 5° nose-down) = 5° from vertical in flat skull, tip towards anterior.
+        # Vertical in the CCF (pitched 5° nose-down) = 5° from vertical in flat skull, tip towards anterior,
+        # i.e. 180° from the bregma -> lambda axis.
         dv = np.linspace(1332.0, 4332.0, 50)
         points = np.column_stack([np.full_like(dv, 3400.0), dv, np.full_like(dv, 6739.0)])
         geometry = _geometry(points, None, {})
         self.assertAlmostEqual(geometry["theta_deg"], FLAT_SKULL_PITCH_DEG, places=1)
-        self.assertAlmostEqual(geometry["phi_deg"], 0.0, places=1)
+        self.assertAlmostEqual(geometry["phi_deg"], 180.0, places=1)
 
 
 class AlignmentDeltaTests(unittest.TestCase):
