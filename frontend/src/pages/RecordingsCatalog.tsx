@@ -106,13 +106,13 @@ export function AtlasScene({ atlas, rows, selected, onSelect, showRegions, dista
   useEffect(() => {
     if (!spin || !graph) return
     let frame = 0, last = 0, angle = Math.atan2(-1.0, 0.7)
-    const radius = 1.7 * distance, height = 0.5 * distance
+    const radius = 1.46 * distance, height = 0.4 * distance
     const tick = (now: number) => {
       frame = requestAnimationFrame(tick)
       if (now - last < 40) return
       angle += (last ? now - last : 40) / 1000 * 0.2
       last = now
-      Plotly.relayout(graph, { 'scene.camera': { eye: { x: radius * Math.cos(angle), y: radius * Math.sin(angle), z: height }, center: { x: 0, y: 0, z: 0 }, up: { x: 0, y: 0, z: 1 } } })
+      Plotly.relayout(graph, { 'scene.camera': { eye: { x: radius * Math.cos(angle), y: radius * Math.sin(angle), z: height }, center: { x: 0, y: 0, z: 0.05 }, up: { x: 0, y: 0, z: 1 } } })
     }
     frame = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(frame)
@@ -153,7 +153,7 @@ export function AtlasScene({ atlas, rows, selected, onSelect, showRegions, dista
         for (const point of [track.surface, track.tip]) { x.push(point[2]); y.push(point[0]); z.push(point[1]) }
         x.push(null); y.push(null); z.push(null)
       }
-      traces.push({ type: 'scatter3d', mode: 'lines', x, y, z, hoverinfo: 'skip', showlegend: false, line: { color: '#1f4e8c', width: 5 } } as Data)
+      traces.push({ type: 'scatter3d', mode: 'lines', x, y, z, hoverinfo: 'skip', showlegend: false, line: { color: '#5b9bd5', width: 5 } } as Data)
       return traces
     }
     if (atlas.brain) traces.push(mesh(atlas.brain, '#8a9bb0', 0.09, false))
@@ -220,7 +220,7 @@ export function AtlasScene({ atlas, rows, selected, onSelect, showRegions, dista
 
   // Same brain-centred view for every probe: the axis ranges are the brain bounds, so (0, 0, 0) is the brain centre.
   const camera = useMemo(() => spin
-    ? { center: { x: 0, y: 0, z: 0 }, eye: { x: 1.7 * distance * Math.cos(Math.atan2(-1, 0.7)), y: 1.7 * distance * Math.sin(Math.atan2(-1, 0.7)), z: 0.5 * distance }, up: { x: 0, y: 0, z: 1 } }
+    ? { center: { x: 0, y: 0, z: 0.05 }, eye: { x: 1.46 * distance * Math.cos(Math.atan2(-1, 0.7)), y: 1.46 * distance * Math.sin(Math.atan2(-1, 0.7)), z: 0.4 * distance }, up: { x: 0, y: 0, z: 1 } }
     : { center: { x: 0, y: 0, z: distance < 1 ? -0.07 : 0 }, eye: { x: 0.7 * distance, y: -1.0 * distance, z: 0.78 * distance }, up: { x: 0, y: 0, z: 1 } }, [distance, spin])
 
   const layout = useMemo(() => ({
