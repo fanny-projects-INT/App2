@@ -134,8 +134,10 @@ function surfaceTrack(row: RecordingRow) {
   }
 }
 
-function AtlasScene({ atlas, rows, selected, onSelect, showRegions }: {
+function AtlasScene({ atlas, rows, selected, onSelect, showRegions, distance = 1 }: {
   atlas: RecordingsAtlas; rows: RecordingRow[]; selected: RecordingRow | null; onSelect: (id: string) => void; showRegions: Record<Target, boolean>
+  /** Camera distance factor (1 = the table's side viewer). */
+  distance?: number
 }) {
   const box = useRef<HTMLDivElement | null>(null)
   const [size, setSize] = useState({ width: 0, height: 0 })
@@ -221,7 +223,7 @@ function AtlasScene({ atlas, rows, selected, onSelect, showRegions }: {
   }, [atlas])
 
   // Same brain-centred view for every probe: the axis ranges are the brain bounds, so (0, 0, 0) is the brain centre.
-  const camera = useMemo(() => ({ center: { x: 0, y: 0, z: 0 }, eye: { x: 0.7, y: -1.0, z: 0.78 }, up: { x: 0, y: 0, z: 1 } }), [])
+  const camera = useMemo(() => ({ center: { x: 0, y: 0, z: 0 }, eye: { x: 0.7 * distance, y: -1.0 * distance, z: 0.78 * distance }, up: { x: 0, y: 0, z: 1 } }), [distance])
 
   const layout = useMemo(() => ({
     width: size.width, height: size.height, autosize: false,
@@ -494,7 +496,7 @@ export function AtlasStage({ atlas, atlasError, rows, selected, onSelect, classN
     </div>
     {atlasError ? <div className="rec-stage-empty">{atlasError}</div>
       : !atlas ? <div className="rec-stage-empty"><span className="spinner" aria-hidden="true" />Loading Allen atlas…</div>
-        : current === '3d' ? <AtlasScene atlas={atlas} rows={rows} selected={selected} onSelect={onSelect ?? (() => undefined)} showRegions={showRegions} />
+        : current === '3d' ? <AtlasScene atlas={atlas} rows={rows} selected={selected} onSelect={onSelect ?? (() => undefined)} showRegions={showRegions} distance={plain ? 1.2 : 1} />
           : current === 'top' ? <TopView atlas={atlas} rows={rows} selected={selected} onSelect={onSelect} />
             : <CoronalView atlas={atlas} rows={rows} selected={selected} autoAlign={autoAlign || plain} />}
   </div>

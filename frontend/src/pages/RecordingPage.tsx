@@ -223,7 +223,7 @@ export function RecordingPage({ row, rows, atlas, atlasError, tab, onRowChange, 
 
     <div className="rec-detail-body">
       {tab === 'Summary' && <div className="rec-summary-page">
-        <AtlasStage atlas={atlas} atlasError={atlasError} rows={rows} selected={row} onSelect={onPick} className="full" plain />
+        <AtlasStage atlas={atlas} atlasError={atlasError} rows={[row]} selected={row} className="full" plain />
         <div className="rec-onepage-col">
           <section className="rec-card rec-summary-strip">
             <div className="rec-card-head"><h3>Along the probe</h3><span>tip at the bottom</span></div>
