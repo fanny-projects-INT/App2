@@ -95,7 +95,7 @@
 
 /* Home tweaks 2026-12-04: search, last session, zero counts, DB date inside the history card */
 .home-page .home-global-dashboard { grid-template-columns: 150px 170px minmax(0, 1fr); grid-template-areas: "mice total history"; }
-@media (max-width: 1300px) {
+@media (max-width: 999px) {
   .home-page .home-global-dashboard { grid-template-columns: 130px 150px minmax(0, 1fr); grid-template-areas: "mice total history"; }
 }
 @media (max-width: 900px) {
@@ -142,7 +142,7 @@
 .home-page .home-summary-chips { column-gap: 12px; } .home-page .home-summary-chips b { font-size: 17px; }
 
 /* Mouse list scrolls inside its card, the page stays put (2026-12-04, same system as the VFT table) */
-.home-page { display: flex; flex-direction: column; height: calc(100vh - 64px); min-height: 720px; }
+.home-page { display: flex; flex-direction: column; height: calc(calc(100 * var(--vh, 1vh)) - 64px); min-height: 720px; }
 .home-page > * { flex: none; }
 .home-page > .home-mouse-scroll { flex: 1 1 auto; min-height: 0; max-height: none; display: flex; flex-direction: column; overflow: hidden; }
 .home-mouse-rows { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
@@ -176,7 +176,7 @@
 .home-page .home-summary-item:first-child { padding-left: 28px; }
 
 /* Home: counters, the turning brain in the middle, the timeline at the bottom; one screen. */
-.home-page { display: flex; flex-direction: column; height: calc(100dvh - 40px); min-height: 640px; }
+.home-page { display: flex; flex-direction: column; height: calc(calc(100 * var(--vh, 1vh)) - 40px); min-height: 640px; }
 .home-page .home-summary { flex: none; }
 .home-page .home-timeline { flex: none; margin-bottom: 0; }
 .home-brain { position: relative; flex: 1 1 auto; min-height: 260px; margin-bottom: 14px; }

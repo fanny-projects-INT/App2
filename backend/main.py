@@ -22,7 +22,7 @@ from backend.data_cache import DEFAULT_CACHE_DIR, SnapshotStore, register_mirror
 from backend.ephys_bridge import EphysService, alignment_in_use, casefold_path, discover
 from backend.recordings_bridge import RecordingsService
 from backend.config import Settings
-from backend.models import AgentRequest, AgentStreamRequest, AlignmentChoice, AuthLogin, HealthResponse, MouseSummary, MiceResponse
+from backend.models import AgentRequest, AgentStreamRequest, AlignmentChoice, AlignmentConfidence, AuthLogin, HealthResponse, MouseSummary, MiceResponse
 from dashboard.auth import AuthenticatedUser, USERS_FILE, verify_credentials
 
 
@@ -339,6 +339,15 @@ def create_app(
     def recordings_atlas() -> JSONResponse:
         return JSONResponse(recordings.atlas.meshes(), headers={"Cache-Control": "private, max-age=86400"})
 
+    @app.get("/api/recordings/atlas/region/{acronym}")
+    def recordings_atlas_region(acronym: str) -> JSONResponse:
+        if not re.fullmatch(r"[A-Za-z0-9/\-]{1,20}", acronym):
+            raise HTTPException(400, "Invalid area")
+        mesh = recordings.atlas.region_mesh(acronym)
+        if mesh is None:
+            raise HTTPException(404, f"No atlas mesh for {acronym}")
+        return JSONResponse(mesh, headers={"Cache-Control": "private, max-age=86400"})
+
     @app.get("/api/recordings/atlas/dorsal.png")
     def recordings_dorsal() -> Response:
         payload = recordings.atlas.dorsal_png()
@@ -378,6 +387,26 @@ def create_app(
             index.loc[match, "path"] = str(path)
             index.loc[match, "alignment"] = kind
             store.update("ephys_index", lambda _old: index)
+        row = recordings.summarize_one(next(index[match].itertuples(index=False)))
+        store.update("recordings", lambda value: {**value, "items": [row if item["id"] == row["id"] else item for item in value["items"]]})
+        return row
+
+    @app.post("/api/recordings/{mouse}/{date}/{probe}/alignment-confidence")
+    def recordings_alignment_confidence(mouse: str, date: str, probe: str, payload: AlignmentConfidence, request: Request) -> dict:
+        """Rate the coherence of the Alignment tab for a probe (saved with the manual / auto choice)."""
+        user = getattr(request.state, "authenticated_user", None)
+        try:
+            recordings.set_alignment_confidence(mouse, date, probe, payload.confidence, payload.note, getattr(user, "username", None) or "unknown")
+        except ValueError as error:
+            raise HTTPException(status_code=400, detail=str(error)) from error
+        except LookupError as error:
+            raise HTTPException(status_code=404, detail=str(error)) from error
+        except OSError as error:
+            raise HTTPException(status_code=503, detail=f"Could not save the confidence on the NAS: {error}") from error
+        index = ephys.index()
+        match = (index["mouse"].astype(str) == mouse) & (index["date"] == date) & (index["probe"] == probe)
+        if not match.any():
+            raise HTTPException(status_code=404, detail="Recording not found")
         row = recordings.summarize_one(next(index[match].itertuples(index=False)))
         store.update("recordings", lambda value: {**value, "items": [row if item["id"] == row["id"] else item for item in value["items"]]})
         return row

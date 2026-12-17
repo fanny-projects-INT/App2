@@ -1,3 +1,4 @@
+import { overlayRoot, viewportHeight } from '../appScale'
 /*
  * Lab assistant (2026-12-04): Claude Agent SDK behind /api/agent/stream (server-sent events).
  * Conversations live in assistantStore (they survive navigation and are saved locally);
@@ -112,10 +113,10 @@ function FigureCard({ part }: { part: FigurePart }) {
               <div><h4>{part.caption || 'Figure'}</h4></div>
               <button type="button" title="Close" aria-label="Close" onClick={() => setExpanded(false)}>{icons.close}</button>
             </header>
-            <PlotlyFigure figure={part.figure as PlotlyFigureJson} height={Math.max(420, Math.round(window.innerHeight * 0.72))} />
+            <PlotlyFigure figure={part.figure as PlotlyFigureJson} height={Math.max(420, Math.round(viewportHeight() * 0.72))} />
           </div>
         </div>,
-        document.body,
+        overlayRoot(),
       )}
     </figure>
   )

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import fnmatch
+import json
 import subprocess
 from pathlib import Path
 from typing import Iterator
@@ -13,6 +14,7 @@ _SENSITIVE_PATTERNS = (
     ".env", ".env.*", ".aws", ".ssh", ".secrets", ".streamlit", "secrets.*", "credentials*",
     "*.pem", "*.key", "id_rsa", "id_ed25519",
 )
+_NOTEBOOK_SIZE_FACTOR = 20
 
 
 class RepositoryAccessError(ValueError):
@@ -53,23 +55,62 @@ class LocalRepositoryConnector:
             for pattern in patterns
         )
 
+    def _size_limit(self, path: Path) -> int:
+        # Notebooks are mostly output images; only their cell sources are indexed and read.
+        return self.max_file_bytes * _NOTEBOOK_SIZE_FACTOR if path.suffix == ".ipynb" else self.max_file_bytes
+
+    @staticmethod
+    def _git_files(root: Path) -> list[Path] | None:
+        """Tracked and untracked-but-not-ignored files of a Git working copy, or None.
+
+        Follows each repository's .gitignore, so virtualenvs, caches and data outputs in a
+        working folder are never walked (ephys/pipeline holds ~77,000 virtualenv files)."""
+        if not (root / ".git").exists():
+            return None
+        try:
+            completed = subprocess.run(
+                ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+                cwd=root, capture_output=True, timeout=30, check=False,
+            )
+        except (OSError, subprocess.SubprocessError):
+            return None
+        if completed.returncode != 0:
+            return None
+        names = completed.stdout.decode("utf-8", errors="replace").split("\0")
+        return [root / name for name in names if name]
+
     def iter_files(self, name: str) -> Iterator[Path]:
         repo = self.repository(name)
         if not repo.path.is_dir():
             return
-        for path in repo.path.rglob("*"):
-            if not path.is_file():
-                continue
+        candidates = self._git_files(repo.path)
+        for path in candidates if candidates is not None else repo.path.rglob("*"):
             relative = path.relative_to(repo.path)
             if self._excluded(relative, _SENSITIVE_PATTERNS) or self._excluded(relative, repo.exclude):
                 continue
             if not any(fnmatch.fnmatch(path.name, pattern) for pattern in repo.include):
                 continue
             try:
-                if path.stat().st_size <= self.max_file_bytes:
+                if path.is_file() and path.stat().st_size <= self._size_limit(path):
                     yield path
             except OSError:
                 continue
+
+    def read_document(self, path: Path) -> str:
+        """Text of a file as the agent sees it: notebooks become their cell sources."""
+        text = path.read_text(encoding="utf-8", errors="replace")
+        if path.suffix != ".ipynb":
+            return text
+        try:
+            cells = json.loads(text).get("cells") or []
+        except (ValueError, AttributeError):
+            return text
+        parts = []
+        for number, cell in enumerate(cells, start=1):
+            source = cell.get("source") or ""
+            source = "".join(source) if isinstance(source, list) else str(source)
+            parts.append(f"# %% [{cell.get('cell_type', 'code')}] cell {number}\n{source.rstrip()}")
+        return "\n\n".join(parts) + "\n"
 
     def list_files(self, name: str, limit: int = 200) -> list[str]:
         repo = self.repository(name)
@@ -79,9 +120,12 @@ class LocalRepositoryConnector:
         if start_line < 1 or end_line < start_line or end_line - start_line > 500:
             raise RepositoryAccessError("Plage de lignes invalide (maximum 500 lignes)")
         path = self._safe_path(name, relative_path)
-        if not path.is_file() or path.stat().st_size > self.max_file_bytes:
+        relative = path.relative_to(self.repository(name).path)
+        if self._excluded(relative, _SENSITIVE_PATTERNS):
+            raise RepositoryAccessError("Fichier sensible: lecture refusée")
+        if not path.is_file() or path.stat().st_size > self._size_limit(path):
             raise RepositoryAccessError("Fichier absent ou trop volumineux")
-        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+        lines = self.read_document(path).splitlines()
         return "\n".join(f"{number}: {lines[number - 1]}" for number in range(start_line, min(end_line, len(lines)) + 1))
 
     def git_status(self, name: str) -> str:

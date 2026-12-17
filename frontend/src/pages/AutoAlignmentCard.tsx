@@ -6,7 +6,7 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../api'
-import type { AlignmentKind, AlignmentPlacement, AutoAlignmentProfile, CosmosSegment, DecoderProfile, RecordingRow, RecordingSegment } from '../types'
+import type { AlignmentKind, AlignmentPlacement, AutoAlignmentProfile, CosmosSegment, DecoderProfile, RecordingRow, RecordingSegment, AlignmentConfidence } from '../types'
 
 const PAD_TOP = 34
 const PAD_BOTTOM = 30
@@ -67,6 +67,9 @@ function useBoxSize() {
 export function AutoAlignmentCard({ row, className = '', onRowChange }: { row: RecordingRow; className?: string; onRowChange?: (row: RecordingRow) => void }) {
   const [state, setState] = useState<{ id: string; data: AutoAlignmentProfile | null; error: string }>({ id: '', data: null, error: '' })
   const [box, size] = useBoxSize()
+  // Reload the profile only when what it draws changes (probe, alignment in use, manual shift),
+  // not when another field of the row does (the confidence, for instance).
+  const profileKey = `${row.id}|${row.alignment?.used ?? 'manual'}|${row.alignment?.manual_shift_um ?? 0}`
   useEffect(() => {
     if (!row.auto_alignment.available) return
     const controller = new AbortController()
@@ -74,7 +77,8 @@ export function AutoAlignmentCard({ row, className = '', onRowChange }: { row: R
       .then((data) => setState({ id: row.id, data, error: '' }))
       .catch((reason: Error) => { if (reason.name !== 'AbortError') setState({ id: row.id, data: null, error: reason.message }) })
     return () => controller.abort()
-  }, [row])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profileKey])
 
   const data = state.id === row.id ? state.data : null
   const error = state.id === row.id ? state.error : ''
@@ -90,8 +94,8 @@ export function AutoAlignmentCard({ row, className = '', onRowChange }: { row: R
   const inUse = !shown ? null : used === 'auto' && shift === savedShift
     ? { placement: shown.auto, label: 'auto' }
     : { placement: shown.current, label: shift !== savedShift ? `manual ${fmtShift(shift)} · preview` : shift ? `manual ${fmtShift(shift)}` : 'manual' }
-  // Reload the profile after a save, so the manual column and the decoder scores follow the new shift.
-  const onSaved = (next: RecordingRow) => { onRowChange?.(next); setState((value) => ({ ...value, id: '' })) }
+  // After a save the new row changes profileKey, which reloads the profile (manual column, decoder scores).
+  const onSaved = (next: RecordingRow) => onRowChange?.(next)
 
   return <section className={`rec-card rec-autoalign ${className}`}>
     <div className="rec-card-head rec-aa-head-row">
@@ -108,6 +112,42 @@ export function AutoAlignmentCard({ row, className = '', onRowChange }: { row: R
       {classes.map((item) => <span key={item.acronym}><i style={{ background: item.color }} />{item.acronym === 'void' ? 'outside brain' : item.acronym === 'root' ? 'root (fibres, ventricles)' : item.acronym}</span>)}
     </div>}
   </section>
+}
+
+const CONFIDENCE_LEVELS: Array<[AlignmentConfidence, string, string]> = [
+  ['low', 'Low', 'The views disagree: regions are uncertain'],
+  ['medium', 'Medium', 'Mostly coherent, with a doubtful part'],
+  ['high', 'High', 'Histology, decoders, units and RMS agree'],
+]
+
+/**
+ * Hand rating of how coherent the Alignment tab is for this probe. Saved with the manual / auto choice
+ * (auto_alignment/probeXX/alignment_choice.json); clicking the level in use clears it.
+ */
+function ConfidenceRating({ row, onSaved }: { row: RecordingRow; onSaved: (row: RecordingRow) => void }) {
+  const saved = row.alignment?.confidence ?? null
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  useEffect(() => setError(''), [row.id])
+  const save = (level: AlignmentConfidence | null) => {
+    if (saving) return
+    setSaving(true); setError('')
+    api.setAlignmentConfidence(row.mouse, row.date, row.probe, level)
+      .then(onSaved)
+      .catch((reason: Error) => setError(reason.message))
+      .finally(() => setSaving(false))
+  }
+  const by = row.alignment?.confidence_by
+  const at = row.alignment?.confidence_at?.slice(0, 10)
+  return <div className="rec-aa-group">
+    {error && <span className="rec-aa-choice-note lvl-bad">{error}</span>}
+    <span className="rec-aa-group-label" title={saved && by ? `Rated by ${by}${at ? ` · ${at}` : ''}` : 'How coherent this tab is: histology, decoders, units and RMS'}>Confidence</span>
+    <div className="rec-segmented light" role="radiogroup" aria-label="Alignment confidence">
+      {CONFIDENCE_LEVELS.map(([level, label, hint]) => <button key={level} type="button" role="radio" aria-checked={saved === level}
+        className={`conf-${level} ${saved === level ? 'on' : ''}`} title={saved === level ? 'Click again to clear' : hint} disabled={saving}
+        onClick={() => save(saved === level ? null : level)}>{label}</button>)}
+    </div>
+  </div>
 }
 
 /**
@@ -139,12 +179,15 @@ function AlignmentChoice({ row, shift, onShift, onSaved }: {
   const pending = shift !== savedShift
   return <div className="rec-aa-choice">
     {error && <span className="rec-aa-choice-note lvl-bad">{error}</span>}
-    <div className={`rec-aa-shift ${pending ? 'pending' : ''}`} title="Move the manual alignment along the track (+ = towards the surface, the sign of the auto offset)">
-      <span>Manual shift</span>
-      <button type="button" onClick={() => step(-SHIFT_STEP)} disabled={!!saving || shift <= -SHIFT_MAX} aria-label="Shift the manual alignment 50 µm deeper">−</button>
-      <b>{fmtShift(shift)}</b>
-      <button type="button" onClick={() => step(SHIFT_STEP)} disabled={!!saving || shift >= SHIFT_MAX} aria-label="Shift the manual alignment 50 µm towards the surface">+</button>
-      {/* Always shown (greyed out when nothing is pending) so − and + never move. */}
+    <ConfidenceRating row={row} onSaved={onSaved} />
+    <div className={`rec-aa-group rec-aa-shift ${pending ? 'pending' : ''}`} title="Move the manual alignment along the track (+ = towards the surface, the sign of the auto offset)">
+      <span className="rec-aa-group-label">Manual shift</span>
+      <div className="rec-segmented light rec-aa-shift-steps">
+        <button type="button" onClick={() => step(-SHIFT_STEP)} disabled={!!saving || shift <= -SHIFT_MAX} aria-label="Shift the manual alignment 50 µm deeper">−</button>
+        <b>{fmtShift(shift)}</b>
+        <button type="button" onClick={() => step(SHIFT_STEP)} disabled={!!saving || shift >= SHIFT_MAX} aria-label="Shift the manual alignment 50 µm towards the surface">+</button>
+      </div>
+      {/* Always shown (greyed out when nothing is pending) so the buttons never move. */}
       <span className={`rec-aa-shift-actions ${pending ? '' : 'idle'}`}>
         <button type="button" className="apply" onClick={() => save('manual', shift, 'shift')} disabled={!!saving || !pending}>{saving === 'shift' ? 'Saving…' : 'Apply'}</button>
         <button type="button" className="reset" onClick={() => onShift(savedShift)} disabled={!!saving || !pending}>Cancel</button>

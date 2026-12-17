@@ -175,7 +175,7 @@ function tooltipFor(bucket: Bucket, view: TimelineView, items: TimelineEvent[]) 
   return [`${bucket.title} · ${items.length} session${items.length > 1 ? 's' : ''}`, ...lines].join('\n')
 }
 
-export function ActivityTimeline({ events, source, title = 'Global activity', fromFirstSession = false, daysOnly = false, toLastSession = false }: { events: TimelineEvent[]; source: string; title?: string; fromFirstSession?: boolean; daysOnly?: boolean; toLastSession?: boolean }) {
+export function ActivityTimeline({ events, source, title = 'Global activity', fromFirstSession = false, daysOnly = false, toLastSession = false, windowDays }: { events: TimelineEvent[]; source: string; title?: string; fromFirstSession?: boolean; daysOnly?: boolean; toLastSession?: boolean; windowDays?: number }) {
   // toLastSession (one mouse's sheet): the timeline runs from its first to its last session and fits the width.
   const latest = toLastSession ? events.reduce<string | null>((max, event) => (!max || event.date > max ? event.date : max), null) : null
   const last = latest ? parseDay(latest) : undefined
@@ -198,8 +198,11 @@ export function ActivityTimeline({ events, source, title = 'Global activity', fr
   }, [])
   // Days and weeks: the visible window holds exactly the last month (days) or the last 10 months (weeks);
   // earlier columns stay reachable by scrolling left.
-  const shown = last ? buildBuckets(view, first, last).length : view === 'months' ? 0 : buildBuckets(view, usual).length
-  const columnWidth = view === 'months' ? 44 : Math.max(view === 'days' ? 22 : 24, (visibleWidth - 124) / Math.max(1, shown))
+  // windowDays (All mice sheet): the days view shows that many days at once; earlier ones by scrolling left.
+  const shown = windowDays && view === 'days' ? windowDays : last ? buildBuckets(view, first, last).length : view === 'months' ? 0 : buildBuckets(view, usual).length
+  // A fixed window packs its days tighter: narrower lane labels and day columns, so 4 weeks fit a mouse's sheet.
+  const labelWidth = windowDays ? 106 : 124
+  const columnWidth = view === 'months' ? 44 : Math.max(view === 'days' ? (windowDays ? 15 : 22) : 24, (visibleWidth - labelWidth) / Math.max(1, shown))
   // Stay pinned to the latest column while the layout settles (fonts, data, window size),
   // until the user scrolls back in time themselves.
   const pinned = useRef(true)
@@ -235,7 +238,7 @@ export function ActivityTimeline({ events, source, title = 'Global activity', fr
         </div>}
       </div>
       <div className="activity-scroll" ref={scroller} onScroll={onTimelineScroll}>
-        <div className={`activity-grid view-${view}`} style={{ gridTemplateColumns: `124px repeat(${buckets.length}, minmax(${columnWidth}px, 1fr))`, minWidth: 124 + buckets.length * columnWidth }}>
+        <div className={`activity-grid view-${view}`} style={{ gridTemplateColumns: `${labelWidth}px repeat(${buckets.length}, minmax(${columnWidth}px, 1fr))`, minWidth: labelWidth + buckets.length * columnWidth }}>
           <div className="activity-corner" />
           {buckets.map((bucket) => (
             <div key={`head-${bucket.key}`} title={bucket.title} className={`activity-day ${bucket.shade ? 'week-even' : 'week-odd'} ${bucket.boundary ? 'week-start' : ''} ${bucket.current ? 'today' : ''}`}>

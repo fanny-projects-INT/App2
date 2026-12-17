@@ -64,6 +64,12 @@ class AgentStreamRequest(BaseModel):
     session_id: str | None = None
 
 
+class AlignmentConfidence(BaseModel):
+    """How coherent the Alignment tab is for a probe; None clears it."""
+    confidence: Literal["high", "medium", "low"] | None
+    note: str | None = Field(default=None, max_length=500)
+
+
 class AlignmentChoice(BaseModel):
     """Alignment used for a probe: the manual (histology) one or the auto-alignment proposal."""
     choice: Literal["manual", "auto"]

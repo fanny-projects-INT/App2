@@ -202,3 +202,32 @@ class ManualShiftTests(unittest.TestCase):
             service.set_alignment_choice("M1", "2026-01-01", "probe00", "manual", "tester", 0)
             self.assertFalse((folder / "channel_locations.manual_shifted.json").exists())
             self.assertEqual(alignment_in_use(session, "probe00", manual), (manual, "manual"))
+
+    def test_confidence_is_saved_with_the_choice_and_survives_it(self):
+        import pandas as pd
+        from backend.ephys_bridge import read_alignment_choice
+        from backend.recordings_bridge import RecordingsService
+
+        with tempfile.TemporaryDirectory() as directory:
+            session = Path(directory) / "M1" / "2026_01_01"
+            (session / "alf" / "probe00").mkdir(parents=True)
+            index = pd.DataFrame([{"mouse": "M1", "date": "2026-01-01", "probe": "probe00", "session_dir": str(session)}])
+            service = RecordingsService(Path(directory), ATLAS_DIR, lambda: index)
+            # A confidence alone, before any manual / auto choice: no choice is invented.
+            service.set_alignment_confidence("M1", "2026-01-01", "probe00", "medium", "  decoders disagree at the tip ", "tester")
+            saved = read_alignment_choice(session, "probe00")
+            self.assertEqual((saved["confidence"], saved["confidence_note"], saved["confidence_by"]), ("medium", "decoders disagree at the tip", "tester"))
+            self.assertNotIn("choice", saved)
+            # Choosing the alignment keeps the confidence, and rating again keeps the choice.
+            service.set_alignment_choice("M1", "2026-01-01", "probe00", "manual", "tester", 0)
+            self.assertEqual(read_alignment_choice(session, "probe00")["confidence"], "medium")
+            service.set_alignment_confidence("M1", "2026-01-01", "probe00", "high", None, "tester")
+            saved = read_alignment_choice(session, "probe00")
+            self.assertEqual((saved["choice"], saved["confidence"], saved["confidence_note"]), ("manual", "high", ""))
+            with self.assertRaises(ValueError):
+                service.set_alignment_confidence("M1", "2026-01-01", "probe00", "excellent", None, "tester")
+            # Cleared: the choice stays, the confidence keys go.
+            service.set_alignment_confidence("M1", "2026-01-01", "probe00", None, None, "tester")
+            saved = read_alignment_choice(session, "probe00")
+            self.assertEqual(saved["choice"], "manual")
+            self.assertFalse(any(key.startswith("confidence") for key in saved))

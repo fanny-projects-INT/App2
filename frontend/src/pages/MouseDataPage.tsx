@@ -1,3 +1,4 @@
+import { viewportHeight as screenHeight } from '../appScale'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Layout } from 'plotly.js'
@@ -130,7 +131,7 @@ function DetailCard({ title, color, background, rows }: { title: string; color: 
 
 function CommentCard({ value }: { value: unknown }) {
   return <section className="alyx-detail-card alyx-comment-card" style={{ '--detail-color': '#d1833f', '--detail-bg': '#faeedf' } as React.CSSProperties}>
-    <h3>Commentaires</h3><p>{text(value, 'Aucun commentaire pour cette session.')}</p>
+    <h3>Comments</h3><p>{text(value, 'No comment for this session.')}</p>
   </section>
 }
 
@@ -288,14 +289,14 @@ export function SessionFocus({ mouse, options, initial, sessionsLoading }: { mou
   const [replayTime, setReplayTime] = useState(0)
   const [replayPlaying, setReplayPlaying] = useState(false)
   const [replayRate, setReplayRate] = useState(1)
-  const [viewportHeight, setViewportHeight] = useState(() => window.innerHeight)
+  const [viewportHeight, setViewportHeight] = useState(() => screenHeight())
   const iframeRef = useRef<HTMLIFrameElement | null>(null)
   const [ephysReplay, setEphysReplay] = useState<{ data: EphysReplayData | null; reason: string | null } | null>(null)
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const timelineCursorRef = useRef<HTMLSpanElement | null>(null)
   const strategyCursorRef = useRef<HTMLSpanElement | null>(null)
   useEffect(() => {
-    const updateViewportHeight = () => setViewportHeight(window.innerHeight)
+    const updateViewportHeight = () => setViewportHeight(screenHeight())
     window.addEventListener('resize', updateViewportHeight)
     return () => window.removeEventListener('resize', updateViewportHeight)
   }, [])

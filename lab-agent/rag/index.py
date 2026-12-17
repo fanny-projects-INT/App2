@@ -106,7 +106,7 @@ class LocalCodeIndex:
                 old = existing.get(relative)
                 if old and old["mtime_ns"] == stat.st_mtime_ns and old["size"] == stat.st_size:
                     continue
-                content = path.read_text(encoding="utf-8", errors="replace")
+                content = connector.read_document(path)
                 digest = self._digest(content)
                 if old:
                     db.execute("DELETE FROM documents_fts WHERE rowid = ?", (old["id"],))

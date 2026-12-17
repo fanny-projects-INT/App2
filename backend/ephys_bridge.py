@@ -28,6 +28,10 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 ALIGNMENT_CHOICES = ("manual", "auto")
+#: How much the Alignment tab agrees with itself (histology, decoders, units, RMS), as in IBL's alignment QC.
+ALIGNMENT_CONFIDENCES = ("high", "medium", "low")
+CONFIDENCE_KEYS = ("confidence", "confidence_note", "confidence_at", "confidence_by")
+CHOICE_KEYS = ("choice", "manual_shift_um", "decided_at", "decided_by")
 
 
 def alignment_choice_path(session_dir: Path, probe: str) -> Path:
@@ -37,7 +41,9 @@ def alignment_choice_path(session_dir: Path, probe: str) -> Path:
 
 
 def read_alignment_choice(session_dir: Path, probe: str) -> dict:
-    """``{"choice": "manual" | "auto", "manual_shift_um", "decided_at", "decided_by"}``, or ``{}`` when none was made.
+    """``{"choice": "manual" | "auto", "manual_shift_um", "decided_at", "decided_by"}`` plus the alignment confidence
+    (``confidence``: high | medium | low, ``confidence_note``, ``confidence_at``, ``confidence_by``); either part may be
+    absent, and ``{}`` when neither was saved.
 
     ``manual_shift_um`` (multiple of 50, > 0 = channels moved towards the brain surface, the sign of the
     auto-alignment offset) shifts the manual alignment along the track; see ``manual_shifted_path``."""
@@ -46,7 +52,12 @@ def read_alignment_choice(session_dir: Path, probe: str) -> dict:
             value = json.load(stream)
     except (OSError, ValueError):
         return {}
-    return value if isinstance(value, dict) and value.get("choice") in ALIGNMENT_CHOICES else {}
+    if not isinstance(value, dict):
+        return {}
+    out = {key: value[key] for key in CHOICE_KEYS if key in value} if value.get("choice") in ALIGNMENT_CHOICES else {}
+    if value.get("confidence") in ALIGNMENT_CONFIDENCES:
+        out.update({key: value[key] for key in CONFIDENCE_KEYS if key in value})
+    return out
 
 
 def manual_shift_of(choice: dict) -> int:

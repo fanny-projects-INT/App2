@@ -1,7 +1,4 @@
-import type {
-  AlyxData, AlyxSession, ArenaOverview, ArenaSession, BehaviorOverview, BehaviorSessionDetail, BehaviorSessionOption, EphysAnalysis, EphysInventory,
-  HistologyInfo, MiceResponse, MouseSummary, ProbeScene, AlignmentKind, AutoAlignmentProfile, RecordingRow, RecordingsAtlas, RecordingsCatalog, NeuralEvent, NeuralUnit, PopulationResponse, UnitResponse, UnitWaveformResponse
-} from './types'
+import type { AlyxData, AlyxSession, ArenaOverview, ArenaSession, BehaviorOverview, BehaviorSessionDetail, BehaviorSessionOption, EphysAnalysis, EphysInventory, HistologyInfo, MiceResponse, MouseSummary, ProbeScene, AlignmentKind, AutoAlignmentProfile, RecordingRow, RecordingsAtlas, RecordingsCatalog, NeuralEvent, NeuralUnit, PopulationResponse, UnitResponse, UnitWaveformResponse, AlignmentConfidence, AtlasMesh } from './types'
 import type { EphysReplayData } from './components/EphysReplay'
 
 export type AuthUser = { username: string; role: string }
@@ -73,7 +70,9 @@ export const api = {
   recordings: (signal?: AbortSignal) => getJson<RecordingsCatalog>('/api/recordings', signal),
   /** ``manualShift`` (µm, multiple of 50, > 0 towards the surface) moves the manual alignment along the track; omitted keeps the saved one. */
   setAlignmentChoice: (mouse: string, date: string, probe: string, choice: AlignmentKind, manualShift?: number) => postJson<RecordingRow>(`/api/recordings/${encodeURIComponent(mouse)}/${date}/${encodeURIComponent(probe)}/alignment-choice`, manualShift === undefined ? { choice } : { choice, manual_shift_um: manualShift }),
+  setAlignmentConfidence: (mouse: string, date: string, probe: string, confidence: AlignmentConfidence | null, note?: string) => postJson<RecordingRow>(`/api/recordings/${encodeURIComponent(mouse)}/${date}/${encodeURIComponent(probe)}/alignment-confidence`, { confidence, note: note ?? null }),
   recordingAutoAlignment: (mouse: string, date: string, probe: string, signal?: AbortSignal) => getJson<AutoAlignmentProfile>(`/api/recordings/${encodeURIComponent(mouse)}/${date}/${encodeURIComponent(probe)}/auto-alignment`, signal),
+  recordingsAtlasRegion: (acronym: string, signal?: AbortSignal) => getJson<AtlasMesh>(`/api/recordings/atlas/region/${encodeURIComponent(acronym)}`, signal),
   recordingsAtlas: (signal?: AbortSignal) => getJson<RecordingsAtlas>('/api/recordings/atlas?v=flat2', signal), // bump v when the atlas payload changes (served with a 1-day cache)
   ephysPopulation: (mouse: string, date: string, probe: string, event: string, signal?: AbortSignal) =>
     getJson<PopulationResponse>(`/api/mice/${encodeURIComponent(mouse)}/ephys/sessions/${date}/${encodeURIComponent(probe)}/population?event=${encodeURIComponent(event)}`, signal),

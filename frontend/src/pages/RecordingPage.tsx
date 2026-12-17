@@ -11,6 +11,30 @@ import type { BehaviorSessionOption } from '../types'
 import { ShankStrip, fmtDate } from './RecordingsCatalog'
 import type { RecordingTab } from './recordingTabs'
 
+/** Recording picker drawn like the MouseSelector (white menu), instead of a native select. */
+function RecordingSelector({ options, selected, onChange }: {
+  options: Array<{ value: string, label: string }>
+  selected: string
+  onChange: (value: string) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const rootRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const close = (event: MouseEvent) => { if (!rootRef.current?.contains(event.target as Node)) setOpen(false) }
+    document.addEventListener('mousedown', close)
+    return () => document.removeEventListener('mousedown', close)
+  }, [])
+  const current = options.find((option) => option.value === selected)
+  return (
+    <div className="mouse-selector rec-session-selector" ref={rootRef}>
+      <button type="button" className="mouse-selector-trigger" onClick={() => setOpen(!open)} disabled={!options.length} aria-label="Select a recording" aria-expanded={open}>{current?.label ?? 'No recording'}</button>
+      {open && <div className="mouse-selector-menu">
+        <div className="mouse-selector-options">{options.map((option) => <button type="button" key={option.value} className={option.value === selected ? 'selected' : ''} onClick={() => { onChange(option.value); setOpen(false) }}>{option.label}</button>)}</div>
+      </div>}
+    </div>
+  )
+}
+
 type HistologyMode = 'split' | 'merge' | '0' | '1'
 const HISTOLOGY_MODES: Array<[HistologyMode, string]> = [['split', 'C0 | C1'], ['merge', 'Merge']]
 
@@ -178,9 +202,7 @@ export function RecordingPage({ row, rows, atlas, atlasError, tab, onRowChange, 
     {slot && createPortal(<div className="rec-picker">
       <MouseSelector mice={mice} selected={row.mouse} onChange={(mouse) => { const first = byMouse.get(mouse)?.[0]; if (first) onPick(first.id) }} />
       <button type="button" className="rec-icon-button" onClick={() => onStep(-1)} disabled={position.index <= 0} aria-label="Previous recording" title="Previous (←)">‹</button>
-      <select className="session-header-select" aria-label="Select a recording" value={row.id} onChange={(event) => onPick(event.target.value)}>
-        {sameMouse.map((item) => <option key={item.id} value={item.id}>{fmtDate(item.date)} · {item.probe}</option>)}
-      </select>
+      <RecordingSelector options={sameMouse.map((item) => ({ value: item.id, label: `${fmtDate(item.date)} · ${item.probe}` }))} selected={row.id} onChange={onPick} />
       <button type="button" className="rec-icon-button" onClick={() => onStep(1)} disabled={position.index >= position.total - 1} aria-label="Next recording" title="Next (→)">›</button>
       <ResultsBadge status={row.results} />
     </div>, slot)}

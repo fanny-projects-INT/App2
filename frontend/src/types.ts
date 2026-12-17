@@ -152,7 +152,11 @@ export type RecordingRow = {
     has_figure?: boolean; segments?: RecordingSegment[]; shank_ccf?: number[][]; shank_regions?: string[]; shank_colors?: string[]
   }
   /** Alignment the regions, units and track come from; ``choice`` is set once someone chose it. */
-  alignment?: { used: AlignmentKind; choice?: AlignmentKind; manual_shift_um?: number; decided_at?: string; decided_by?: string; delta_um?: number | null }
+  alignment?: {
+    used: AlignmentKind; choice?: AlignmentKind; manual_shift_um?: number; decided_at?: string; decided_by?: string; delta_um?: number | null
+    /** How coherent the Alignment tab is (histology, decoders, units, RMS), rated by hand. */
+    confidence?: AlignmentConfidence; confidence_note?: string; confidence_at?: string; confidence_by?: string
+  }
   /** Behavior of the recording day, joined from the VFT database. */
   behavior?: { correct_bouts: number | null }
   geometry: {
@@ -212,3 +216,5 @@ export type NeuralUnit = {
 }
 export type UnitResponse = { waveform_figure: unknown; acg_figure: unknown; raster_figure: unknown; psth_figure: unknown; trials: number; valid_trials: number }
 export type UnitWaveformResponse = { waveform_figure: unknown; raw_spikes: number }
+
+export type AlignmentConfidence = 'high' | 'medium' | 'low'

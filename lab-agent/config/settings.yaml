@@ -7,6 +7,20 @@ repositories:
     path: ..
     include: ["*.py", "*.md", "*.toml", "*.yaml", "*.yml", "*.ts", "*.tsx", "*.css"]
     exclude: [".git", ".venv", "__pycache__", "node_modules", ".lab-agent", ".lab-agent-claude", ".secrets", ".streamlit", "lab-agent", ".backup", ".cache", "dist"]
+  # The user's own working copies (2026-12-17): the agent sees them as they are, uncommitted
+  # work included; never pulled automatically. Files come from `git ls-files`, so each
+  # repository's .gitignore applies (virtualenvs, caches, outputs).
+  - name: ephys
+    path: ../../ephys
+    include: ["*.py", "*.md", "*.ipynb", "*.toml", "*.yaml", "*.yml", "*.txt"]
+  - name: global_package
+    path: ../../global_package
+    include: ["*.py", "*.md", "*.ipynb", "*.toml", "*.yaml", "*.yml", "*.txt", "*.bonsai", "*.json"]
+    # ~600 per-mouse copies of the BonsaiFun workflows: noise for search.
+    exclude: [".git", ".venv", "__pycache__", "BonsaiFun_MiceDependant"]
+  - name: analysis
+    path: ../../analysis
+    include: ["*.py", "*.md", "*.ipynb", "*.toml", "*.yaml", "*.yml", "*.txt"]
 nas:
   enabled: false
   roots: []

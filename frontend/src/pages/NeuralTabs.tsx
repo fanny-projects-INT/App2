@@ -3,6 +3,7 @@
  * Activity shows the response by region (correct bouts), the RMS and a raw-data view that opens full screen;
  * Units lists the spikepack units and shows the selected one.
  */
+import { overlayRoot } from '../appScale'
 import { ScrollArea } from './RecordingsCatalog'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
@@ -39,15 +40,57 @@ function Fill({ figure, empty }: { figure: unknown; empty: string }) {
   return figure ? <PlotlyFigure figure={figure as PlotlyFigureJson} fill /> : <div className="empty-state">{empty}</div>
 }
 
+/**
+ * The "Good units" column of the Alignment tab, full size: each good unit at its depth (µm from the tip)
+ * and firing rate (log scale), coloured by its region, sized by its amplitude; the regions run down the left.
+ */
+function goodUnitsFigure(row: RecordingRow): PlotlyFigureJson {
+  const top = Math.max(3840, ...row.segments.map((item) => item.to_um))
+  const colorOf = new Map(row.segments.map((item) => [item.acronym, item.color]))
+  const byRegion = new Map<string, typeof row.units.good_units>()
+  for (const unit of row.units.good_units) byRegion.set(unit[4], [...(byRegion.get(unit[4]) ?? []), unit])
+  const strip = [0.005, 0.05]
+  return {
+    data: [...byRegion.entries()].map(([region, units]) => ({
+      type: 'scatter', mode: 'markers', name: region, showlegend: false,
+      x: units.map(([, , rate]) => Math.max(0.05, rate ?? 0.05)),
+      y: units.map(([, depth]) => depth),
+      text: units.map(([unit, depth, rate, amplitude]) => `Unit ${unit} · ${region}<br>${Math.round(depth)} µm · ${rate === null ? '—' : rate.toFixed(2)} Hz${amplitude ? ` · ${Math.round(Math.abs(amplitude))} µV` : ''}`),
+      hovertemplate: '%{text}<extra></extra>',
+      marker: {
+        color: colorOf.get(region) ?? '#8a97a5', opacity: 0.85, line: { width: 0.5, color: 'rgba(20,30,40,0.35)' },
+        size: units.map(([, , , amplitude]) => amplitude ? Math.min(14, 5 + Math.abs(amplitude) / 35) : 6),
+      },
+    })),
+    layout: {
+      margin: { l: 58, r: 14, t: 8, b: 40 },
+      xaxis: { type: 'log', domain: [strip[1] + 0.03, 1], range: [Math.log10(0.05), Math.log10(60)], title: { text: 'Firing rate (Hz)' }, tickvals: [0.1, 1, 10], ticktext: ['0.1', '1', '10'], zeroline: false },
+      // Depth axis at the left edge, outside the region band.
+      yaxis: { range: [0, top], title: { text: 'Depth from tip (µm)' }, zeroline: false, anchor: 'free', position: 0 },
+      // Regions of the alignment in use, as a band on the left like the Alignment tab.
+      shapes: row.segments.map((item) => ({
+        type: 'rect', xref: 'paper', yref: 'y', x0: strip[0], x1: strip[1], y0: item.from_um, y1: item.to_um,
+        fillcolor: item.color, line: { width: 0.5, color: 'rgba(255,255,255,0.7)' }, layer: 'below',
+      })),
+      annotations: row.segments.filter((item) => item.to_um - item.from_um > 160).map((item) => ({
+        xref: 'paper', yref: 'y', x: (strip[0] + strip[1]) / 2, y: (item.from_um + item.to_um) / 2,
+        text: item.acronym, showarrow: false, font: { size: 9, color: '#1d2733' }, textangle: -90,
+      })),
+      hovermode: 'closest',
+    },
+    config: { displayModeBar: false },
+  } as PlotlyFigureJson
+}
+
 export function ActivityView({ row }: { row: RecordingRow }) {
   const rms = useFetch<{ figure: unknown; units_figure: unknown; units_error: string | null }>(row.id, (signal) => api.ephysRms(row.mouse, row.date, row.probe, signal))
+  const unitsFigure = useMemo(() => row.units.good_units.length ? goodUnitsFigure(row) : null, [row])
   return <div className="neural-grid">
     <Panel title="RMS over time">
       {rms.error ? <div className="empty-state">{rms.error}</div> : rms.dataKey === row.id && rms.data ? <Fill figure={rms.data.figure} empty="No saved RMS." /> : <LoadingState label="Loading RMS…" />}
     </Panel>
-    <Panel title="Good units over time">
-      {rms.error ? <div className="empty-state">{rms.error}</div> : rms.dataKey === row.id && rms.data
-        ? <Fill figure={rms.data.units_figure} empty={rms.data.units_error ?? 'No good units.'} /> : <LoadingState label="Loading units…" />}
+    <Panel title="Good units along the probe">
+      <Fill figure={unitsFigure} empty="No good units." />
     </Panel>
     <RawView row={row} />
   </div>
@@ -65,7 +108,7 @@ function RawView({ row }: { row: RecordingRow }) {
     <RawPicture row={row} start={start} duration={duration} onGo={go} columns={1000} />
     {large && createPortal(<RawOverlay title={`${row.mouse} · ${row.date} · ${row.probe} · ${note}`} onClose={() => setLarge(false)}>
       <RawPicture row={row} start={start} duration={duration} onGo={go} columns={2400} />
-    </RawOverlay>, document.body)}
+    </RawOverlay>, overlayRoot())}
   </Panel>
 }
 

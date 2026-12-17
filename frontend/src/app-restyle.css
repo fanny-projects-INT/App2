@@ -176,19 +176,19 @@ h1 { color: var(--rs-ink); font-size: 24px; font-weight: 600; letter-spacing: -.
 .login-card button { border-radius: 6px; background: var(--rs-ink); }
 
 /* Top bar on narrower screens: selectors on one row, tabs on their own row below */
-@media (max-width: 1280px) {
+@media (max-width: 999px) {
   .topbar { flex-wrap: wrap; row-gap: 0; height: auto; min-height: 0; padding-top: 10px; }
   .topbar-actions { order: 1; width: 100%; justify-content: flex-end; gap: 8px; }
   .top-tabs { order: 2; flex: 1 1 100%; min-width: 0; height: 44px; gap: 20px; }
   .top-tabs button { padding-inline: 2px; font-size: 13px; }
-  .session-header-select { width: min(320px, 60vw); }
-  .session-focus { height: calc(100dvh - 112px); }
+  .session-header-select { width: min(320px, calc(60 * var(--vw, 1vw))); }
+  .session-focus { height: calc(calc(100 * var(--vh, 1vh)) - 112px); }
 }
 
 /* ---------- Style pass 2 (2026-12-03) ---------- */
 
 /* Loading: small, quiet spinner */
-.async-state { min-height: 40vh; gap: 10px; color: var(--rs-ink-3); font-size: 13px; }
+.async-state { min-height: calc(40 * var(--vh, 1vh)); gap: 10px; color: var(--rs-ink-3); font-size: 13px; }
 .spinner { width: 16px; height: 16px; border: 2px solid var(--rs-line); border-top-color: var(--rs-accent); }
 
 /* Empty and error states: one quiet style everywhere */
@@ -252,14 +252,14 @@ html { scrollbar-gutter: stable; }
 
 main, main:has(.session-focus) { padding: 24px 32px 40px; background: transparent; }
 .mouse-data-page:has(.session-focus) { padding-top: 0; }
-.session-focus { padding: 0; height: calc(100dvh - 56px - 24px - 16px); }
+.session-focus { padding: 0; height: calc(calc(100 * var(--vh, 1vh)) - 56px - 24px - 16px); }
 main:has(.session-focus) { padding-bottom: 16px; }
 
-@media (max-width: 1280px) {
+@media (max-width: 999px) {
   .topbar { height: auto; min-height: 0; padding: 10px 24px 0; }
   .top-tabs { height: 44px; }
   main, main:has(.session-focus) { padding-inline: 24px; }
-  .session-focus { height: calc(100dvh - 90px - 24px - 16px); }
+  .session-focus { height: calc(calc(100 * var(--vh, 1vh)) - 90px - 24px - 16px); }
 }
 main > .page > .info-card-row:first-child { margin-top: 0; }
 
@@ -298,7 +298,7 @@ main > .page > .info-card-row:first-child { margin-top: 0; }
 .analysis-card header button:hover, .analysis-modal-box header button:hover { background: #f4f6f8; color: var(--rs-ink); }
 .analysis-modal { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 32px; background: rgb(22 32 43 / 35%); }
 .analysis-modal-box { width: min(1200px, 100%); padding: 20px 24px 14px; border-radius: 12px; background: var(--rs-surface); box-shadow: 0 20px 50px rgb(22 32 43 / 20%); }
-@media (max-width: 1100px) {
+@media (max-width: 999px) {
   .analysis-grid.cols-3, .analysis-grid.cols-2 { grid-template-columns: minmax(0, 1fr); }
 }
 
@@ -309,8 +309,8 @@ main > .page > .info-card-row:first-child { margin-top: 0; }
 /* Behavior analysis fits the window (2026-12-04): failures in one row of 4, tighter section gap */
 .analysis-cards { gap: 20px; }
 .analysis-grid.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-@media (max-width: 1300px) { .analysis-grid.cols-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 1100px) { .analysis-grid.cols-4 { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 999px) { .analysis-grid.cols-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 999px) { .analysis-grid.cols-4 { grid-template-columns: minmax(0, 1fr); } }
 
 /* VFT / Arena sessions as a table with a sticky column header (2026-12-04) */
 .alyx-session-list { overflow: clip; }
@@ -331,7 +331,7 @@ main > .page > .info-card-row:first-child { margin-top: 0; }
 @media (max-width: 900px) { .alyx-session-list { overflow-x: auto; } .alyx-session-columns { position: static; } .alyx-session-columns:not(.arena) { min-width: 1260px; } }
 
 /* VFT / Arena table v2 (2026-12-04): the table body scrolls, not the page; blue-tinted header; even column rhythm */
-.alyx-session-list { max-height: calc(100vh - 124px); overflow: auto; overscroll-behavior: contain; }
+.alyx-session-list { max-height: calc(calc(100 * var(--vh, 1vh)) - 124px); overflow: auto; overscroll-behavior: contain; }
 .alyx-session-columns {
   top: 0; height: 38px;
   background: #eaf1f8; border-bottom: 1px solid #d3e0ec;
@@ -394,14 +394,14 @@ main > .page > .info-card-row:first-child { margin-top: 0; }
 /* Slimmer top bar, no line between sidebar and top bar (2026-12-04). Revert: restore from .backup/topbar-2026-12-04. */
 .sidebar { border-right: 0; }
 .topbar { min-height: 46px; height: 46px; }
-.session-focus { height: calc(100dvh - 46px - 24px - 16px); }
-@media (max-width: 1280px) { .topbar { height: auto; min-height: 0; } }
+.session-focus { height: calc(calc(100 * var(--vh, 1vh)) - 46px - 24px - 16px); }
+@media (max-width: 999px) { .topbar { height: auto; min-height: 0; } }
 .topbar { border-bottom: 0; }
 
 /* Top bar to the right edge + rounded grey corner (2026-12-04). */
 /* The scrollbar gutter shows the root background: white behind the top bar, grey below. */
 html:has(.topbar) { background: linear-gradient(var(--rs-surface) 0 46px, var(--rs-canvas) 46px) fixed; }
-.content-shell, .content-shell:has(.session-focus) { display: flex; flex-direction: column; min-height: 100vh; background: var(--rs-surface); }
+.content-shell, .content-shell:has(.session-focus) { display: flex; flex-direction: column; min-height: calc(100 * var(--vh, 1vh)); background: var(--rs-surface); }
 main, main:has(.session-focus) { flex: 1; background: var(--rs-canvas); border-top-left-radius: 14px; }
 .as-page { border-top-left-radius: 14px; overflow: hidden; }
 
@@ -416,9 +416,9 @@ main, main:has(.session-focus) { flex: 1; background: var(--rs-canvas); border-t
 html, html:has(.topbar), body { background: var(--rs-surface); }
 main, main:has(.session-focus) { margin: 0 10px 10px 0; border-radius: 14px; }
 .content-shell:not(:has(.topbar)) main { margin-top: 10px; }
-.session-focus { height: calc(100dvh - 46px - 24px - 16px - 10px); }
-.home-page { height: calc(100vh - 84px); }
-.as-page { height: calc(100vh - 20px); margin: -24px -32px -40px; border-radius: 14px; }
+.session-focus { height: calc(calc(100 * var(--vh, 1vh)) - 46px - 24px - 16px - 10px); }
+.home-page { height: calc(calc(100 * var(--vh, 1vh)) - 84px); }
+.as-page { height: calc(calc(100 * var(--vh, 1vh)) - 20px); margin: -24px -32px -40px; border-radius: 14px; }
 
 /* Top bar selectors (2026-12-04): soft fields matching the pill tabs, label + value, no border. */
 .topbar-actions { gap: 8px; }

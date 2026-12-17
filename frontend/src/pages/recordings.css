@@ -6,7 +6,7 @@ main:has(.rec-page) { padding-bottom: 16px; }
 .rec-detail { --rec-ok: #2f8a5b; --rec-warn: #b7791f; --rec-bad: #c2414b; }
 .rec-page {
   display: flex; flex-direction: column; gap: 14px;
-  height: calc(100dvh - 46px - 24px - 16px - 10px); min-height: 620px;
+  height: calc(calc(100 * var(--vh, 1vh)) - 46px - 24px - 16px - 10px); min-height: 620px;
 }
 .lvl-ok { color: var(--rec-ok) !important; }
 .lvl-warn { color: var(--rec-warn) !important; }
@@ -189,12 +189,12 @@ button.rec-kpi.on { border-color: #9fbbd2; background: #f5f9fc; box-shadow: 0 0 
 .rec-drift path { fill: none; stroke-width: 1.2; vector-effect: non-scaling-stroke; }
 .rec-drift-axis { display: flex; justify-content: space-between; color: #9aa4ae; font-size: 10.5px; }
 
-@media (max-width: 1350px) { .rec-kpi { padding: 9px 12px 8px; } .rec-kpi strong { font-size: 18px; } }
+@media (max-width: 999px) { .rec-kpi { padding: 9px 12px 8px; } .rec-kpi strong { font-size: 18px; } }
 @media (max-width: 980px) { .rec-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (max-width: 1150px) {
+@media (max-width: 999px) {
   .rec-page { height: auto; }
   .rec-layout { grid-template-columns: minmax(0, 1fr); }
-  .rec-table-card { max-height: 70vh; }
+  .rec-table-card { max-height: calc(70 * var(--vh, 1vh)); }
   .rec-viewer { overflow: visible; }
 }
 
@@ -203,7 +203,7 @@ button.rec-kpi.on { border-color: #9fbbd2; background: #f5f9fc; box-shadow: 0 0 
 
 /* ---------- v2 (2026-12-07): slim side viewer + one page per recording ---------- */
 /* The Recordings section has no top bar: the table and the recording page carry their own navigation. */
-.rec-page, .rec-detail { height: calc(100dvh - 60px); }
+.rec-page, .rec-detail { height: calc(calc(100 * var(--vh, 1vh)) - 60px); }
 main:has(.rec-detail) { padding-bottom: 16px; }
 
 /* Side viewer: the atlas fills the column, a few key facts underneath, no scrolling. */
@@ -247,14 +247,14 @@ main:has(.rec-detail) { padding-bottom: 16px; }
 .rec-detail-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-right: 2px; }
 
 .rec-summary { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(300px, 340px) minmax(320px, 1fr); gap: 14px; align-items: start; }
-.rec-stage.summary { position: sticky; top: 0; height: max(480px, calc(100dvh - 200px)); display: flex; flex-direction: column; }
+.rec-stage.summary { position: sticky; top: 0; height: max(480px, calc(calc(100 * var(--vh, 1vh)) - 200px)); display: flex; flex-direction: column; }
 .rec-stage.summary .rec-scene, .rec-stage.summary .rec-stage-empty { flex: 1 1 auto; height: auto; min-height: 0; }
 .rec-stage.summary .rec-coronal { flex: 1 1 auto; display: flex; flex-direction: column; justify-content: center; }
 .rec-stage.summary .rec-auto-figure { flex: 1 1 auto; overflow: auto; }
 .rec-summary-strip { position: sticky; top: 0; }
-.rec-summary-strip .rec-strip { max-height: calc(100dvh - 260px); }
+.rec-summary-strip .rec-strip { max-height: calc(calc(100 * var(--vh, 1vh)) - 260px); }
 .rec-summary-cards { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-@media (max-width: 1300px) {
+@media (max-width: 999px) {
   .rec-summary { grid-template-columns: minmax(0, 1fr) minmax(280px, 320px); }
   .rec-summary-cards { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -262,7 +262,7 @@ main:has(.rec-detail) { padding-bottom: 16px; }
 .rec-segmented button, .rec-region-toggles button { white-space: nowrap; }
 
 /* v3: larger square viewer, mouse dropdown, row "Open" button, richer key facts. */
-.rec-layout { grid-template-columns: minmax(0, 1fr) clamp(440px, 36vw, 580px); }
+.rec-layout { grid-template-columns: minmax(0, 1fr) clamp(440px, calc(36 * var(--vw, 1vw)), 580px); }
 .rec-viewer { overflow-y: auto; scrollbar-width: thin; }
 .rec-stage.fill { flex: none; aspect-ratio: 1 / 1; min-height: 0; }
 .rec-legend-tip { color: #5ec2ff; }
@@ -296,17 +296,17 @@ main:has(.rec-detail) { padding-bottom: 16px; }
 .rec-keytargets span { display: block; color: var(--rs-ink-3); font-size: 10.5px; }
 .rec-keytargets b { color: var(--rs-accent); font-size: 13.5px; font-variant-numeric: tabular-nums; }
 .rec-keytargets b.zero { color: #b3bcc6; font-weight: 500; }
-@media (max-width: 1300px) and (min-width: 1151px) { .rec-layout { grid-template-columns: minmax(0, 1fr) 420px; } }
-@media (max-width: 1150px) { .rec-layout { grid-template-columns: minmax(0, 1fr); } .rec-stage.fill { max-width: 640px; } }
+@media (max-width: 999px) and (min-width: 1151px) { .rec-layout { grid-template-columns: minmax(0, 1fr) 420px; } }
+@media (max-width: 999px) { .rec-layout { grid-template-columns: minmax(0, 1fr); } .rec-stage.fill { max-width: 640px; } }
 
 /* v4: top bar (All recordings / Recording viewer), no KPI strip, auto-alignment side viewer. */
-.rec-page, .rec-detail { height: calc(100dvh - 62px - 60px); min-height: 560px; }
-.rec-stage.summary { height: max(460px, calc(100dvh - 250px)); }
+.rec-page, .rec-detail { height: calc(calc(100 * var(--vh, 1vh)) - 62px - 60px); min-height: 560px; }
+.rec-stage.summary { height: max(460px, calc(calc(100 * var(--vh, 1vh)) - 250px)); }
 .rec-stage-tag { padding: 4px 10px; border-radius: 7px; background: rgb(255 255 255 / 8%); backdrop-filter: blur(6px); color: #dbe5ef; font-size: 12px; font-weight: 500; white-space: nowrap; }
 .rec-stage-legend i.hist { border-top: 2px dashed #c9d6e4; }
 .rec-selector-slot { display: contents; }
 .rec-picker { display: flex; align-items: center; gap: 6px; }
-.rec-picker .session-header-select { width: min(340px, 40vw); }
+.rec-picker .session-header-select { width: min(340px, calc(40 * var(--vw, 1vw))); }
 .rec-detail-tabs { align-items: center; }
 .rec-detail-tabs .rec-detail-badges { margin-left: auto; justify-content: flex-end; }
 
@@ -329,7 +329,7 @@ main:has(.rec-detail) { padding-bottom: 16px; }
 .rec-dot.ok { background: #3f9b6e; box-shadow: 0 0 0 3px rgb(63 155 110 / 16%); }
 .rec-dot.warn { background: #e0a43c; box-shadow: 0 0 0 3px rgb(224 164 60 / 18%); }
 .rec-dot.none { background: #d3d9e0; }
-.rec-layout { grid-template-columns: minmax(0, 1fr) clamp(420px, 32vw, 540px); }
+.rec-layout { grid-template-columns: minmax(0, 1fr) clamp(420px, calc(32 * var(--vw, 1vw)), 540px); }
 .rec-table td.rec-units { min-width: 0; }
 .rec-split { width: 108px; }
 .rec-table th, .rec-table td { padding-left: 8px; padding-right: 8px; }
@@ -392,7 +392,7 @@ main:has(.rec-detail) { padding-bottom: 16px; }
 .rec-aa-legend span { display: inline-flex; align-items: center; gap: 5px; }
 .rec-aa-legend i { width: 10px; height: 10px; border-radius: 2px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); }
 .rec-aa-legend .note { margin-left: auto; color: var(--rs-ink-3); }
-@media (max-width: 1250px) {
+@media (max-width: 999px) {
   .rec-detail-body:has(> .rec-onepage) { overflow-y: auto; }
   .rec-onepage { height: auto; grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); }
   .rec-autoalign.onepage { grid-column: 1 / -1; grid-row: 2; height: 640px; }
@@ -402,7 +402,7 @@ main:has(.rec-detail) { padding-bottom: 16px; }
 .rec-autoalign.onepage .rec-aa-summary { gap: 8px 18px; margin: 2px 0 8px; }
 .rec-onepage-col .rec-fact span { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.25; }
 .rec-onepage-col .rec-card-head { flex-wrap: wrap; row-gap: 2px; }
-@media (max-width: 1500px) { .rec-onepage { grid-template-columns: minmax(240px, 21%) minmax(0, 1fr) minmax(230px, 18%); } }
+@media (max-width: 999px) { .rec-onepage { grid-template-columns: minmax(240px, 21%) minmax(0, 1fr) minmax(230px, 18%); } }
 
 /* v9 — Cosmos-coloured alignment columns */
 .rec-aa-boundary { stroke: rgba(255,255,255,.55); stroke-width: 1; }
@@ -418,8 +418,12 @@ main:has(.rec-detail) { padding-bottom: 16px; }
 .rec-align-page { height: 100%; min-height: 0; display: flex; flex-direction: column; }
 .rec-align-page > .rec-card { flex: 1 1 auto; min-height: 0; }
 .rec-picker .mouse-selector { margin-right: 4px; }
-.rec-picker .session-header-select { width: min(230px, 24vw); }
-@media (max-width: 1250px) {
+/* Recordings top bar: the mouse number alone (no "Mouse" label); the recording picker is drawn like the mouse one. */
+.rec-picker .mouse-selector-trigger::before { content: none; }
+.rec-picker .rec-session-selector .mouse-selector-trigger { width: min(230px, calc(24 * var(--vw, 1vw))); }
+.rec-picker .rec-session-selector .mouse-selector-menu { left: 0; right: auto; width: max(100%, 220px); }
+.rec-picker .session-header-select { width: min(230px, calc(24 * var(--vw, 1vw))); }
+@media (max-width: 999px) {
   .rec-detail-body:has(> .rec-summary-page) { overflow-y: auto; }
   .rec-summary-page { height: auto; grid-template-columns: minmax(0, 1fr) minmax(280px, 320px); }
   .rec-summary-page .rec-stage.full { height: 520px; }
@@ -449,7 +453,7 @@ main:has(.rec-detail) { padding-bottom: 16px; }
 .rec-coronal-histology { fill: none; stroke: #c9d6e4; stroke-width: 1.4; stroke-dasharray: 3 2.5; }
 .rec-split-top span { font-variant-numeric: tabular-nums; }
 .rec-bouts { font-weight: 600; color: var(--rs-ink); font-variant-numeric: tabular-nums; }
-@media (max-width: 1150px) { .rec-viewer.twin .rec-stage.half { flex: none; height: 380px; } }
+@media (max-width: 999px) { .rec-viewer.twin .rec-stage.half { flex: none; height: 380px; } }
 .rec-coronal.compact .rec-coronal-other { stroke: rgb(200 214 228 / 20%); stroke-width: 1; }
 .rec-coronal.compact .rec-coronal-shank { stroke-width: 5; filter: drop-shadow(0 0 1.6px #0f1826) drop-shadow(0 0 0.6px #ffffff); }
 
@@ -479,7 +483,7 @@ main:has(.rec-detail) { padding-bottom: 16px; }
 .rec-table td.rec-heat { text-align: center; } .rec-table td.rec-bouts-col { text-align: center; }
 
 /* Wide screens: the viewers take more of the extra width, the table keeps sensible columns */
-@media (min-width: 1700px) { .rec-layout { grid-template-columns: minmax(0, 1fr) clamp(540px, 38vw, 820px); } }
+/* (big-screen atlas column removed 2026-12-15, see appScale.ts) */
 
 /* v14 - insertion box, depth and alignment columns */
 .rec-table col.w-depth { width: 64px; }
@@ -546,7 +550,7 @@ main:has(.rec-detail) { padding-bottom: 16px; }
 /* Coronal section and top view side by side, in the lower half of the side viewer. */
 .rec-viewer-pair { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
 .rec-viewer-pair > .rec-stage.half { min-height: 0; display: flex; flex-direction: column; }
-@media (max-width: 1150px) { .rec-viewer-pair { flex: none; height: 380px; } }
+@media (max-width: 999px) { .rec-viewer-pair { flex: none; height: 380px; } }
 .rec-top-stage { aspect-ratio: 456 / 528; }
 .rec-top-entry { fill: rgb(200 214 228 / 35%); stroke: none; cursor: pointer; }
 .rec-top-entry.same { fill: rgb(200 214 228 / 70%); }
@@ -678,7 +682,7 @@ main:has(.rec-detail) { padding-bottom: 16px; }
 .rec-insertion.band span { color: #34506b; }
 
 /* Compact table that fits its card (no hidden columns behind a horizontal scroll). */
-.rec-layout { grid-template-columns: minmax(0, 1fr) clamp(380px, 29vw, 520px); }
+.rec-layout { grid-template-columns: minmax(0, 1fr) clamp(380px, calc(29 * var(--vw, 1vw)), 520px); }
 .rec-table th, .rec-table td { padding-left: 5px; padding-right: 5px; }
 .rec-table th:first-child, .rec-table td:first-child { padding-left: 12px; }
 .rec-table td.rec-open-col, .rec-table th:last-child { padding-right: 14px; }
@@ -701,7 +705,7 @@ main:has(.rec-detail) { padding-bottom: 16px; }
 .rec-table col.w-target { width: 40px; }
 .rec-table td.target-col, .rec-table th.target-col { padding-left: 3px; padding-right: 3px; text-align: center; }
 /* Final widths: a slightly narrower side viewer leaves the table room for every column. */
-.rec-layout { grid-template-columns: minmax(0, 1fr) clamp(340px, 25vw, 500px); }
+.rec-layout { grid-template-columns: minmax(0, 1fr) clamp(340px, calc(25 * var(--vw, 1vw)), 500px); }
 .rec-table col.w-recording { width: 92px; }
 .rec-table col.w-good { width: 80px; }
 .rec-table col.w-target { width: 40px; }
@@ -816,7 +820,7 @@ main:has(.rec-detail) { padding-bottom: 16px; }
 .rec-viewer-pair .rec-coronal, .rec-viewer-pair .rec-coronal.compact { padding: 4px; }
 .rec-viewer-pair .rec-zoom { position: relative; overflow: hidden; contain: paint; }
 .rec-zoom-reset { z-index: 4; }
-@media (max-width: 1150px) { .rec-viewer-frame { flex: none; height: 760px; } }
+@media (max-width: 999px) { .rec-viewer-frame { flex: none; height: 760px; } }
 /* The lower pair takes the height its fitted images need; the 3D view takes the rest. */
 .rec-viewer-frame > .rec-viewer-pair { flex: none; aspect-ratio: 2 / 1.85; }
 .rec-viewer-frame > .rec-stage.half { flex: 1 1 0; min-height: 220px; }
@@ -855,9 +859,9 @@ main:has(.rec-detail) { padding-bottom: 16px; }
 .rec-split-track { background: transparent; }
 
 /* A slightly narrower table, slightly larger viewers (Conf. and Sorted freed some width). */
-.rec-layout { grid-template-columns: minmax(0, 1fr) clamp(380px, 29vw, 560px); }
-@media (min-width: 1700px) { .rec-layout { grid-template-columns: minmax(0, 1fr) clamp(560px, 34vw, 820px); } }
-@media (max-width: 1150px) { .rec-layout { grid-template-columns: minmax(0, 1fr); } }
+.rec-layout { grid-template-columns: minmax(0, 1fr) clamp(380px, calc(29 * var(--vw, 1vw)), 560px); }
+/* No wider atlas column on big screens any more: since 2026-12-15 every desktop screen is scaled to the 1600 px layout (appScale.ts). */
+@media (max-width: 999px) { .rec-layout { grid-template-columns: minmax(0, 1fr); } }
 /* A bit more height for the 3D view: the lower pair is slightly flatter. */
 .rec-viewer-frame > .rec-viewer-pair { aspect-ratio: 2 / 1.6; }
 
@@ -881,7 +885,7 @@ main:has(.rec-detail) { padding-bottom: 16px; }
   background: transparent; border: 0; box-shadow: none; border-radius: 0;
 }
 .rec-session-replay .session-focus { height: 100%; }
-@media (max-width: 1280px) { .rec-session-replay .session-focus { height: 100%; } }
+@media (max-width: 999px) { .rec-session-replay .session-focus { height: 100%; } }
 .rec-session-replay .ephys-replay-native, .rec-session-replay .ephys-replay-columns { background: transparent; }
 .rec-session-replay .session-ephys-block .main-svg { background: transparent !important; }
 
@@ -925,7 +929,7 @@ main:has(.rec-detail) { padding-bottom: 16px; }
 .sheet-track div { display: flex; flex-direction: column; gap: 2px; }
 .sheet-track span { font-size: 11px; color: var(--rs-ink-3); }
 .sheet-track b { font-size: 14px; font-weight: 500; color: var(--rs-ink); font-variant-numeric: tabular-nums; }
-@media (max-width: 1150px) { .probe-sheet { grid-template-columns: 1fr; height: auto; } .rec-detail-body:has(> .probe-sheet) { overflow-y: auto; } .probe-sheet .rec-stage.full { height: 480px; } }
+@media (max-width: 999px) { .probe-sheet { grid-template-columns: 1fr; height: auto; } .rec-detail-body:has(> .probe-sheet) { overflow-y: auto; } .probe-sheet .rec-stage.full { height: 480px; } }
 
 /* Units: the white table carries its own border; the list scrolls beside it, so the scroll bar sits outside. */
 .neural-units .neural-table { background: transparent; border: 0; border-radius: 0; padding-right: 10px; }
@@ -962,7 +966,7 @@ main:has(.rec-detail) { padding-bottom: 16px; }
 .mice-card .rec-mouse-filter button small { color: var(--rs-ink-3); font-size: 11.5px; }
 .mice-page .mice-card { width: 100%; }
 .mice-page .rec-table.mice-table { width: 100%; }
-.rec-page.mice-page { height: calc(100dvh - 62px - 60px); min-height: 420px; }
+.rec-page.mice-page { height: calc(calc(100 * var(--vh, 1vh)) - 62px - 60px); min-height: 420px; }
 
 /* All mice: table on the left, the selected mouse's sheet on the right (like All recordings). */
 .mice-layout { height: 100%; min-height: 0; }
@@ -989,6 +993,170 @@ main:has(.rec-detail) { padding-bottom: 16px; }
 
 /* All mice: use the whole width; the table keeps to its column. */
 .rec-page.mice-page { max-width: none; width: 100%; margin: 0; }
-.mice-layout { grid-template-columns: minmax(0, 1fr) clamp(380px, 34vw, 640px); }
+.mice-layout { grid-template-columns: minmax(0, 1fr) clamp(380px, calc(34 * var(--vw, 1vw)), 640px); }
 .mice-layout .mice-card { min-width: 0; }
 .mice-table { width: 100%; }
+
+/* All mice (2026-12-14): the table keeps to its natural width; the sheet and its timeline take the rest. */
+.mice-layout { grid-template-columns: minmax(0, max-content) minmax(420px, 1fr); column-gap: 36px; }
+.mice-page .mice-card { width: auto; }
+.mice-page .rec-table.mice-table { width: auto; }
+.mice-table th, .mice-table td { padding-left: 8px; padding-right: 8px; }
+@media (max-width: 999px) { .mice-layout { grid-template-columns: minmax(0, 1fr); } .mice-page .mice-card, .mice-page .rec-table.mice-table { width: 100%; } }
+
+/* All recordings: advanced filters in place of the search (2026-12-14). Active filters turn accent blue. */
+.rec-toolbar.rec-filters { flex-direction: column; align-items: stretch; gap: 8px; padding: 10px 12px; }
+.rec-filter-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; min-width: 0; }
+.rec-filters span, .rec-filters label { color: var(--rs-ink-3); font-size: 12px; }
+.rec-filter-areas, .rec-filter-choice { display: inline-flex; align-items: center; gap: 4px; }
+.rec-filter-areas > span, .rec-filter-choice > span { margin-right: 4px; }
+.rec-filter-areas button, .rec-filter-choice button {
+  display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 9px; border: 1px solid #d3e0ec; border-radius: 7px;
+  background: #fff; color: var(--rs-ink-2); font: inherit; font-size: 12px; font-weight: 500; cursor: pointer;
+}
+.rec-filter-areas button i { width: 7px; height: 7px; border-radius: 50%; }
+.rec-filter-areas button:hover, .rec-filter-choice button:hover { border-color: #9fbbd2; }
+.rec-filter-areas button.active { font-weight: 650; }
+.rec-filter-choice button.active { border-color: var(--rs-accent); background: var(--rs-accent-soft); color: var(--rs-accent); font-weight: 600; }
+.rec-filter-num, .rec-filter-min { display: inline-flex; align-items: center; gap: 6px; }
+.rec-filter-num input, .rec-filter-min input {
+  width: 58px; height: 26px; box-sizing: border-box; padding: 0 6px; border: 1px solid #d3e0ec; border-radius: 7px;
+  background: #fff; color: var(--rs-ink); font: inherit; font-size: 12px; font-variant-numeric: tabular-nums;
+}
+.rec-filter-min { margin-left: 4px; }
+.rec-filter-min input { width: 46px; }
+.rec-filter-num input:focus, .rec-filter-min input:focus { outline: none; border-color: #9fbbd2; box-shadow: 0 0 0 3px var(--rs-accent-soft); }
+.rec-filter-num small { color: var(--rs-ink-3); font-size: 11px; }
+.rec-filter-num.on input { border-color: var(--rs-accent); color: var(--rs-accent); font-weight: 600; }
+.rec-filters .on > span, .rec-filter-num.on > span, .rec-filter-check.on { color: var(--rs-accent); font-weight: 600; }
+.rec-filter-check { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.rec-filter-check input { margin: 0; accent-color: var(--rs-accent); }
+.rec-mouse-select.on select { border-color: var(--rs-accent); color: var(--rs-accent); font-weight: 600; }
+.rec-filter-reset { height: 26px; margin-left: auto; padding: 0 10px; border: 0; border-radius: 7px; background: transparent; color: var(--rs-accent); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.rec-filter-reset:hover { background: var(--rs-accent-soft); }
+.rec-filters .rec-filter-reset + .rec-count { margin-left: 0; }
+
+/* All recordings: "+ Areas" picker for areas beyond ALM / CP / ORB. */
+.rec-area-picker { position: relative; display: inline-flex; align-items: center; gap: 4px; }
+.rec-area-picker > button {
+  display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 9px; border: 1px solid #d3e0ec; border-radius: 7px;
+  background: #fff; color: var(--rs-ink-2); font: inherit; font-size: 12px; font-weight: 500; cursor: pointer;
+}
+.rec-area-picker > button:hover { border-color: #9fbbd2; }
+.rec-area-picker > button.active { border-color: var(--rs-accent); background: var(--rs-accent-soft); color: var(--rs-accent); font-weight: 600; }
+.rec-area-picker > button.active b { font-weight: 500; opacity: .7; }
+.rec-area-picker > .rec-area-add { border-style: dashed; color: var(--rs-ink-3); }
+.rec-area-menu {
+  position: absolute; top: calc(100% + 6px); left: 0; z-index: 30; width: 220px; padding: 8px; border: 1px solid #d3e0ec; border-radius: 10px;
+  background: #fff; box-shadow: 0 10px 28px rgb(22 32 43 / 16%);
+}
+.rec-area-menu > input { width: 100%; height: 28px; box-sizing: border-box; padding: 0 8px; border: 1px solid #d3e0ec; border-radius: 7px; font: inherit; font-size: 12px; }
+.rec-area-menu > input:focus { outline: none; border-color: #9fbbd2; box-shadow: 0 0 0 3px var(--rs-accent-soft); }
+.rec-area-list { max-height: 260px; margin-top: 6px; overflow-y: auto; }
+.rec-area-list label { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; padding: 5px 4px; border-radius: 6px; color: var(--rs-ink); font-size: 12.5px; cursor: pointer; }
+.rec-area-list label:hover { background: var(--rs-subtle); }
+.rec-area-list input { margin: 0; accent-color: var(--rs-accent); }
+.rec-area-list small { color: var(--rs-ink-3); font-size: 11px; font-variant-numeric: tabular-nums; }
+
+/* All mice sheet: session counts in three narrow columns, so each number sits next to its label (2026-12-14). */
+.mice-sheet-counts { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 22px; }
+.mice-sheet-counts div { grid-template-columns: 8px minmax(0, 1fr) auto; }
+.mice-sheet-counts span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* All recordings: alignment confidence column. */
+.rec-table .rec-conf-col { text-align: center; }
+.rec-conf-tag { display: inline-flex; align-items: center; gap: 3px; padding: 2px 7px; border-radius: 999px; font-size: 11.5px; font-weight: 600; }
+.rec-conf-tag.high { background: #e3f4ea; color: #1f7a4d; }
+.rec-conf-tag.medium { background: #fdf0d9; color: #9a6410; }
+.rec-conf-tag.low { background: #fbe4e1; color: #a8352a; }
+.rec-conf-tag i { font-style: normal; font-size: 9px; opacity: .7; }
+
+.rec-mouse-select.rec-conf-select select { width: auto; min-width: 0; }
+
+/* Alignment tab header: Confidence, Manual shift and Manual / Auto share one format (2026-12-15). */
+.rec-aa-group { display: inline-flex; align-items: center; gap: 8px; }
+.rec-aa-group-label { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--rs-ink-3); white-space: nowrap; }
+.rec-aa-head-row .rec-aa-choice { gap: 20px; }
+.rec-aa-shift, .rec-aa-shift.pending { padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.rec-aa-shift .rec-aa-shift-steps { align-items: center; }
+.rec-aa-shift .rec-aa-shift-steps button { height: 28px; min-width: 30px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: var(--rs-ink-2); font-size: 15px; }
+.rec-aa-shift .rec-aa-shift-steps button:hover:not(:disabled) { background: var(--rs-surface); color: var(--rs-accent); }
+.rec-aa-shift .rec-aa-shift-steps b { display: inline-flex; align-items: center; justify-content: center; width: 78px; height: 28px; border-radius: 6px; background: var(--rs-surface); font-size: 13px; font-weight: 600; box-shadow: 0 1px 2px rgba(16,24,40,.12); }
+.rec-aa-shift.pending .rec-aa-shift-steps { border-color: var(--rs-accent); }
+.rec-aa-shift .rec-aa-shift-actions button { height: 34px; padding: 0 14px; border-radius: 8px; font-size: 13px; }
+.rec-segmented.light button.conf-high.on { color: #1f7a4d; }
+.rec-segmented.light button.conf-medium.on { color: #9a6410; }
+.rec-segmented.light button.conf-low.on { color: #a8352a; }
+/* One label style and one button style across the Alignment header. */
+.rec-aa-choice .rec-aa-group-label, .rec-aa-choice .rec-aa-shift .rec-aa-group-label { font-size: 11px; font-weight: 400; letter-spacing: .04em; text-transform: uppercase; color: var(--rs-ink-3); }
+.rec-aa-choice .rec-aa-shift .rec-aa-shift-actions button { border: 1px solid var(--rs-line); background: var(--rs-surface); color: var(--rs-ink-2); font-size: 13px; font-weight: 400; opacity: 1; }
+.rec-aa-choice .rec-aa-shift .rec-aa-shift-actions button.apply:not(:disabled) { border-color: var(--rs-accent); background: var(--rs-accent); color: #fff; }
+.rec-aa-choice .rec-aa-shift .rec-aa-shift-actions button:disabled { opacity: .5; cursor: default; }
+.rec-aa-head-row .rec-aa-choice .rec-aa-shift .rec-aa-shift-actions button,
+.rec-aa-head-row .rec-aa-choice .rec-aa-shift .rec-aa-shift-actions.idle button { border: 1px solid var(--rs-line); background: var(--rs-surface); color: var(--rs-ink-2); opacity: 1; }
+.rec-aa-head-row .rec-aa-choice .rec-aa-shift .rec-aa-shift-actions button.apply:not(:disabled) { border-color: var(--rs-accent); background: var(--rs-accent); color: #fff; }
+
+/* Confidence: the chosen level fills its button (not just its text). */
+.rec-aa-choice .rec-segmented.light button.conf-high.on { background: #2f9e6a; color: #fff; }
+.rec-aa-choice .rec-segmented.light button.conf-medium.on { background: #e0a126; color: #fff; }
+.rec-aa-choice .rec-segmented.light button.conf-low.on { background: #d0493b; color: #fff; }
+
+/* Session mode: the probes of one session read as one block. */
+.rec-table tbody tr.rec-session-cont td { border-top-color: transparent; }
+.rec-table tbody tr.rec-session-cont td.rec-id strong, .rec-table tbody tr.rec-session-cont td.rec-id small { visibility: hidden; }
+
+/* All recordings filter bar: a narrower mouse menu, so two rows hold every filter. */
+.rec-filters .rec-mouse-select select { min-width: 0; }
+
+/* All recordings: "Good recording" preset, at the right of the first filter row. */
+.rec-good-recording { margin-left: auto; height: 30px; padding: 0 12px; border: 1px solid var(--rs-line); border-radius: 8px; background: var(--rs-surface); color: var(--rs-ink-2); font: inherit; font-size: 12.5px; font-weight: 500; white-space: nowrap; cursor: pointer; }
+.rec-good-recording:hover { border-color: #9fbbd2; }
+.rec-good-recording.on { border-color: #2f9e6a; background: #2f9e6a; color: #fff; font-weight: 600; }
+
+/* Two filter rows hold Reset and the probe / session count. */
+.rec-filters .rec-filter-row { column-gap: 11px; }
+.rec-filters .rec-filter-reset { padding: 0 6px; }
+/* Row 1 keeps Good recording on the same line when area chips and their minimum are shown. */
+.rec-filters .rec-filter-row:first-child { column-gap: 8px; }
+.rec-filters .rec-filter-min input { width: 38px; }
+.rec-filters .rec-mouse-select select { padding-right: 24px; background-position: right 8px center; }
+.rec-good-recording { padding: 0 9px; }
+
+/* Reset sits right after Good recording; the count keeps the right end of row 2. */
+.rec-filters .rec-good-recording + .rec-filter-reset { margin-left: 0; }
+.rec-filters .rec-count { margin-left: auto; }
+.rec-filters .rec-filter-row:first-child { column-gap: 6px; }
+.rec-filters .rec-good-recording + .rec-filter-reset { padding: 0 4px; }
+
+/* Row 2 holds Filter by, the three thresholds, Align conf. and the probe / session count. */
+.rec-filters .rec-filter-row:last-child { column-gap: 6px; }
+.rec-filters .rec-filter-num input { width: 46px; }
+
+/* Number filters: no spinner arrows (they hid "any" and set 0 on a stray click). */
+.rec-filters input[type="number"] { appearance: textfield; -moz-appearance: textfield; }
+.rec-filters input[type="number"]::-webkit-inner-spin-button, .rec-filters input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+
+/* Side viewer (2026-12-15): more room for the 3D brain (aimed lower, see AtlasScene camera), a smaller coronal / top row
+   and a smaller top view inside its cell. Proportions only (aspect ratio, %), so every screen shows the same layout. */
+.rec-viewer-frame > .rec-viewer-pair { aspect-ratio: 2 / 1.2; }
+.rec-viewer-pair .rec-top { padding: 7% 9%; box-sizing: border-box; }
+.rec-viewer.twin .rec-viewer-frame > .rec-stage.half { flex: 0 1 auto; aspect-ratio: 464 / 452; min-height: 0; }
+
+/* All recordings: a short, discreet scroll thumb inside the table (no open buttons any more: double-click a row). */
+.rec-scroll-area.slim { background: none; }
+.rec-scroll-area.slim .rec-scroll-thumb { right: 4px; width: 4px; background: rgb(120 138 158 / 28%); }
+.rec-scroll-area.slim .rec-scroll-thumb:hover, .rec-scroll-area.slim .rec-scroll-thumb:active { width: 6px; background: rgb(120 138 158 / 55%); }
+.rec-table th:last-child, .rec-table td:last-child { padding-right: 14px; }
+/* Insertion values (θ, φ, depth, entry point) in their own box above the viewers. */
+.rec-viewer .rec-viewer-frame > .rec-insertion.band { margin: 0 0 8px; border: 1px solid var(--rs-line); border-radius: 10px; background: var(--rs-surface, #fff); }
+/* No reserved lane for the old scrollbar (it left a white block at the header's end): the slim thumb overlays the table. */
+.rec-scroll-area.slim .rec-table-scroll { margin-right: 0; }
+/* Every column after Recording and Good units centred, header and values alike. */
+.rec-scroll-area.slim .rec-table th:nth-child(n+3), .rec-scroll-area.slim .rec-table td:nth-child(n+3) { text-align: center; }
+.rec-scroll-area.slim .rec-table th:nth-child(n+3) button { justify-content: center; }
+
+/* "Up to date" column: green once reprocessed with the corrected pipeline, orange otherwise. */
+.rec-table col.w-uptodate { width: 74px; }
+.rec-uptodate { display: inline-block; min-width: 34px; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; cursor: help; }
+.rec-uptodate.yes { background: #e3f4ea; color: #1f7a4d; }
+.rec-uptodate.no { background: #fdecd6; color: #a35a09; }

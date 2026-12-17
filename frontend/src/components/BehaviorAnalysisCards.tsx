@@ -1,3 +1,4 @@
+import { appZoom, overlayRoot, viewportHeight, viewportWidth } from '../appScale'
 /*
  * Behavior analysis as cards (2026-12-04): one card per plot, grouped in two sections.
  * To revert: in pages/MouseDataPage.tsx render the single figure from api.behaviorAnalysis again.
@@ -35,9 +36,9 @@ export function BehaviorAnalysisCards({ cards }: { cards: AnalysisCards }) {
     const update = () => {
       const element = root.current
       if (!element || !rows) return
-      if (window.innerWidth <= 1300) { setPlotHeight(260); return }
+      if (viewportWidth() <= 1300) { setPlotHeight(260); return }
       const top = element.getBoundingClientRect().top + window.scrollY
-      const free = window.innerHeight - top - 44 - rows * (80 + 31) - (rows - 1) * 20
+      const free = viewportHeight() - top / appZoom() - 44 - rows * (80 + 31) - (rows - 1) * 20
       setPlotHeight(Math.max(170, Math.floor(free / rows)))
     }
     update()
@@ -90,10 +91,10 @@ export function BehaviorAnalysisCards({ cards }: { cards: AnalysisCards }) {
               <div><h4>{expanded.title}</h4><p>{expanded.subtitle}</p></div>
               <button type="button" title="Close" aria-label="Close" onClick={() => setExpanded(null)}><CloseIcon /></button>
             </header>
-            <PlotlyFigure figure={expanded.figure} height={Math.max(360, Math.round(window.innerHeight * 0.68))} />
+            <PlotlyFigure figure={expanded.figure} height={Math.max(360, Math.round(viewportHeight() * 0.68))} />
           </div>
         </div>,
-        document.body,
+        overlayRoot(),
       )}
     </div>
   )

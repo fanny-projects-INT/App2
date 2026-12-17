@@ -1201,7 +1201,7 @@ def build_behavior_session_plot(row, plot_name):
                 customdata=np.column_stack((stds, counts)),
                 hovertemplate="%{x:.0f} rewards<br>%{y:.2f} mean failures<br>±%{customdata[0]:.2f} SD<br>n=%{customdata[1]:.0f}<extra></extra>",
             ))
-        figure.update_xaxes(title="Consecutive rewards", dtick=1, range=[.8, 7.2])
+        figure.update_xaxes(title="Rewards per bout", dtick=1, range=[.8, 7.2])
         figure.update_yaxes(title="Consecutive failures", rangemode="tozero")
         return _finish_behavior_plot(figure, height=390)
     if plot_name == "session_timeline":

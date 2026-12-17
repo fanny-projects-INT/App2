@@ -26,7 +26,7 @@ from PIL import Image
 
 from dashboard import ephys
 from backend.ephys_bridge import (
-    ALIGNMENT_CHOICES, alignment_choice_path, alignment_in_use, casefold_path, result_path, results_sorted_at, results_status, manual_shift_of, manual_shifted_path,
+    ALIGNMENT_CHOICES, ALIGNMENT_CONFIDENCES, CONFIDENCE_KEYS, alignment_choice_path, alignment_in_use, casefold_path, result_path, results_sorted_at, results_status, manual_shift_of, manual_shifted_path,
     proposed_locations_path, read_alignment_choice,
 )
 
@@ -185,6 +185,10 @@ class AllenAtlas:
     def meshes(self) -> dict:
         return _atlas_meshes(str(self.atlas_dir))
 
+    def region_mesh(self, acronym: str) -> dict | None:
+        """Decimated flat-skull mesh of one Allen structure (e.g. an area added to the recordings filter), None if unknown."""
+        return _structure_mesh(str(self.atlas_dir), acronym, 110.0)
+
     def dorsal_png(self) -> bytes | None:
         return _dorsal_png(str(self.annotation_path), str(self.atlas_dir / "structures.json"))
 
@@ -203,32 +207,45 @@ def _decimate(vertices: np.ndarray, faces: np.ndarray, cell_um: float) -> tuple[
 
 
 @lru_cache(maxsize=2)
+def _structures(atlas_dir: str) -> dict:
+    """Allen structures by acronym."""
+    path = Path(atlas_dir) / "structures.json"
+    if not path.is_file():
+        return {}
+    with path.open(encoding="utf-8") as handle:
+        return {str(item["acronym"]): item for item in json.load(handle)}
+
+
+@lru_cache(maxsize=64)
+def _structure_mesh(atlas_dir: str, acronym: str, cell_um: float) -> dict | None:
+    """Mesh of an Allen structure in flat-skull (AP, DV, ML) µm, like the probe tracks; None if it has no mesh."""
+    item = _structures(atlas_dir).get(acronym, {"id": 997} if acronym == "root" else None)
+    if item is None:
+        return None
+    path = Path(atlas_dir) / "meshes" / f"{int(item['id'])}.obj"
+    if not path.is_file():
+        return None
+    vertices, faces = ephys.load_obj_mesh(str(path), ())
+    vertices, faces = _decimate(np.asarray(vertices, dtype=float), np.asarray(faces), cell_um)
+    vertices = to_flat_skull(vertices)
+    red, green, blue = item.get("rgb_triplet", [200, 200, 200])
+    return {
+        "acronym": acronym, "name": item.get("name", acronym),
+        "color": f"#{int(red):02x}{int(green):02x}{int(blue):02x}",
+        "ap": np.round(vertices[:, 0]).astype(int).tolist(),
+        "dv": np.round(vertices[:, 1]).astype(int).tolist(),
+        "ml": np.round(vertices[:, 2]).astype(int).tolist(),
+        "i": faces[:, 0].astype(int).tolist(), "j": faces[:, 1].astype(int).tolist(), "k": faces[:, 2].astype(int).tolist(),
+    }
+
+
+@lru_cache(maxsize=2)
 def _atlas_meshes(atlas_dir: str) -> dict:
     atlas = Path(atlas_dir)
-    structures = {}
     structures_path = atlas / "structures.json"
-    if structures_path.is_file():
-        with structures_path.open(encoding="utf-8") as handle:
-            structures = {str(item["acronym"]): item for item in json.load(handle)}
 
     def payload(acronym: str, cell_um: float) -> dict | None:
-        item = structures.get(acronym, {"id": 997})
-        path = atlas / "meshes" / f"{int(item['id'])}.obj"
-        if not path.is_file():
-            return None
-        vertices, faces = ephys.load_obj_mesh(str(path), ())
-        vertices, faces = _decimate(np.asarray(vertices, dtype=float), np.asarray(faces), cell_um)
-        vertices = to_flat_skull(vertices)
-        red, green, blue = item.get("rgb_triplet", [200, 200, 200])
-        # Mesh vertices are flat-skull (AP, DV, ML) µm, like the probe tracks.
-        return {
-            "acronym": acronym, "name": item.get("name", acronym),
-            "color": f"#{int(red):02x}{int(green):02x}{int(blue):02x}",
-            "ap": np.round(vertices[:, 0]).astype(int).tolist(),
-            "dv": np.round(vertices[:, 1]).astype(int).tolist(),
-            "ml": np.round(vertices[:, 2]).astype(int).tolist(),
-            "i": faces[:, 0].astype(int).tolist(), "j": faces[:, 1].astype(int).tolist(), "k": faces[:, 2].astype(int).tolist(),
-        }
+        return _structure_mesh(atlas_dir, acronym, cell_um)
 
     brain = payload("root", 190.0)
     regions = {}
@@ -1195,8 +1212,29 @@ class RecordingsService:
         elif shifted_path.is_file():
             shifted_path.unlink()
         payload = {"choice": choice, "manual_shift_um": shift,
-                   "decided_at": datetime.now().isoformat(timespec="seconds"), "decided_by": user}
+                   "decided_at": datetime.now().isoformat(timespec="seconds"), "decided_by": user,
+                   # The confidence is kept: it is rated separately (set_alignment_confidence).
+                   **{key: saved[key] for key in CONFIDENCE_KEYS if key in saved}}
         _write_json_atomic(alignment_choice_path(session_dir, probe), payload)
+
+    def set_alignment_confidence(self, mouse: str, date: str, probe: str, confidence: str | None, note: str | None, user: str) -> None:
+        """Save how coherent the Alignment tab is for a probe (high / medium / low, with an optional note), in the
+        same file as the manual / auto choice and the shift. ``None`` clears it; the choice is left untouched."""
+        if confidence is not None and confidence not in ALIGNMENT_CONFIDENCES:
+            raise ValueError(f"Unknown confidence: {confidence}")
+        session_dir = self._session_dir(mouse, date, probe)
+        if session_dir is None:
+            raise LookupError("Recording not found")
+        payload = {key: value for key, value in read_alignment_choice(session_dir, probe).items() if key not in CONFIDENCE_KEYS}
+        if confidence is not None:
+            payload.update({"confidence": confidence, "confidence_note": (note or "").strip()[:500],
+                            "confidence_at": datetime.now().isoformat(timespec="seconds"), "confidence_by": user})
+        path = alignment_choice_path(session_dir, probe)
+        if payload:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            _write_json_atomic(path, payload)
+        elif path.is_file():
+            path.unlink()
 
     def auto_alignment_figure(self, mouse: str, date: str, probe: str) -> Path | None:
         frame = self.index_loader()

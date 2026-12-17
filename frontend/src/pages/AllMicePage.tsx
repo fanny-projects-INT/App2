@@ -77,8 +77,8 @@ export function AllMicePage({ mice, timeline, profiles, profilesStatus, selected
               <td className="mice-latest" title={mouse.latest_session?.slice(0, 10) ?? ''}>{lastSessionLabel(mouse.latest_session) ?? '—'}</td>
               {lanes.map((lane) => { const count = value(mouse, lane.name); return <td key={lane.name} className={`num ${count ? '' : 'zero'}`}>{count || '·'}</td> })}
               <td className="num"><b>{totalOf(mouse)}</b></td>
-              <td className="rec-open-col"><button type="button" className="rec-open" title={`Open ${mouse.mouse}'s sessions`} aria-label={`Open ${mouse.mouse}'s sessions`}
-                onClick={(event) => { event.stopPropagation(); onOpen(mouse.mouse) }}>→</button></td>
+              <td className="rec-open-col"><button type="button" className="rec-row-open" title={`Open ${mouse.mouse}'s sessions`} aria-label={`Open ${mouse.mouse}'s sessions`}
+                onClick={(event) => { event.stopPropagation(); onOpen(mouse.mouse) }} onDoubleClick={(event) => event.stopPropagation()}><i aria-hidden="true">→</i></button></td>
             </tr>)}</tbody>
           </table>
         </ScrollArea>}
@@ -119,8 +119,9 @@ function MouseSheet({ mouse, timeline, profile, profilesStatus, value, onOpen }:
       </div> })}
     </div>
     <div className="mice-sheet-timeline">
-      {events.length ? <ActivityTimeline key={mouse.mouse} events={events} source="Alyx" title="Timeline" fromFirstSession toLastSession />
+      {events.length ? <ActivityTimeline key={mouse.mouse} events={events} source="Alyx" title="Timeline" fromFirstSession toLastSession daysOnly windowDays={28} />
         : <div className="empty-state">No session in the timeline.</div>}
     </div>
   </aside>
 }
+
