@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import fnmatch
 import json
+import re
 import subprocess
 from pathlib import Path
 from typing import Iterator
@@ -15,6 +16,18 @@ _SENSITIVE_PATTERNS = (
     "*.pem", "*.key", "id_rsa", "id_ed25519",
 )
 _NOTEBOOK_SIZE_FACTOR = 20
+# A quoted literal assigned to a password/secret/token/API-key name, e.g.
+# os.environ['SMB_PASSWORD'] = "..."  or  password: "..."  (2026-12-17: a NAS password is
+# hard-coded in two db_builder notebooks). The value is masked in everything the agent reads
+# or indexes; references such as os.environ["SMB_PASSWORD"] are left untouched.
+_SECRET_ASSIGNMENT = re.compile(
+    r"""((?:password|passwd|pwd|secret|token|api[_-]?key)[\w-]*['"]?\s*\]?\s*[:=]\s*)(['"])([^'"\n]{3,})\2""",
+    re.IGNORECASE,
+)
+
+
+def redact_secrets(text: str) -> str:
+    return _SECRET_ASSIGNMENT.sub(r"\1\2[REDACTED]\2", text)
 
 
 class RepositoryAccessError(ValueError):
@@ -100,17 +113,17 @@ class LocalRepositoryConnector:
         """Text of a file as the agent sees it: notebooks become their cell sources."""
         text = path.read_text(encoding="utf-8", errors="replace")
         if path.suffix != ".ipynb":
-            return text
+            return redact_secrets(text)
         try:
             cells = json.loads(text).get("cells") or []
         except (ValueError, AttributeError):
-            return text
+            return redact_secrets(text)
         parts = []
         for number, cell in enumerate(cells, start=1):
             source = cell.get("source") or ""
             source = "".join(source) if isinstance(source, list) else str(source)
             parts.append(f"# %% [{cell.get('cell_type', 'code')}] cell {number}\n{source.rstrip()}")
-        return "\n\n".join(parts) + "\n"
+        return redact_secrets("\n\n".join(parts) + "\n")
 
     def list_files(self, name: str, limit: int = 200) -> list[str]:
         repo = self.repository(name)

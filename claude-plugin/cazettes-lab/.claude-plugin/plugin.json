@@ -1,0 +1,15 @@
+{
+  "name": "cazettes-lab",
+  "version": "1.1.0",
+  "description": "Cazettes lab (INVIBE) tools for Claude: read-only access to the lab code repositories and data (behavior, ephys, NAS), Python on the lab server, and the lab's analysis conventions.",
+  "author": {
+    "name": "Cazettes lab"
+  },
+  "homepage": "https://cazettes-lab.com",
+  "mcpServers": {
+    "lab": {
+      "type": "http",
+      "url": "https://cazettes-lab.com/mcp"
+    }
+  }
+}

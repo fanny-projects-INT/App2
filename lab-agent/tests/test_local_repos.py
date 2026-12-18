@@ -57,6 +57,21 @@ class LocalRepositoryConnectorTests(unittest.TestCase):
             (root / "new_module.py").write_text("y = 2", encoding="utf-8")
             self.assertEqual(connector_for(root).list_files("repo"), ["new_module.py"])
 
+    def test_hard_coded_secrets_are_masked_but_references_kept(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "conf.py").write_text(
+                "os.environ['SMB_PASSWORD'] = \"hunter2-value\"\n"
+                "api_key: 'abc12345'\n"
+                "pw = os.environ[\"SMB_PASSWORD\"]\n",
+                encoding="utf-8",
+            )
+            text = connector_for(root).read_text("repo", "conf.py", 1, 10)
+            self.assertNotIn("hunter2-value", text)
+            self.assertNotIn("abc12345", text)
+            self.assertIn("[REDACTED]", text)
+            self.assertIn('os.environ["SMB_PASSWORD"]', text)
+
     def test_notebook_is_read_as_cell_sources_without_outputs(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

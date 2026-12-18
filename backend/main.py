@@ -22,6 +22,9 @@ from backend.data_cache import DEFAULT_CACHE_DIR, SnapshotStore, register_mirror
 from backend.ephys_bridge import EphysService, alignment_in_use, casefold_path, discover
 from backend.recordings_bridge import RecordingsService
 from backend.config import Settings
+from backend.lab_mcp import LabMcpEndpoint
+from backend.lab_oauth import LabOAuthProvider, login_endpoints
+from backend.mcp_tokens import TokenStore
 from backend.models import AgentRequest, AgentStreamRequest, AlignmentChoice, AlignmentConfidence, AuthLogin, HealthResponse, MouseSummary, MiceResponse
 from dashboard.auth import AuthenticatedUser, USERS_FILE, verify_credentials
 
@@ -40,6 +43,8 @@ def create_app(
     require_auth: bool = False,
     auth_users_file: Path = USERS_FILE,
     snapshots: SnapshotStore | None = None,
+    mcp_tokens: TokenStore | None = None,
+    mcp_oauth: LabOAuthProvider | None = None,
 ) -> FastAPI:
     catalog = service or CatalogService(Settings.from_environment())
     behavior = behavior_service or BehaviorService(catalog.settings.behavior_db, catalog.settings.behavior_video_root, catalog.settings.ephys_root)
@@ -52,6 +57,10 @@ def create_app(
     recordings = RecordingsService(catalog.settings.ephys_root, catalog.settings.atlas_dir, ephys.index)
     _register_snapshots(store, catalog, alyx)
     store.register("recordings", recordings.catalog)
+    # Lab tools for Claude Code / the Claude app (2026-12-17), see backend/lab_mcp.py.
+    tokens = mcp_tokens or TokenStore()
+    oauth = mcp_oauth or LabOAuthProvider()
+    mcp_endpoint = LabMcpEndpoint(tokens, oauth)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
@@ -60,7 +69,8 @@ def create_app(
             # Histology crop and contrast of every mouse, computed once and saved locally, so the first
             # visit of the Histology tab does not wait ~15 s.
             threading.Thread(target=ephys.warm_histology, name="histology-warmup", daemon=True).start()
-        yield
+        async with mcp_endpoint.run():
+            yield
         store.stop()
 
     app = FastAPI(title="Cazettes Lab API", version="0.1.0", lifespan=lifespan)
@@ -103,6 +113,32 @@ def create_app(
         allow_headers=["*"],
     )
 
+    def check_credentials(username: str, password: str, client: str) -> AuthenticatedUser:
+        """App account check with the shared brute-force limit (app login and OAuth sign-in)."""
+        now = time.time()
+        with auth_lock:
+            failures, blocked_until = failed_logins.get(client, (0, 0.0))
+        if blocked_until > now:
+            raise HTTPException(status_code=429, detail="Trop de tentatives. Réessayez dans quelques minutes.")
+        try:
+            user = verify_credentials(username, password, auth_users_file)
+        except (OSError, ValueError) as error:
+            raise HTTPException(status_code=503, detail="La configuration des comptes est indisponible.") from error
+        if user is None:
+            with auth_lock:
+                failures += 1
+                failed_logins[client] = (failures, now + 300 if failures >= 5 else 0.0)
+            raise HTTPException(status_code=401, detail="Identifiants incorrects.")
+        with auth_lock:
+            failed_logins.pop(client, None)
+        return user
+
+    def oauth_sign_in(username: str, password: str, client: str) -> str:
+        try:
+            return check_credentials(username, password, client).username
+        except HTTPException as error:
+            raise ValueError(error.detail) from error
+
     @app.get("/api/health", response_model=HealthResponse)
     def health() -> HealthResponse:
         return HealthResponse()
@@ -112,23 +148,10 @@ def create_app(
         if auth_bypass or not require_auth:
             return {"username": "local-dev", "role": "admin"}
         client = request.client.host if request.client else "unknown"
+        user = check_credentials(credentials.username, credentials.password, client)
         now = time.time()
-        with auth_lock:
-            failures, blocked_until = failed_logins.get(client, (0, 0.0))
-        if blocked_until > now:
-            raise HTTPException(status_code=429, detail="Trop de tentatives. Réessayez dans quelques minutes.")
-        try:
-            user = verify_credentials(credentials.username, credentials.password, auth_users_file)
-        except (OSError, ValueError) as error:
-            raise HTTPException(status_code=503, detail="La configuration des comptes est indisponible.") from error
-        if user is None:
-            with auth_lock:
-                failures += 1
-                failed_logins[client] = (failures, now + 300 if failures >= 5 else 0.0)
-            raise HTTPException(status_code=401, detail="Identifiants incorrects.")
         token = secrets.token_urlsafe(32)
         with auth_lock:
-            failed_logins.pop(client, None)
             sessions[token] = (user, now + SESSION_SECONDS)
         forwarded_proto = request.headers.get("x-forwarded-proto", "").split(",")[0].strip()
         response.set_cookie(
@@ -304,6 +327,42 @@ def create_app(
         if not prompt:
             raise HTTPException(status_code=422, detail="Prompt is required")
         return agent.ask(prompt, [item.model_dump() for item in request.history[-8:]])
+
+    app.add_route("/mcp", mcp_endpoint, include_in_schema=False)
+    # OAuth for the Claude app's custom connectors (2026-12-17), see backend/lab_oauth.py.
+    app.router.routes.extend(mcp_endpoint.oauth_routes())
+    app.add_route("/oauth/login", login_endpoints(oauth, oauth_sign_in), methods=["GET", "POST"], include_in_schema=False)
+
+    @app.get("/api/mcp/connections")
+    def mcp_connections(request: Request) -> dict:
+        return {"connections": oauth.connections(request.state.authenticated_user.username)}
+
+    @app.post("/api/mcp/connections/{client_id}/disconnect")
+    def mcp_disconnect(client_id: str, request: Request) -> dict:
+        if not oauth.disconnect(request.state.authenticated_user.username, client_id):
+            raise HTTPException(status_code=404, detail="Unknown connection")
+        return {"disconnected": client_id}
+
+    # Personal tokens for the MCP server: each user manages their own.
+    @app.get("/api/mcp/tokens")
+    def mcp_tokens_list(request: Request) -> dict:
+        user = request.state.authenticated_user
+        return {"tokens": tokens.list(user.username)}
+
+    @app.post("/api/mcp/tokens")
+    def mcp_tokens_create(request: Request, body: dict | None = None) -> dict:
+        user = request.state.authenticated_user
+        try:
+            return tokens.create(user.username, str((body or {}).get("label") or ""))
+        except ValueError as error:
+            raise HTTPException(status_code=409, detail=str(error)) from error
+
+    @app.post("/api/mcp/tokens/{token_id}/revoke")
+    def mcp_tokens_revoke(token_id: str, request: Request) -> dict:
+        user = request.state.authenticated_user
+        if not tokens.revoke(user.username, token_id):
+            raise HTTPException(status_code=404, detail="Unknown token")
+        return {"revoked": token_id}
 
     # Claude lab assistant (2026-12-04): streamed answers, see backend/claude_agent.py.
     @app.get("/api/agent/status")

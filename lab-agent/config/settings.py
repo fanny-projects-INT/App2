@@ -72,6 +72,8 @@ def load_settings(path: str | Path | None = None) -> AppSettings:
         {"name": "behavior", "kind": "feather", "path": r"\\SynoINVIBE_Caze\INVIBE_team_Cazettes\data\database\full_db_all_rigs.feather"},
         {"name": "behavior_metrics", "kind": "sqlite", "path": os.getenv("APP_BEHAVIOR_METRICS_DB", r"F:\behavior_metrics.sqlite")},
         {"name": "ephys", "kind": "directory", "path": os.getenv("APP_EPHYS_ROOT", r"\\SynoINVIBE_Caze\INVIBE_team_Cazettes\coregistration_db")},
+        # Spike-sorting results written since 2026-12-10 (alf, bombcell, spikepack, ks, motion, shift).
+        {"name": "ephys_results", "kind": "directory", "path": os.getenv("APP_EPHYS_RESULTS_ROOT", r"\\SynoINVIBE_Caze\INVIBE_team_Cazettes\ephys")},
         {"name": "openfield", "kind": "directory", "path": os.getenv("APP_OPENFIELD_ROOT", r"F:\Behavior")},
     ]
     sources = tuple(configured_sources or env_sources)

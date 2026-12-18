@@ -13,6 +13,7 @@ import { Markdown } from '../components/Markdown'
 import { PlotlyFigure, type PlotlyFigureJson } from '../components/PlotlyFigure'
 import { assistant, useAssistant, type Conversation, type Part, type Step } from '../assistantStore'
 import { exportAnswer, downloadText, type SandboxPath } from '../assistantExport'
+import { ClaudeCodeAccess } from '../components/ClaudeCodeAccess'
 import '../assistant.css'
 
 type Status = { configured: boolean; sandbox_paths?: SandboxPath[] }
@@ -138,7 +139,7 @@ function AnswerActions({ conversation, index, paths }: { conversation: Conversat
   )
 }
 
-function History({ conversations, activeId, runningId }: { conversations: Conversation[]; activeId: string | null; runningId: string | null }) {
+function History({ conversations, activeId, runningId, onClaudeCode }: { conversations: Conversation[]; activeId: string | null; runningId: string | null; onClaudeCode: () => void }) {
   let group = ''
   return (
     <aside className="as-history">
@@ -161,6 +162,7 @@ function History({ conversations, activeId, runningId }: { conversations: Conver
           )
         })}
       </nav>
+      <button type="button" className="as-history-cc" title="Use the lab tools in the Claude app or Claude Code" onClick={onClaudeCode}>{icons.code}Use in Claude</button>
     </aside>
   )
 }
@@ -170,6 +172,7 @@ export function AgentPage() {
   const [prompt, setPrompt] = useState('')
   const [status, setStatus] = useState<Status | null>(null)
   const [panel, setPanel] = useState(() => localStorage.getItem('lab-assistant-history') !== 'closed')
+  const [claudeCode, setClaudeCode] = useState(false)
   const scroller = useRef<HTMLDivElement>(null)
   const pinned = useRef(true)
   const conversation = conversations.find((item) => item.id === activeId) ?? null
@@ -195,7 +198,8 @@ export function AgentPage() {
 
   return (
     <section className={`as-page ${panel ? 'with-history' : ''}`}>
-      {panel && <History conversations={conversations} activeId={activeId} runningId={runningId} />}
+      {panel && <History conversations={conversations} activeId={activeId} runningId={runningId} onClaudeCode={() => setClaudeCode(true)} />}
+      {claudeCode && <ClaudeCodeAccess onClose={() => setClaudeCode(false)} />}
       <div className="as-main">
         <button type="button" className="as-panel-toggle" title={panel ? 'Hide history' : 'Show history'} aria-label={panel ? 'Hide history' : 'Show history'} onClick={() => setPanel(!panel)}>{icons.panel}</button>
         <div className="as-scroll" ref={scroller} onScroll={(event) => { const el = event.currentTarget; pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80 }}>

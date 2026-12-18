@@ -12,9 +12,11 @@ Edit this file (and `.claude/skills/*/SKILL.md`) to teach the assistant. Changes
 |---|---|---|
 | behavior | Feather `full_db_all_rigs.feather`, one row per Mouse_ID × Date × Version | session |
 | behavior_metrics | SQLite of precomputed behavior metrics | session |
-| ephys | directory of coregistered recordings (ALF: clusters.metrics.csv, probe folders) | probe / unit |
+| ephys | NAS `coregistration_db`: raw recordings (`rec/`), histology and alignment (`alf/probeXX/channel_locations.json`, `auto_alignment/`), and the OLDER spike sorting | probe / unit |
+| ephys_results | NAS `ephys`: spike sorting written since 2026-12-10 (`alf`, `bombcell`, `spikepack`, `ks`, `motion`, `shift`); prefer it for units and spikes | probe / unit |
 | openfield | directory of open-field / arena sessions | session |
 | alyx | REST API (subjects, sessions, insertions) — use query_data, not SQL | varies |
+| nas | the whole team NAS share, run_python only (`data/VFT_data` raw sessions, `data/CSV_data`, `data/database`, `coregistration_db`, `ephys`); read-only, slow: browse level by level | — |
 
 ## Scientific definitions (lab conventions — always use these)
 - Protocols: 1 = Training 1, 2 = Training 2, 3 = Task, 4 = Flexiflipping. `Probas` (90/30, 90/10, 50/50…) is a condition within Task, not a protocol.

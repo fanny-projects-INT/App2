@@ -121,3 +121,26 @@
 
 /* Fits the rounded grey panel (main padding 24/32/40, margins 10px). */
 .as-page { height: calc(calc(100 * var(--vh, 1vh)) - 20px); margin: -24px -32px -40px; border-radius: 14px; }
+
+/* Use in Claude Code (2026-12-17), components/ClaudeCodeAccess.tsx */
+.as-history-cc { display: flex; align-items: center; gap: 8px; margin: 8px 12px 14px; height: 32px; padding: 0 10px; border: 1px solid var(--rs-line, #e4e7eb); border-radius: 8px; background: #fff; color: var(--rs-ink-2, #4a5663); font: inherit; font-size: 13px; cursor: pointer; }
+.as-history-cc:hover { background: var(--rs-subtle, #f4f6f8); color: var(--rs-ink, #16202b); }
+.cc-box { width: min(720px, 100% - 40px); }
+.cc-body { padding: 4px 20px 20px; color: var(--rs-ink-2, #4a5663); font-size: 13.5px; line-height: 1.55; }
+.cc-body p { margin: 0 0 14px; }
+.cc-new { display: flex; gap: 8px; }
+.cc-new input { flex: 1; height: 34px; padding: 0 10px; border: 1px solid var(--rs-line, #e4e7eb); border-radius: 8px; font: inherit; }
+.cc-body button { height: 34px; padding: 0 14px; border: 1px solid var(--rs-line, #e4e7eb); border-radius: 8px; background: #fff; color: var(--rs-ink, #16202b); font: inherit; font-size: 13px; cursor: pointer; }
+.cc-body button:hover { background: var(--rs-subtle, #f4f6f8); }
+.cc-created pre { margin: 8px 0; padding: 10px 12px; overflow-x: auto; border-radius: 8px; background: #16202b; color: #e6edf3; font-size: 12px; white-space: pre-wrap; word-break: break-all; }
+.cc-created span { display: block; margin-top: 8px; }
+.cc-error { color: #b4434f; }
+.cc-tokens { width: 100%; margin-top: 16px; border-collapse: collapse; font-size: 13px; }
+.cc-tokens th { padding: 6px 8px; border-bottom: 1px solid var(--rs-line, #e4e7eb); text-align: left; font-weight: 600; }
+.cc-tokens td { padding: 6px 8px; border-top: 1px solid #eef1f4; }
+.cc-tokens td button { height: 28px; padding: 0 10px; }
+.cc-body h5 { margin: 18px 0 6px; color: var(--rs-ink, #16202b); font-size: 14px; font-weight: 600; }
+.cc-steps { margin: 0 0 10px; padding-left: 20px; }
+.cc-steps li + li { margin-top: 4px; }
+.cc-steps code { padding: 1px 5px; border-radius: 4px; background: #eef1f4; font-size: 12.5px; }
+.cc-body button.cc-inline { height: 24px; margin-left: 4px; padding: 0 8px; font-size: 12px; }

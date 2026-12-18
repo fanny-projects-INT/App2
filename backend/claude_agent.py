@@ -2,7 +2,9 @@
 
 The agent runs inside the FastAPI process and streams events to the browser:
 - its only tools are the lab-agent tools below (read-only repositories, read-only data,
-  Python in the locked-down Docker sandbox, figures for the page); no shell, no file writes;
+  Python, figures for the page); no shell, no file writes. Since 2026-12-17 Python runs on
+  the host with NAS read access (execution.backend: local, lab-agent/execution/local_backend.py);
+  the Docker container remains available with backend: docker;
 - team knowledge lives in lab-agent/claude_workspace (CLAUDE.md + .claude/skills/*/SKILL.md);
 - the Claude CLI used by the SDK gets an isolated config dir, so it never reads the host
   user's Claude settings or credentials; it needs ANTHROPIC_API_KEY.
@@ -63,24 +65,47 @@ def _lab():
     return LabAgentService(load_settings(CONFIG))
 
 
+NAS_ROOT = Path(os.getenv("APP_NAS_ROOT", r"\\SynoINVIBE_Caze\INVIBE_team_Cazettes"))
+
+
+def _local_execution() -> bool:
+    """execution.backend in settings.yaml: "local" runs run_python on the host (NAS readable,
+    see lab-agent/execution/local_backend.py); anything else uses the Docker container."""
+    return str((_lab().settings.raw.get("execution") or {}).get("backend", "docker")) == "local"
+
+
 @lru_cache(maxsize=1)
 def _sandbox():
-    """Docker sandbox over the sources Docker can mount (local paths; the behavior Feather
-    through the app's local mirror). NAS shares cannot be bind-mounted without credentials."""
+    """The run_python backend and the path of each source inside it.
+
+    local: real paths, the NAS included (the behavior Feather through the app's local mirror,
+    same content, faster). docker: the sources Docker can mount; NAS shares cannot be
+    bind-mounted without credentials."""
     lab = _lab()
     if lab.sandbox is None:
         return None, {}
-    from execution import DockerSandbox
     mounts: dict[str, Path] = {}
     for source in lab.data_sources.sources.values():
         path = source.path
         mirror = ROOT / ".cache" / source.name / path.name
         if mirror.is_file():
             path = mirror
-        if str(path).startswith("\\\\") or not path.exists():
+        if not _local_execution() and (str(path).startswith("\\\\") or not path.exists()):
             continue
         mounts[source.name] = path
+    if _local_execution():
+        from execution import LocalSandbox, default_protected_dirs
+        mounts["nas"] = NAS_ROOT
+        return LocalSandbox(default_protected_dirs(ROOT)), mounts
+    from execution import DockerSandbox
     return DockerSandbox(tuple(mounts.values()), image=lab.settings.execution_image), mounts
+
+
+def _sandbox_path(index: int, name: str) -> str:
+    """Where run_python finds a source: its real path (local) or its container mount."""
+    if _local_execution():
+        return str(_sandbox()[1][name])
+    return f"/mnt/data/{index}"
 
 
 def _bounded(value: object, limit: int = TOOL_RESULT_LIMIT) -> str:
@@ -146,13 +171,18 @@ def _build_tools(emit):
     async def git_status(args):
         return await call(lab.connector.git_status, args["repository"])
 
-    @tool("list_sources", "List the configured read-only lab data sources (behavior Feather, behavior_metrics SQLite, ephys and openfield directories, Alyx) and their sandbox mount paths.",
+    @tool("list_sources", "List the configured read-only lab data sources (behavior Feather, behavior_metrics SQLite, ephys and ephys_results directories, openfield, Alyx, and the whole NAS share for run_python) and the path of each in run_python.",
           {"type": "object", "properties": {}})
     async def list_sources(args):
         def run():
-            paths = {name: f"/mnt/data/{index}" for index, name in enumerate(_sandbox()[1])}
-            note = "not mounted in run_python (network share or API): use query_database / query_data"
-            return [{**item, "sandbox_path": paths.get(item.get("name")) or note} for item in lab.data.sources()]
+            paths = {name: _sandbox_path(index, name) for index, name in enumerate(_sandbox()[1])}
+            note = "not available in run_python (network share or API): use query_database / query_data"
+            items = [{**item, "sandbox_path": paths.get(item.get("name")) or note} for item in lab.data.sources()]
+            if "nas" in paths:
+                items.append({"name": "nas", "kind": "network share (run_python only)", "read_only": True,
+                              "sandbox_path": paths["nas"],
+                              "note": "Whole team NAS share: data/ (VFT_data raw sessions, CSV_data, database), coregistration_db/, ephys/. Browse it level by level with os.scandir; never walk it recursively from the top."})
+            return items
         return await call(run)
 
     @tool("describe_source", "Describe a source: tables, columns, endpoints or files (resource = table or relative file path). For ephys, also returns the local recording inventory.",
@@ -200,7 +230,17 @@ def _build_tools(emit):
     if sandbox is not None:
         from execution import ExecutionRequest
 
-        @tool("run_python", "Run Python 3.12 in an isolated Docker container (no network, read-only data, 2 CPU, 4 GB, timeout up to 600 s) with pandas, NumPy, PyArrow, SciPy, scikit-learn. Data sources are mounted read-only at the sandbox_path given by list_sources. Print compact results. To show a figure, print one line `PLOTLY_FIGURE:` followed by the Plotly JSON ({\"data\": [...], \"layout\": {...}}) built with json.dumps; it is displayed to the user and removed from the output you receive.",
+        if _local_execution():
+            where = ("Run Python on the lab server (timeout up to 600 s) with pandas, NumPy, PyArrow, SciPy, scikit-learn, DuckDB, zarr. "
+                     "It reads every source at the sandbox_path given by list_sources (Windows paths: use raw strings r\"\\\\...\") "
+                     "and the whole NAS share `nas` (raw VFT sessions, CSV_data, ephys spikes.times.npy, spikepack, histology). "
+                     "Everything outside the run's working folder is read-only: writing, deleting, subprocesses and network are blocked. "
+                     "The NAS is slow: list folders level by level and load only the files and columns needed.")
+        else:
+            where = ("Run Python 3.12 in an isolated Docker container (no network, read-only data, 2 CPU, 4 GB, timeout up to 600 s) "
+                     "with pandas, NumPy, PyArrow, SciPy, scikit-learn. Data sources are mounted read-only at the sandbox_path given by list_sources.")
+
+        @tool("run_python", where + " Print compact results. To show a figure, print one line `PLOTLY_FIGURE:` followed by the Plotly JSON ({\"data\": [...], \"layout\": {...}}) built with json.dumps; it is displayed to the user and removed from the output you receive.",
               {"type": "object", "properties": {"code": {"type": "string"}, "timeout_seconds": {"type": "integer", "minimum": 5, "maximum": 600}}, "required": ["code"]})
         async def run_python(args):
             def run():
@@ -238,15 +278,22 @@ def _build_tools(emit):
 def _system_prompt() -> str:
     lab = _lab()
     repos = ", ".join(lab.connector.repository_names) or "none"
+    local = _local_execution()
     mounted = ", ".join(
-        f"{name} at /mnt/data/{index} ({'a single file' if path.is_file() else 'a directory'})"
+        f"{name} at {_sandbox_path(index, name)}" + ("" if local else f" ({'a single file' if path.is_file() else 'a directory'})")
         for index, (name, path) in enumerate(_sandbox()[1].items())
     )
-    sandbox = f"available (run_python), mounts: {mounted}" if _sandbox()[0] is not None else "disabled"
+    if _sandbox()[0] is None:
+        sandbox = "disabled"
+    elif local:
+        sandbox = (f"available (run_python, on the lab server, reads the whole NAS share read-only), paths: {mounted}. "
+                   "In run_python, prefer the reprocessed spike sorting in ephys_results (written since 2026-12-10) over the older one in ephys/coregistration_db")
+    else:
+        sandbox = f"available (run_python), mounts: {mounted}"
     return f"""You are the research assistant of the Cazettes lab (INVIBE, neuroscience), embedded in the lab dashboard.
 You help researchers explore their data and code, run analyses and make figures. The lab knowledge is in CLAUDE.md and in your skills: load the relevant skill before an analysis.
 
-Tools: only the mcp lab tools. Repositories (read-only): {repos}. Python sandbox: {sandbox}. You cannot write files, run shell commands or access the network.
+Tools: only the mcp lab tools. Repositories (read-only): {repos}. Python: {sandbox}. You cannot modify files, run shell commands or access the network.
 
 Working rules:
 - Ground every claim in a tool result: cite code as `repository:path:line` and data as source/resource. Say clearly when something is uncertain or not verified.
@@ -394,7 +441,8 @@ def status() -> dict[str, Any]:
         "sandbox_mounts": list(_sandbox()[1]),
         # For exported scripts: sandbox mount -> original lab path, runnable on a lab machine.
         "sandbox_paths": [
-            {"name": name, "mount": f"/mnt/data/{index}", "path": lab.data_sources.sources[name].path.as_posix()}
-            for index, name in enumerate(_sandbox()[1])
+            {"name": name, "mount": _sandbox_path(index, name),
+             "path": (lab.data_sources.sources[name].path if name in lab.data_sources.sources else path).as_posix()}
+            for index, (name, path) in enumerate(_sandbox()[1].items())
         ],
     }

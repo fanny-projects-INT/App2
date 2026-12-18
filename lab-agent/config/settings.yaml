@@ -21,6 +21,13 @@ repositories:
   - name: analysis
     path: ../../analysis
     include: ["*.py", "*.md", "*.ipynb", "*.toml", "*.yaml", "*.yml", "*.txt"]
+  # Builds the behavior Feather: the source of truth for every Feather column (cloned
+  # 2026-12-17). Two test notebooks hard-code the NAS password: they are excluded, and
+  # connectors/local_repos.py masks any hard-coded secret anyway.
+  - name: db_builder
+    path: ../../db_builder
+    include: ["*.py", "*.md", "*.ipynb", "*.toml", "*.yaml", "*.yml", "*.txt", "*.bat"]
+    exclude: [".git", ".venv", "__pycache__", "test_vf077_flexiflipping_binary_loader.ipynb", "update_flexiflipping_csv_and_database.ipynb"]
 nas:
   enabled: false
   roots: []
@@ -31,7 +38,10 @@ alyx:
   read_only: true
 execution:
   enabled: true
-  backend: docker
+  # local (2026-12-17): the agent's Python runs on the host as the app's account, so it reads
+  # the NAS; writes outside its run folder are blocked (execution/local_backend.py).
+  # docker: the previous isolated container (no NAS access).
+  backend: local
   image: lab-agent-analysis:latest
   network: false
   raw_data_mounts: []
